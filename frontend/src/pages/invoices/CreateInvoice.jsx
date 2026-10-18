@@ -1,0 +1,1384 @@
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+
+import { getCustomers } from "../../api/customers";
+import { getProducts } from "../../api/products";
+import { getCompanyProfile } from "../../api/company";
+import {
+    getInvoices,
+    createInvoice,
+} from "../../api/invoices";
+
+import InvoiceStepper from "../../components/invoice/InvoiceStepper";
+import CustomerStep from "../../components/invoice/CustomerStep";
+import ItemsStep from "../../components/invoice/ItemsStep";
+import TemplateStep, {
+    TEMPLATES,
+    DEFAULT_CONFIG,
+} from "../../components/invoice/TemplateStep";
+import ReviewStep from "../../components/invoice/ReviewStep";
+import ConfirmModal from "../../components/ConfirmModal";
+
+/*
+|--------------------------------------------------------------------------
+| Generate invoice number
+|--------------------------------------------------------------------------
+|
+| Format:
+| INV-2026-001
+| INV-2026-002
+| INV-2026-003
+|
+*/
+
+function generateInvoiceNumber(invoices = []) {
+    const year = new Date().getFullYear();
+
+    const prefix = `INV-${year}-`;
+
+    let highestNumber = 0;
+
+    invoices.forEach((invoice) => {
+        const number = invoice?.invoice_number;
+
+        if (
+            typeof number !== "string" ||
+            !number.startsWith(prefix)
+        ) {
+            return;
+        }
+
+        const suffix = number.substring(prefix.length);
+
+        const parsed = parseInt(suffix, 10);
+
+        if (
+            !Number.isNaN(parsed) &&
+            parsed > highestNumber
+        ) {
+            highestNumber = parsed;
+        }
+    });
+
+    const nextNumber = highestNumber + 1;
+
+    return `${prefix}${String(nextNumber).padStart(3, "0")}`;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Initial Form
+|--------------------------------------------------------------------------
+*/
+
+const initialForm = {
+    customer_id: "",
+    invoice_number: "",
+    issue_date: "",
+    due_date: "",
+    discount: 0,
+    tax: 0,
+    currency: "IDR",
+    status: "draft",
+    notes: "",
+    template_id: null,
+    template_config: {},
+    items: [],
+    company_profile: {
+        business_name: "",
+        address: "",
+        phone: "",
+        email: "",
+        website: "",
+        logo: null,
+        signature: null,
+    },
+
+
+    /*
+     * Payment
+     */
+    payment_type: "one_time",
+    payment_gateway: null,
+
+    /*
+     * Recurring
+     */
+    recurring_interval: "monthly",
+    recurring_start_date: "",
+    recurring_end_date: "",
+
+    /*
+     * Frontend-only customer contact information.
+     */
+    customer_email: "",
+    customer_phone: "",
+};
+
+
+export default function CreateInvoice() {
+    const navigate = useNavigate();
+    const location = useLocation();
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | State
+    |--------------------------------------------------------------------------
+    */
+
+    const [step, setStep] = useState(1);
+
+    const [customers, setCustomers] = useState([]);
+
+    const [products, setProducts] = useState([]);
+
+    const [loadingData, setLoadingData] = useState(true);
+
+    const [saving, setSaving] = useState(false);
+
+    const [validationModal, setValidationModal] = useState({
+    open: false,
+    title: "",
+    message: "",
+    });
+
+    // Mencegah halaman scroll saat popup validasi terbuka
+// Tanpa mengubah position, width, atau overflow halaman
+useEffect(() => {
+    if (!validationModal.open) return;
+
+    const preventScroll = (event) => {
+        event.preventDefault();
+    };
+
+    const preventScrollKeys = (event) => {
+        const blockedKeys = [
+            "ArrowUp",
+            "ArrowDown",
+            "PageUp",
+            "PageDown",
+            "Home",
+            "End",
+            " ",
+        ];
+
+        if (
+            blockedKeys.includes(event.key) &&
+            !["INPUT", "TEXTAREA", "SELECT"].includes(
+                document.activeElement?.tagName
+            )
+        ) {
+            event.preventDefault();
+        }
+    };
+
+    window.addEventListener("wheel", preventScroll, {
+        passive: false,
+    });
+
+    window.addEventListener("touchmove", preventScroll, {
+        passive: false,
+    });
+
+    window.addEventListener("keydown", preventScrollKeys);
+
+    return () => {
+        window.removeEventListener("wheel", preventScroll);
+        window.removeEventListener("touchmove", preventScroll);
+        window.removeEventListener("keydown", preventScrollKeys);
+    };
+}, [validationModal.open]);
+
+    const showValidation = (message, title = "Validasi Invoice") => {
+        setValidationModal({
+            open: true,
+            title,
+            message,
+        });
+    };
+
+    const closeValidation = () => {
+        setValidationModal({
+            open: false,
+            title: "",
+            message: "",
+        });
+    };
+
+    const [form, setForm] = useState(initialForm);
+
+    const selectedCustomer = customers.find(
+        (customer) =>
+            customer.id === form.customer_id
+    );
+
+    console.log("SELECTED CUSTOMER:", selectedCustomer);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Template selected from Templates page
+    |--------------------------------------------------------------------------
+    */
+
+    useEffect(() => {
+        const selectedTemplateId =
+            location.state?.templateId;
+
+        if (!selectedTemplateId) {
+            return;
+        }
+
+        const selectedTemplate =
+            TEMPLATES.find(
+                (template) =>
+                    template.id ===
+                    Number(selectedTemplateId)
+            );
+
+        if (!selectedTemplate) {
+            return;
+        }
+
+        setForm((current) => ({
+            ...current,
+
+            template_id: selectedTemplate.id,
+
+            template_config: {
+                ...DEFAULT_CONFIG,
+                ...(current.template_config || {}),
+
+                template_id: selectedTemplate.id,
+                template_name: selectedTemplate.name,
+                template_category: selectedTemplate.category,
+                template_type: selectedTemplate.type,
+
+                header_color: selectedTemplate.primary,
+                accent_color: selectedTemplate.accent,
+                text_color: selectedTemplate.primary,
+                table_color: selectedTemplate.accent,
+            },
+        }));
+
+        navigate(location.pathname, {
+            replace: true,
+            state: null,
+        });
+    }, [
+        location.state?.templateId,
+        location.pathname,
+        navigate,
+    ]);
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Load Customers, Products, Invoices
+    |--------------------------------------------------------------------------
+    */
+
+    useEffect(() => {
+        loadData();
+    }, []);
+
+
+    async function loadData() {
+        try {
+            setLoadingData(true);
+
+           const [
+    customerData,
+    productData,
+    invoiceData,
+] = await Promise.all([
+    getCustomers(),
+    getProducts(),
+    getInvoices(),
+]);
+
+let companyData = {
+    company_profile: {}
+};
+
+try {
+    companyData = await getCompanyProfile();
+} catch (error) {
+    console.warn(
+        "Company profile not found, using empty data."
+    );
+}
+
+
+            const customerList =
+                customerData?.customers ??
+                customerData ??
+                [];
+
+            const productList =
+                productData?.products ??
+                productData ??
+                [];
+
+            const invoiceList =
+                invoiceData?.invoices ??
+                invoiceData ??
+                [];
+
+
+            setCustomers(customerList);
+
+            setProducts(productList);
+
+            setForm((current) => ({
+                ...current,
+                company_profile: {
+                    business_name:
+                        companyData?.company_profile?.company_name ?? "",
+
+                    address:
+                        companyData?.company_profile?.address ?? "",
+
+                    phone:
+                        companyData?.company_profile.phone ?? "",
+
+                    email:
+                        companyData?.company_profile.email ?? "",
+
+                    website:
+                        companyData?.company_profile.website ?? "",
+
+                    logo:
+                        companyData?.company_profile.logo_url ?? null,
+
+                    signature:
+                        companyData?.company_profile?.signature_url ?? null,
+                },
+            }));
+
+
+            /*
+             * Automatically generate
+             * the next invoice number.
+             */
+            const nextInvoiceNumber =
+                generateInvoiceNumber(invoiceList);
+
+
+            /*
+             * Set today's date
+             * if not already available.
+             */
+            const today =
+                new Date()
+                    .toISOString()
+                    .split("T")[0];
+
+
+            setForm((current) => ({
+                ...current,
+
+                invoice_number:
+                    current.invoice_number ||
+                    nextInvoiceNumber,
+
+                issue_date:
+                    current.issue_date ||
+                    today,
+
+                recurring_start_date:
+                    current.recurring_start_date ||
+                    today,
+            }));
+
+        } catch (error) {
+            console.error(
+                "Failed to load invoice data:",
+                error
+            );
+
+            window.alert(
+                "Failed to load customers, products, or invoice data."
+            );
+
+        } finally {
+            setLoadingData(false);
+        }
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Validate Payment
+    |--------------------------------------------------------------------------
+    */
+
+    function validatePayment() {
+        /*
+         * One-time payment
+         */
+        if (form.payment_type === "one_time") {
+            return true;
+        }
+
+
+        /*
+         * Recurring payment
+         */
+        if (form.payment_type === "recurring") {
+
+            if (!form.recurring_interval) {
+                window.alert(
+                    "Please select a recurring interval."
+                );
+
+                return false;
+            }
+
+
+            if (!form.recurring_start_date) {
+                window.alert(
+                    "Please select a recurring start date."
+                );
+
+                return false;
+            }
+
+
+            if (
+                form.recurring_end_date &&
+                form.recurring_end_date <
+                    form.recurring_start_date
+            ) {
+                window.alert(
+                    "Recurring end date cannot be earlier than the start date."
+                );
+
+                return false;
+            }
+
+            return true;
+        }
+
+
+        window.alert(
+            "Please select a valid payment type."
+        );
+
+        return false;
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Save Invoice
+    |--------------------------------------------------------------------------
+    */
+
+    async function saveInvoice(status = "draft") {
+
+    /*
+    * Customer validation
+    */
+    if (!form.customer_id) {
+        showValidation(
+            "Silakan pilih customer terlebih dahulu sebelum melanjutkan pembuatan invoice.",
+            "Customer Belum Dipilih"
+        );
+
+        setStep(1);
+
+        return;
+    }
+
+
+        /*
+        * Items
+        */
+        if (
+            step === 2 &&
+            form.items.length === 0
+        ) {
+            showValidation(
+                "Silakan tambahkan minimal satu produk atau layanan sebelum melanjutkan pembuatan invoice."
+            );
+
+            return;
+        }
+
+
+        /*
+         * Invoice number validation
+         */
+        if (
+            !form.invoice_number ||
+            !form.invoice_number.trim()
+        ) {
+            window.alert(
+                "Please enter an invoice number."
+            );
+
+            setStep(1);
+
+            return;
+        }
+
+
+        /*
+         * Payment validation
+         */
+        if (!validatePayment()) {
+            return;
+        }
+
+
+        try {
+            setSaving(true);
+
+
+            /*
+             * Normalize invoice items
+             * before sending to Laravel.
+             */
+            const normalizedItems =
+                form.items.map((item) => ({
+                    ...item,
+
+                    product_name:
+                        item.product_name ||
+                        item.description ||
+                        "Item",
+
+                    description:
+                        item.description ||
+                        item.product_name ||
+                        "Item",
+
+                    quantity:
+                        Number(
+                            item.quantity || 0
+                        ),
+
+                    unit_price:
+                        Number(
+                            item.unit_price || 0
+                        ),
+                }));
+
+
+            /*
+             * Payment gateway is currently
+             * not being used.
+             *
+             * Keep it null until a real
+             * payment gateway is integrated.
+             */
+            const paymentGateway =
+                form.payment_type === "one_time" ||
+                form.payment_type === "recurring"
+                    ? null
+                    : null;
+
+
+            const payload = {
+                ...form,
+
+                invoice_number:
+                    form.invoice_number.trim(),
+
+                status,
+
+                tax:
+                    Number(
+                        form.tax || 0
+                    ),
+
+                discount:
+                    Number(
+                        form.discount || 0
+                    ),
+
+                payment_type:
+                    form.payment_type,
+
+                payment_gateway:
+                    paymentGateway,
+
+                recurring_interval:
+                    form.payment_type === "recurring"
+                        ? form.recurring_interval
+                        : null,
+
+                recurring_start_date:
+                    form.payment_type === "recurring"
+                        ? form.recurring_start_date
+                        : null,
+
+                recurring_end_date:
+                    form.payment_type === "recurring"
+                        ? (
+                            form.recurring_end_date ||
+                            null
+                        )
+                        : null,
+
+                items:
+                    normalizedItems,
+            };
+
+
+            /*
+             * Create invoice
+             */
+            const response =
+                await createInvoice(payload);
+
+
+            console.log(
+                "Invoice created:",
+                response
+            );
+
+
+            /*
+            * Go to invoice list + kirim state untuk toast
+            */
+            navigate("/invoices", {
+                replace: true,
+                state: {
+                    invoiceCreated: true,
+                    invoiceType: form.payment_type,
+                },
+            });
+
+        } catch (error) {
+            console.error(
+                "Failed to create invoice:",
+                error
+            );
+
+
+            const backendMessage =
+                error?.response?.data
+                    ?.message || "";
+
+
+            /*
+             * Laravel validation errors
+             */
+            const validationErrors =
+                error?.response?.data
+                    ?.errors;
+
+
+            if (
+                validationErrors &&
+                typeof validationErrors === "object"
+            ) {
+                const firstError =
+                    Object.values(validationErrors)?.[0]?.[0];
+
+                if (firstError) {
+                    const isCompanyError =
+                        firstError.toLowerCase().includes("profil perusahaan") ||
+                        firstError.toLowerCase().includes("company profile");
+
+                    showValidation(
+                        firstError,
+                        isCompanyError
+                            ? "Profil Perusahaan Belum Lengkap"
+                            : "Data Invoice Belum Lengkap"
+                    );
+
+                    return;
+                }
+            }
+
+
+            /*
+             * Duplicate invoice number
+             *
+             * Automatically generate
+             * a new number.
+             */
+            if (
+                backendMessage
+                    .toLowerCase()
+                    .includes(
+                        "invoice number already exists"
+                    )
+            ) {
+                try {
+                    const invoiceData =
+                        await getInvoices();
+
+                    const invoiceList =
+                        invoiceData?.invoices ??
+                        invoiceData ??
+                        [];
+
+                    const newInvoiceNumber =
+                        generateInvoiceNumber(
+                            invoiceList
+                        );
+
+
+                    setForm(
+                        (current) => ({
+                            ...current,
+
+                            invoice_number:
+                                newInvoiceNumber,
+                        })
+                    );
+
+
+                    window.alert(
+                        `Invoice number already exists.\n\nA new invoice number has been generated:\n${newInvoiceNumber}\n\nPlease click Create Invoice again.`
+                    );
+
+                    setStep(1);
+
+                } catch {
+                    window.alert(
+                        "Invoice number already exists. Please enter another invoice number."
+                    );
+
+                    setStep(1);
+                }
+
+                return;
+            }
+
+
+            const message =
+                backendMessage ||
+                "Gagal membuat invoice. Silakan periksa kembali data yang dimasukkan.";
+
+            const isCompanyError =
+                message.toLowerCase().includes("profil perusahaan") ||
+                message.toLowerCase().includes("company profile");
+
+            showValidation(
+                message,
+                isCompanyError
+                    ? "Profil Perusahaan Belum Lengkap"
+                    : "Gagal Membuat Invoice"
+            );
+
+        } finally {
+            setSaving(false);
+        }
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Next Step
+    |--------------------------------------------------------------------------
+    */
+
+    function goNext() {
+
+        /*
+        * Customer
+        */
+        if (
+            step === 1 &&
+            !form.customer_id
+        ) {
+            showValidation(
+                "Silakan pilih customer terlebih dahulu sebelum melanjutkan pembuatan invoice.",
+                "Customer Belum Dipilih"
+            );
+
+            return;
+        }
+
+
+        /*
+         * Items
+         */
+        if (
+            step === 2 &&
+            (
+                !form.items ||
+                form.items.length === 0
+            )
+        ) {
+            showValidation(
+                "Silakan tambahkan minimal satu produk atau layanan sebelum melanjutkan.",
+                "Produk Belum Ditambahkan"
+            );
+
+            return;
+        }
+
+
+        /*
+         * Template
+         */
+        if (
+            step === 3 &&
+            !form.template_id
+        ) {
+            showValidation(
+                "Silakan pilih template invoice terlebih dahulu sebelum melanjutkan.",
+                "Template Belum Dipilih"
+            );
+
+            return;
+        }
+
+
+        /*
+         * Payment validation
+         */
+        if (step === 4) {
+            if (!validatePayment()) {
+                return;
+            }
+        }
+
+
+        if (step < 4) {
+            setStep(
+                (currentStep) =>
+                    currentStep + 1
+            );
+        }
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Back
+    |--------------------------------------------------------------------------
+    */
+
+    function goBack() {
+        if (step > 1) {
+            setStep(
+                (currentStep) =>
+                    currentStep - 1
+            );
+        } else {
+            navigate("/invoices");
+        }
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Step Titles
+    |--------------------------------------------------------------------------
+    */
+
+    function getStepTitle() {
+        if (step === 1) {
+            return "Customer";
+        }
+
+        if (step === 2) {
+            return "Items";
+        }
+
+        if (step === 3) {
+            return "Template";
+        }
+
+        return "Review";
+    }
+
+
+    function getStepDescription() {
+        if (step === 1) {
+            return "Select the customer who will receive this invoice.";
+        }
+
+        if (step === 2) {
+            return "Add the products or services included in this invoice.";
+        }
+
+        if (step === 3) {
+            return "Choose and customize the invoice template you want to use.";
+        }
+
+        return "Review all invoice details before creating the invoice.";
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Navigation Text
+    |--------------------------------------------------------------------------
+    */
+
+    function getBackText() {
+        if (step === 2) {
+            return "Back to Customer";
+        }
+
+        if (step === 3) {
+            return "Back to Items";
+        }
+
+        if (step === 4) {
+            return "Back to Template";
+        }
+
+        return "Cancel";
+    }
+
+
+    function getNextText() {
+        if (step === 1) {
+            return "Continue to Items";
+        }
+
+        if (step === 2) {
+            return "Continue to Template";
+        }
+
+        if (step === 3) {
+            return "Continue to Review";
+        }
+
+        return saving
+            ? "Creating..."
+            : "Create Invoice";
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Loading
+    |--------------------------------------------------------------------------
+    */
+
+    if (loadingData) {
+        return (
+            <div className="mx-auto w-full max-w-7xl space-y-6">
+
+                <div className="h-8 w-64 animate-pulse rounded-lg bg-slate-200" />
+
+                <div className="h-20 animate-pulse rounded-2xl bg-slate-200" />
+
+                <div className="h-[500px] animate-pulse rounded-2xl bg-slate-200" />
+
+            </div>
+        );
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Page
+    |--------------------------------------------------------------------------
+    */
+
+    return (
+        <div className="mx-auto w-full max-w-7xl space-y-6">
+
+            {/* =================================================
+                PAGE HEADER
+            ================================================= */}
+
+            <div>
+
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Invoice Management
+                </p>
+
+                <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+                    Create Invoice
+                </h1>
+
+                <p className="mt-1 text-sm text-slate-500">
+                    Create a professional invoice in a few simple steps.
+                </p>
+
+            </div>
+
+
+            {/* =================================================
+                STEPPER
+            ================================================= */}
+
+            <InvoiceStepper
+                step={step}
+            />
+
+
+            {/* =================================================
+                STEP INFORMATION
+            ================================================= */}
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Step {step} of 4
+                </p>
+
+
+                <div className="mt-1 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+
+                    <h2 className="text-xl font-bold text-slate-900">
+                        {getStepTitle()}
+                    </h2>
+
+                    <p className="text-sm text-slate-500">
+                        {getStepDescription()}
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            {/* =================================================
+                STEP CONTENT
+            ================================================= */}
+
+            <div>
+
+                {step === 1 && (
+                    <CustomerStep
+                        customers={customers}
+                        form={form}
+                        setForm={setForm}
+                    />
+                )}
+
+
+                {step === 2 && (
+                    <ItemsStep
+                        products={products}
+                        form={form}
+                        setForm={setForm}
+                    />
+                )}
+
+                {step === 3 && (
+                    <TemplateStep
+                        customers={customers}
+                        form={form}
+                        setForm={setForm}
+                        customer={selectedCustomer}
+                    />
+                )}
+
+
+                {step === 4 && (
+                    <div className="space-y-6">
+
+                        <ReviewStep
+                            form={form}
+                            setForm={setForm}
+                            customers={customers}
+                            onEditTemplate={() =>
+                                setStep(3)
+                            }
+                        />
+
+
+                        {/* =================================================
+                            PAYMENT TYPE
+                        ================================================= */}
+
+                        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+
+                            <div>
+                                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                                    Payment
+                                </p>
+
+                                <h3 className="mt-1 text-lg font-bold text-slate-900">
+                                    Payment Type
+                                </h3>
+
+                                <p className="mt-1 text-sm text-slate-500">
+                                    Choose whether this invoice is paid once or repeated on a schedule.
+                                </p>
+                            </div>
+
+
+                            {/* PAYMENT TYPE */}
+
+                            <div className="mt-5 grid gap-4 md:grid-cols-2">
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setForm((current) => ({
+                                            ...current,
+                                            payment_type: "one_time",
+                                        }))
+                                    }
+                                    className={`rounded-xl border p-5 text-left transition ${
+                                        form.payment_type === "one_time"
+                                            ? "border-slate-900 bg-slate-50 ring-2 ring-slate-900"
+                                            : "border-slate-200 bg-white hover:border-slate-400"
+                                    }`}
+                                >
+
+                                    <div className="flex items-start gap-3">
+
+                                        <div
+                                            className={`mt-1 h-4 w-4 rounded-full border ${
+                                                form.payment_type === "one_time"
+                                                    ? "border-slate-900 bg-slate-900"
+                                                    : "border-slate-300 bg-white"
+                                            }`}
+                                        />
+
+                                        <div>
+                                            <p className="font-bold text-slate-900">
+                                                One Time
+                                            </p>
+
+                                            <p className="mt-1 text-sm text-slate-500">
+                                                Customer pays this invoice once.
+                                            </p>
+                                        </div>
+
+                                    </div>
+
+                                </button>
+
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setForm((current) => ({
+                                            ...current,
+                                            payment_type: "recurring",
+                                        }))
+                                    }
+                                    className={`rounded-xl border p-5 text-left transition ${
+                                        form.payment_type === "recurring"
+                                            ? "border-slate-900 bg-slate-50 ring-2 ring-slate-900"
+                                            : "border-slate-200 bg-white hover:border-slate-400"
+                                    }`}
+                                >
+
+                                    <div className="flex items-start gap-3">
+
+                                        <div
+                                            className={`mt-1 h-4 w-4 rounded-full border ${
+                                                form.payment_type === "recurring"
+                                                    ? "border-slate-900 bg-slate-900"
+                                                    : "border-slate-300 bg-white"
+                                            }`}
+                                        />
+
+                                        <div>
+                                            <p className="font-bold text-slate-900">
+                                                Recurring
+                                            </p>
+
+                                            <p className="mt-1 text-sm text-slate-500">
+                                                Repeat this invoice weekly, monthly, or yearly.
+                                            </p>
+                                        </div>
+
+                                    </div>
+
+                                </button>
+
+                            </div>
+
+
+                            {/* =================================================
+                                RECURRING OPTIONS
+                            ================================================= */}
+
+                            {form.payment_type === "recurring" && (
+                                <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
+
+                                    <div className="grid gap-5 md:grid-cols-3">
+
+                                        {/* INTERVAL */}
+
+                                        <div>
+                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                                Interval
+                                            </label>
+
+                                            <select
+                                                value={
+                                                    form.recurring_interval
+                                                }
+                                                onChange={(event) =>
+                                                    setForm((current) => ({
+                                                        ...current,
+                                                        recurring_interval:
+                                                            event.target.value,
+                                                    }))
+                                                }
+                                                className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                                            >
+                                                <option value="weekly">
+                                                    Weekly
+                                                </option>
+
+                                                <option value="monthly">
+                                                    Monthly
+                                                </option>
+
+                                                <option value="yearly">
+                                                    Yearly
+                                                </option>
+                                            </select>
+                                        </div>
+
+
+                                        {/* START DATE */}
+
+                                        <div>
+                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                                Start Date
+                                            </label>
+
+                                            <input
+                                                type="date"
+                                                value={
+                                                    form.recurring_start_date
+                                                }
+                                                min={
+                                                    form.issue_date ||
+                                                    undefined
+                                                }
+                                                onChange={(event) =>
+                                                    setForm((current) => ({
+                                                        ...current,
+                                                        recurring_start_date:
+                                                            event.target.value,
+                                                    }))
+                                                }
+                                                className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                                            />
+                                        </div>
+
+
+                                        {/* END DATE */}
+
+                                        <div>
+                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                                End Date
+                                            </label>
+
+                                            <input
+                                                type="date"
+                                                value={
+                                                    form.recurring_end_date
+                                                }
+                                                min={
+                                                    form.recurring_start_date ||
+                                                    form.issue_date ||
+                                                    undefined
+                                                }
+                                                onChange={(event) =>
+                                                    setForm((current) => ({
+                                                        ...current,
+                                                        recurring_end_date:
+                                                            event.target.value,
+                                                    }))
+                                                }
+                                                className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                                            />
+
+                                            <p className="mt-2 text-xs text-slate-400">
+                                                Optional. Leave empty for an ongoing recurring invoice.
+                                            </p>
+                                        </div>
+
+                                    </div>
+
+                                </div>
+                            )}
+
+                        </div>
+
+                    </div>
+                )}
+
+            </div>
+
+
+            {/* =================================================
+                BOTTOM NAVIGATION
+            ================================================= */}
+
+            <div className="sticky bottom-4 z-20">
+
+                <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between">
+
+                    {/* BACK */}
+
+                    <button
+                        type="button"
+                        onClick={goBack}
+                        disabled={saving}
+                        className="rounded-lg border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        {getBackText()}
+                    </button>
+
+
+                    {/* NEXT / CREATE */}
+
+                    <div className="flex flex-col gap-2 sm:flex-row">
+
+                        {step === 4 ? (
+
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    saveInvoice("draft")
+                                }
+                                disabled={saving}
+                                className="rounded-lg bg-slate-900 px-6 py-3 text-sm font-bold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {saving
+                                    ? "Creating..."
+                                    : "Create Invoice"}
+                            </button>
+
+                        ) : (
+
+                            <button
+                                type="button"
+                                onClick={goNext}
+                                disabled={saving}
+                                className="rounded-lg bg-slate-900 px-6 py-3 text-sm font-bold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {getNextText()}
+                            </button>
+
+                        )}
+
+                    </div>
+
+                </div>
+
+            </div>
+            
+            {/* POPUP VALIDASI CUSTOMER */}
+            <ConfirmModal
+                open={validationModal.open}
+                type="error"
+                title={validationModal.title}
+                message={validationModal.message}
+                confirmText="Mengerti"
+                hideCancel={true}
+                onConfirm={closeValidation}
+                onCancel={closeValidation}
+            />
+
+        </div>
+        
+    );
+}
+

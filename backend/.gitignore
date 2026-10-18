@@ -1,0 +1,39 @@
+
+# Laravel
+/backend/vendor/
+/backend/.env
+/backend/storage/*.key
+
+# Frontend
+/frontend/node_modules/
+/frontend/dist/
+
+# Root dependencies
+/node_modules/
+
+# Environment
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.bak
+
+# PHPUnit cache
+.phpunit.result.cache
+**/.phpunit.result.cache

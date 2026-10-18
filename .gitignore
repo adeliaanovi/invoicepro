@@ -1,0 +1,21 @@
+# Laravel
+/backend/vendor/
+/backend/.env
+
+# Frontend
+/frontend/node_modules/
+/frontend/dist/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+/node_modules/
