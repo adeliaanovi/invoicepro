@@ -12,6 +12,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use App\Mail\InvoiceMail;
+use App\Models\InvoiceEmailLog;
+use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class InvoiceController extends Controller
 {
@@ -532,6 +536,7 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                         ? $companyProfile->only([
                             'company_name',
                             'logo_url',
+                            'signature_url',
                             'email',
                             'phone',
                             'address',
@@ -747,6 +752,7 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                     'items.product',
                     'payments',
                     'recurringPayment',
+                    'emailLogs',
                 ]),
 
         ], 201);
@@ -774,6 +780,7 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                     'items.product',
                     'payments',
                     'recurringPayment',
+                    'emailLogs',
                 ]),
 
         ]);
@@ -876,6 +883,104 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 'Invoice deleted successfully.',
 
         ]);
+    }
+
+    /**
+     * Mengirim invoice melalui email kepada customer.
+     */
+    public function send(
+        Request $request,
+        Invoice $invoice
+    ): JsonResponse {
+        $this->authorizeInvoice(
+            $request,
+            $invoice
+        );
+
+        $invoice->loadMissing([
+            'customer',
+            'items.product',
+            'payments',
+            'user.companyProfile',
+        ]);
+
+        $customer = $invoice->customer;
+
+        if (!$customer || empty(trim($customer->email ?? '')) || !filter_var($customer->email, FILTER_VALIDATE_EMAIL)) {
+            return response()->json([
+                'message' => 'Customer does not have a valid email address.',
+            ], 422);
+        }
+
+        if ($invoice->status === 'cancelled') {
+            return response()->json([
+                'message' => 'Cancelled invoice cannot be sent.',
+            ], 422);
+        }
+
+        $recipientEmail = trim($customer->email);
+        $attemptedAt = now();
+
+        try {
+            Mail::to($recipientEmail)->send(new InvoiceMail($invoice));
+
+            InvoiceEmailLog::create([
+                'invoice_id' => $invoice->id,
+                'recipient_email' => $recipientEmail,
+                'status' => 'success',
+                'attempted_at' => $attemptedAt,
+                'sent_at' => now(),
+                'error_category' => null,
+            ]);
+
+            // Hanya perbarui status menjadi 'sent' jika invoice berstatus 'draft' dan belum lunas
+            if ($invoice->status === 'draft' && $invoice->payment_status !== 'paid') {
+                $invoice->update([
+                    'status' => 'sent',
+                ]);
+            }
+
+            return response()->json([
+                'message' => 'Invoice sent successfully.',
+                'data' => [
+                    'invoice_id' => $invoice->id,
+                    'recipient' => $recipientEmail,
+                    'status' => $invoice->fresh()->status,
+                    'sent_at' => now()->toIso8601String(),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            $errorCategory = 'smtp_error';
+
+            if ($e instanceof TransportExceptionInterface) {
+                $msg = strtolower($e->getMessage());
+                if (str_contains($msg, 'auth') || str_contains($msg, 'password') || str_contains($msg, 'credential')) {
+                    $errorCategory = 'smtp_authentication_failed';
+                } elseif (str_contains($msg, 'connect') || str_contains($msg, 'timeout') || str_contains($msg, 'timed out') || str_contains($msg, 'reach')) {
+                    $errorCategory = 'smtp_connection_failed';
+                } else {
+                    $errorCategory = 'smtp_transport_error';
+                }
+            } else {
+                $errorCategory = 'general_email_error';
+            }
+
+            InvoiceEmailLog::create([
+                'invoice_id' => $invoice->id,
+                'recipient_email' => $recipientEmail,
+                'status' => 'failed',
+                'attempted_at' => $attemptedAt,
+                'sent_at' => null,
+                'error_category' => $errorCategory,
+            ]);
+
+            report($e);
+
+            return response()->json([
+                'message' => 'Failed to send invoice email. Please check your email configuration.',
+                'error_category' => $errorCategory,
+            ], 500);
+        }
     }
 
     /**

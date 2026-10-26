@@ -127,21 +127,29 @@ class CustomerController extends Controller
         ]);
     }
 
-    /**
-     * Menghapus customer.
-     */
-    public function destroy(
-        Request $request,
-        Customer $customer
-    ): JsonResponse {
-        $this->authorizeCustomer($request, $customer);
 
-        $customer->delete();
+/**
+ * Menghapus customer.
+ */
+public function destroy(
+    Request $request,
+    Customer $customer
+): JsonResponse {
+    $this->authorizeCustomer($request, $customer);
 
+    if ($customer->invoices()->exists()) {
         return response()->json([
-            'message' => 'Customer deleted successfully.',
-        ]);
+            'message' => 'Customer tidak dapat dihapus karena masih memiliki invoice. Pertahankan data customer untuk menjaga riwayat transaksi.',
+        ], 422);
     }
+
+    $customer->delete();
+
+    return response()->json([
+        'message' => 'Customer berhasil dihapus.',
+    ]);
+}
+
 
     /**
      * Memastikan customer memang milik user yang sedang login.

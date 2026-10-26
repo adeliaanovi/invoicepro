@@ -69,6 +69,11 @@ class User extends Authenticatable
         return $this->hasMany(UserTemplate::class);
     }
 
+    public function googleMailAccount(): HasOne
+    {
+        return $this->hasOne(UserGoogleAccount::class);
+    }
+
     public function subscriptions(): HasMany
     {
         return $this->hasMany(Subscription::class);

@@ -863,25 +863,45 @@ function Totals({
     config,
     items = [],
     dark = false,
+    subtotal: propSubtotal,
+    discount: propDiscount,
+    tax: propTax,
+    total: propTotal,
 }) {
-    if (!config.show_totals) return null;
+    if (!config?.show_totals) return null;
 
-    const subtotal = items.reduce(
-    (total, item) =>
-        total +
-        (
-            item.quantity *
-            (item.price ?? item.unit_price ?? 0)
-        ),
-    0
-);
+    const effectiveSubtotal = propSubtotal ?? config?.subtotal;
+    const effectiveDiscount = propDiscount ?? config?.discount;
+    const effectiveTax = propTax ?? config?.tax;
+    const effectiveTotal = propTotal ?? config?.total;
 
-const tax = subtotal * 0.11;
+    const subtotal =
+        effectiveSubtotal !== undefined && effectiveSubtotal !== null
+            ? Number(effectiveSubtotal)
+            : items.reduce(
+                (total, item) =>
+                    total +
+                    (
+                        Number(item.quantity || 0) *
+                        Number(item.price ?? item.unit_price ?? 0)
+                    ),
+                0
+            );
 
-const grandTotal = subtotal + tax;
+    const discount =
+        effectiveDiscount !== undefined && effectiveDiscount !== null
+            ? Number(effectiveDiscount)
+            : 0;
 
-console.log("TOTALS ITEMS:", items);
-console.log("SUBTOTAL:", subtotal);
+    const tax =
+        effectiveTax !== undefined && effectiveTax !== null
+            ? Number(effectiveTax)
+            : 0;
+
+    const grandTotal =
+        effectiveTotal !== undefined && effectiveTotal !== null
+            ? Number(effectiveTotal)
+            : Math.max(0, subtotal - discount + tax);
 
     return (
         <div className="mt-5 flex justify-end">
@@ -908,27 +928,47 @@ console.log("SUBTOTAL:", subtotal);
                     </span>
                 </div>
 
-                <div className="flex justify-between text-[7px]">
-                    <span
-                        className={
-                            dark
-                                ? "text-white/45"
-                                : "text-slate-400"
-                        }
-                    >
-                        PPN 11%
-                    </span>
+                {discount > 0 && (
+                    <div className="flex justify-between text-[7px]">
+                        <span
+                            className={
+                                dark
+                                    ? "text-white/45"
+                                    : "text-slate-400"
+                            }
+                        >
+                            Diskon
+                        </span>
 
-                    <span
-                        className={
-                            dark
-                                ? "text-white/75"
-                                : "text-slate-600"
-                        }
-                    >
-                        {formatCurrency(tax)}
-                    </span>
-                </div>
+                        <span className="font-semibold text-red-500">
+                            -{formatCurrency(discount)}
+                        </span>
+                    </div>
+                )}
+
+                {tax > 0 && (
+                    <div className="flex justify-between text-[7px]">
+                        <span
+                            className={
+                                dark
+                                    ? "text-white/45"
+                                    : "text-slate-400"
+                            }
+                        >
+                            Pajak
+                        </span>
+
+                        <span
+                            className={
+                                dark
+                                    ? "text-white/75"
+                                    : "text-slate-600"
+                            }
+                        >
+                            {formatCurrency(tax)}
+                        </span>
+                    </div>
+                )}
 
                 <div
                     className="flex justify-between rounded-lg px-3 py-2.5"
@@ -1077,6 +1117,10 @@ function InvoiceBody({
     items = [],
     customer = null,
     boxed = false,
+    subtotal = config?.subtotal,
+    discount = config?.discount,
+    tax = config?.tax,
+    total = config?.total,
 }) {
     return (
         <div
@@ -1119,6 +1163,10 @@ function InvoiceBody({
                 config={config}
                 items={items}
                 dark={dark}
+                subtotal={subtotal}
+                discount={discount}
+                tax={tax}
+                total={total}
             />
 
             {config.show_notes && (
@@ -1190,10 +1238,21 @@ const INVOICE_CANVAS_STYLE = `
 
 export function InvoiceTemplatePreview({
     template,
-    config,
+    config: rawConfig,
     items = [],
-     customer,
+    customer,
+    subtotal,
+    discount,
+    tax,
+    total,
 }) {
+    const config = {
+        ...rawConfig,
+        subtotal: subtotal ?? rawConfig?.subtotal,
+        discount: discount ?? rawConfig?.discount,
+        tax: tax ?? rawConfig?.tax,
+        total: total ?? rawConfig?.total,
+    };
     const p = config.header_color;
     const a = config.accent_color;
 
@@ -2310,7 +2369,15 @@ export function InvoiceTemplatePreview({
 
                 <Items config={config} />
 
-                <Totals config={config} />
+                <Totals
+                    config={config}
+                    items={items}
+                    dark={dark}
+                    subtotal={subtotal}
+                    discount={discount}
+                    tax={tax}
+                    total={total}
+                />
 
                 <div className="mt-6 flex justify-end">
                     <Signature config={config} />
@@ -3182,6 +3249,10 @@ export default function TemplateStep({
                     template={selectedTemplate}
                     config={config}
                     items={form.items}
+                    subtotal={form.subtotal}
+                    discount={form.discount}
+                    tax={form.tax}
+                    total={form.total}
                 />
             </div>
         </div>

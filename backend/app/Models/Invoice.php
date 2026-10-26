@@ -29,6 +29,8 @@ class Invoice extends Model
         'terms',
         'template_config',
         'company_snapshot',
+        'recurring_payment_id',
+        'recurring_period_date',
     ];
 
     protected function casts(): array
@@ -36,6 +38,7 @@ class Invoice extends Model
         return [
             'issue_date' => 'date',
             'due_date' => 'date',
+            'recurring_period_date' => 'date',
             'subtotal' => 'decimal:2',
             'discount' => 'decimal:2',
             'tax' => 'decimal:2',
@@ -70,8 +73,30 @@ class Invoice extends Model
         return $this->hasMany(Payment::class);
     }
 
+    /**
+     * Jadwal recurring yang menjadi sumber invoice ini.
+     */
+    public function recurringSchedule(): BelongsTo
+    {
+        return $this->belongsTo(
+            RecurringPayment::class,
+            'recurring_payment_id'
+        );
+    }
+
+    /**
+     * Jadwal recurring yang memakai invoice ini sebagai sumber.
+     */
     public function recurringPayment(): HasOne
     {
-        return $this->hasOne(RecurringPayment::class);
+        return $this->hasOne(
+            RecurringPayment::class,
+            'invoice_id'
+        );
+    }
+
+    public function emailLogs(): HasMany
+    {
+        return $this->hasMany(InvoiceEmailLog::class);
     }
 }
