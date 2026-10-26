@@ -8,6 +8,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class CompanyProfileController extends Controller
@@ -205,61 +207,83 @@ class CompanyProfileController extends Controller
     /**
      * Upload logo perusahaan.
      */
-    public function uploadLogo(Request $request): JsonResponse
-    {
-        $companyProfile = $request->user()->companyProfile;
 
-        if (!$companyProfile) {
-            return response()->json([
-                'message' =>
-                    'Buat profil perusahaan terlebih dahulu sebelum mengunggah logo.',
-            ], 404);
-        }
+public function uploadLogo(Request $request): JsonResponse
+{
+    $companyProfile = $request->user()->companyProfile;
 
-        $request->validate([
-            'logo' => [
-                'required',
-                'file',
-                'image',
-                'mimes:png,jpg,jpeg',
-                'max:2048',
-            ],
-        ]);
+    if (!$companyProfile) {
+        return response()->json([
+            'message' => 'Buat profil perusahaan terlebih dahulu sebelum mengunggah logo.',
+        ], 404);
+    }
 
-        if ($companyProfile->logo_url) {
-            $oldPath = str_replace(
-                '/storage/',
-                '',
-                parse_url(
-                    $companyProfile->logo_url,
-                    PHP_URL_PATH
-                ) ?? ''
-            );
+    $validated = $request->validate([
+        'logo' => [
+            'required',
+            'file',
+            'image',
+            'mimes:png,jpg,jpeg',
+            'max:2048',
+        ],
+    ]);
 
-            if (
-                $oldPath
-                && Storage::disk('public')->exists($oldPath)
-            ) {
-                Storage::disk('public')->delete($oldPath);
-            }
-        }
-
-        $path = $request->file('logo')->store(
-            'company-logos',
-            'public'
+    try {
+        $bucket = config(
+            'services.supabase.logo_bucket',
+            'company-logos'
         );
 
-        $companyProfile->update([
-            'logo_url' => Storage::disk('public')->url($path),
-        ]);
+        $newPath = $this->uploadToSupabase(
+            $validated['logo'],
+            $bucket
+        );
+    } catch (\Throwable $e) {
+        report($e);
 
         return response()->json([
-            'message' => 'Logo berhasil diunggah.',
-            'company_profile' => $this->safeProfile(
-                $companyProfile->fresh()
+            'message' => 'Logo gagal diunggah ke penyimpanan online.',
+        ], 502);
+    }
+
+    $oldUrl = $companyProfile->logo_url;
+
+    try {
+        $companyProfile->update([
+            'logo_url' => $this->publicSupabaseUrl(
+                $bucket,
+                $newPath
             ),
         ]);
+    } catch (\Throwable $e) {
+        $this->deleteFromSupabase($bucket, $newPath);
+        report($e);
+
+        return response()->json([
+            'message' => 'Logo berhasil diunggah tetapi profil gagal diperbarui.',
+        ], 500);
     }
+
+    // Hapus objek lama hanya jika URL lama berasal dari bucket kita.
+    if ($oldUrl) {
+        $oldPath = $this->extractSupabasePath(
+            $oldUrl,
+            $bucket
+        );
+
+        if ($oldPath && $oldPath !== $newPath) {
+            $this->deleteFromSupabase($bucket, $oldPath);
+        }
+    }
+
+    return response()->json([
+        'message' => 'Logo berhasil diunggah.',
+        'company_profile' => $this->safeProfile(
+            $companyProfile->fresh()
+        ),
+    ]);
+}
+
 
     /**
      * Menghapus profil jika belum pernah digunakan pada invoice.
@@ -357,9 +381,10 @@ class CompanyProfileController extends Controller
             'invoice_footer' => ['nullable', 'string'],
         ];
     }
-    
+
+
 /**
- * Upload gambar tanda tangan perusahaan.
+ * Upload gambar tanda tangan ke private Supabase Storage.
  */
 public function uploadSignature(Request $request): JsonResponse
 {
@@ -371,7 +396,7 @@ public function uploadSignature(Request $request): JsonResponse
         ], 404);
     }
 
-    $request->validate([
+    $validated = $request->validate([
         'signature' => [
             'required',
             'file',
@@ -381,33 +406,46 @@ public function uploadSignature(Request $request): JsonResponse
         ],
     ]);
 
-    // Hapus tanda tangan lama jika ada.
-    if ($companyProfile->signature_url) {
-        $oldPath = str_replace(
-            '/storage/',
-            '',
-            parse_url(
-                $companyProfile->signature_url,
-                PHP_URL_PATH
-            ) ?? ''
-        );
-
-        if (
-            $oldPath &&
-            Storage::disk('public')->exists($oldPath)
-        ) {
-            Storage::disk('public')->delete($oldPath);
-        }
-    }
-
-    // Simpan gambar tanda tangan ke storage public.
-    $path = $request->file('signature')->store(
-        'company-signatures',
-        'public'
+    $bucket = config(
+        'services.supabase.signature_bucket',
+        'company-signatures'
     );
 
-    $companyProfile->signature_url = Storage::disk('public')->url($path);
-    $companyProfile->save();
+    try {
+        $newPath = $this->uploadToSupabase(
+            $validated['signature'],
+            $bucket
+        );
+    } catch (\Throwable $e) {
+        report($e);
+
+        return response()->json([
+            'message' => 'Tanda tangan gagal diunggah ke Supabase Storage.',
+        ], 502);
+    }
+
+    $oldPath = $companyProfile->signature_url;
+
+    try {
+        $companyProfile->signature_url = $newPath;
+        $companyProfile->save();
+    } catch (\Throwable $e) {
+        $this->deleteFromSupabase($bucket, $newPath);
+        report($e);
+
+        return response()->json([
+            'message' => 'Tanda tangan terunggah, tetapi profil gagal diperbarui.',
+        ], 500);
+    }
+
+    // Hapus file lama jika referensinya berupa path Supabase.
+    if (
+        $oldPath &&
+        !str_contains($oldPath, '://') &&
+        $oldPath !== $newPath
+    ) {
+        $this->deleteFromSupabase($bucket, $oldPath);
+    }
 
     return response()->json([
         'message' => 'Tanda tangan berhasil diunggah.',
@@ -415,6 +453,215 @@ public function uploadSignature(Request $request): JsonResponse
             $companyProfile->fresh()
         ),
     ]);
+}
+
+
+
+public function showSignature(Request $request)
+{
+    $companyProfile = $request->user()->companyProfile;
+
+    if (!$companyProfile || !$companyProfile->signature_url) {
+        return response()->json([
+            'message' => 'Tanda tangan belum tersedia.',
+        ], 404);
+    }
+
+    $bucket = config(
+        'services.supabase.signature_bucket',
+        'company-signatures'
+    );
+
+    $path = $companyProfile->signature_url;
+
+if (
+    !is_string($path) ||
+    !preg_match('/^[a-f0-9-]{36}\.(png|jpe?g)$/i', $path)
+) {
+    return response()->json([
+        'message' => 'Referensi tanda tangan tidak valid.',
+    ], 404);
+}
+
+    $baseUrl = rtrim(config('services.supabase.url'), '/');
+    $key = config('services.supabase.service_role_key');
+
+    try {
+        $response = Http::withHeaders([
+            'apikey' => $key,
+            'Authorization' => 'Bearer ' . $key,
+        ])->get(
+            "{$baseUrl}/storage/v1/object/{$bucket}/{$path}"
+        );
+
+        if (!$response->successful()) {
+            return response()->json([
+                'message' => 'Gambar tanda tangan gagal diambil.',
+            ], 502);
+        }
+
+
+$body = $response->body();
+
+\Illuminate\Support\Facades\Log::info('Signature download diagnostic', [
+    'size' => strlen($body),
+    'sha256' => hash('sha256', $body),
+    'first_bytes' => bin2hex(substr($body, 0, 8)),
+]);
+
+$contentType = strtolower(trim(
+    explode(
+        ';',
+        $response->header('Content-Type', '')
+    )[0]
+));
+
+if ($contentType === 'image/jpeg') {
+    $imageOffset = strpos($body, "\xFF\xD8\xFF");
+
+    if ($imageOffset === false) {
+        return response()->json([
+            'message' => 'Header gambar JPEG tidak valid.',
+        ], 502);
+    }
+
+    if ($imageOffset > 0) {
+        $body = substr($body, $imageOffset);
+    }
+} elseif ($contentType === 'image/png') {
+    $pngHeader = "\x89PNG\r\n\x1A\n";
+    $imageOffset = strpos($body, $pngHeader);
+
+    if ($imageOffset === false) {
+        return response()->json([
+            'message' => 'Header gambar PNG tidak valid.',
+        ], 502);
+    }
+
+    if ($imageOffset > 0) {
+        $body = substr($body, $imageOffset);
+    }
+} else {
+    return response()->json([
+        'message' => 'Format gambar tanda tangan tidak valid.',
+    ], 502);
+}
+
+if (!in_array($contentType, ['image/png', 'image/jpeg'], true)) {
+    return response()->json([
+        'message' => 'Format gambar tanda tangan tidak valid.',
+    ], 502);
+}
+
+
+return response($body, 200, [
+    'Content-Type' => $contentType,
+    'X-Debug-Image-Header' => bin2hex(substr($body, 0, 8)),
+    'X-Debug-Image-SHA256' => hash('sha256', $body),
+    'Access-Control-Expose-Headers' =>
+        'X-Debug-Image-SHA256, X-Debug-Image-Header',
+    'Cache-Control' => 'private, no-store',
+    'X-Content-Type-Options' => 'nosniff',
+]);
+
+
+    } catch (\Throwable $e) {
+        report($e);
+
+        return response()->json([
+            'message' => 'Terjadi kesalahan saat mengambil tanda tangan.',
+        ], 502);
+    }
+}
+
+
+private function uploadToSupabase(
+    \Illuminate\Http\UploadedFile $file,
+    string $bucket
+): string {
+    $baseUrl = rtrim(config('services.supabase.url'), '/');
+    $key = config('services.supabase.service_role_key');
+
+    if (!$baseUrl || !$key) {
+        throw new \RuntimeException(
+            'Konfigurasi Supabase Storage belum lengkap.'
+        );
+    }
+
+
+$path = Str::uuid() . '.' . $file->extension();
+
+$contents = file_get_contents($file->getRealPath());
+
+\Illuminate\Support\Facades\Log::info('Signature upload diagnostic', [
+    'original_size' => $file->getSize(),
+    'original_sha256' => hash('sha256', $contents),
+    'first_bytes' => bin2hex(substr($contents, 0, 8)),
+]);
+
+$response = Http::withHeaders([
+    'apikey' => $key,
+    'Authorization' => 'Bearer ' . $key,
+    'Content-Type' => $file->getMimeType(),
+    'x-upsert' => 'false',
+])->withBody(
+    $contents,
+    $file->getMimeType()
+)->post(
+    "{$baseUrl}/storage/v1/object/{$bucket}/{$path}"
+);
+
+    if (!$response->successful()) {
+        throw new \RuntimeException(
+            'Upload ke Supabase Storage gagal.'
+        );
+    }
+
+    return $path;
+}
+
+private function deleteFromSupabase(
+    string $bucket,
+    string $path
+): void {
+    $baseUrl = rtrim(config('services.supabase.url'), '/');
+    $key = config('services.supabase.service_role_key');
+
+    if (!$baseUrl || !$key || !$path) {
+        return;
+    }
+
+    Http::withHeaders([
+        'apikey' => $key,
+        'Authorization' => 'Bearer ' . $key,
+    ])->delete(
+        "{$baseUrl}/storage/v1/object/{$bucket}/{$path}"
+    );
+}
+
+private function publicSupabaseUrl(
+    string $bucket,
+    string $path
+): string {
+    $baseUrl = rtrim(config('services.supabase.url'), '/');
+
+    return "{$baseUrl}/storage/v1/object/public/{$bucket}/{$path}";
+}
+
+
+private function extractSupabasePath(
+    string $url,
+    string $bucket
+): ?string {
+    $baseUrl = rtrim(config('services.supabase.url'), '/');
+
+    $prefix = "{$baseUrl}/storage/v1/object/public/{$bucket}/";
+
+    if (!str_starts_with($url, $prefix)) {
+        return null;
+    }
+
+    return rawurldecode(substr($url, strlen($prefix)));
 }
 
 }

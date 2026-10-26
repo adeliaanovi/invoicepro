@@ -5,8 +5,14 @@ import {
     updateCompanyProfile,
     uploadCompanyLogo,
     uploadCompanySignature,
+    getCompanySignatureImage,
     deleteCompanyProfile,
 } from "../../api/company";
+import {
+    getGoogleMailConnectUrl,
+    getGoogleMailStatus,
+    disconnectGoogleMail,
+} from "../../api/googleMail";
 import AlertModal from "../../components/ui/AlertModal";
 import ConfirmModal from "../../components/ConfirmModal";
 import ToastNotification from "../../components/ToastNotification";
@@ -55,15 +61,125 @@ const [toast, setToast] = useState({
     id: 0,
 });
 
-const showToast = (title, message) => {
+const showToast = (title, message, type = "success") => {
     setToast((prev) => ({
         open: true,
-        type: "success",
+        type,
         title,
         message,
         id: prev.id + 1,
     }));
 };
+
+    const [gmailStatus, setGmailStatus] = useState({
+        connected: false,
+        email: null,
+        connected_at: null,
+    });
+    const [loadingGmail, setLoadingGmail] = useState(true);
+    const [connectingGmail, setConnectingGmail] = useState(false);
+    const [disconnectingGmail, setDisconnectingGmail] = useState(false);
+    const [confirmDisconnectGmail, setConfirmDisconnectGmail] = useState(false);
+
+    useEffect(() => {
+        let mounted = true;
+
+        async function initGmail() {
+            const params = new URLSearchParams(window.location.search);
+            const isConnected = params.get("google_connected") === "true";
+            const googleError = params.get("google_error");
+
+            if (isConnected) {
+                showToast(
+                    "Koneksi Gmail Berhasil",
+                    "Akun Gmail Anda telah berhasil dihubungkan ke InvoicePro.",
+                    "success"
+                );
+                window.history.replaceState({}, document.title, window.location.pathname);
+            } else if (googleError) {
+                showToast(
+                    "Gagal Menghubungkan Gmail",
+                    decodeURIComponent(googleError),
+                    "error"
+                );
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+
+            try {
+                const data = await getGoogleMailStatus();
+                if (mounted) {
+                    setGmailStatus({
+                        connected: Boolean(data?.connected),
+                        email: data?.email || null,
+                        connected_at: data?.connected_at || null,
+                    });
+                }
+            } catch (err) {
+                console.error("Gagal memeriksa status koneksi Gmail:", err);
+            } finally {
+                if (mounted) {
+                    setLoadingGmail(false);
+                }
+            }
+        }
+
+        initGmail();
+
+        return () => {
+            mounted = false;
+        };
+    }, []);
+
+    const handleConnectGmail = async () => {
+        try {
+            setConnectingGmail(true);
+            const data = await getGoogleMailConnectUrl();
+            if (data?.url) {
+                window.location.href = data.url;
+            } else {
+                showToast(
+                    "Koneksi Gagal",
+                    "URL otorisasi Google tidak tersedia. Periksa konfigurasi.",
+                    "error"
+                );
+                setConnectingGmail(false);
+            }
+        } catch (err) {
+            console.error("Gagal memulai otorisasi Gmail:", err);
+            const msg =
+                err.response?.data?.message ||
+                "Gagal menghubungi server untuk otorisasi Google.";
+            showToast("Koneksi Gagal", msg, "error");
+            setConnectingGmail(false);
+        }
+    };
+
+    const handleDisconnectGmail = async () => {
+        try {
+            setDisconnectingGmail(true);
+            const res = await disconnectGoogleMail();
+            setGmailStatus({
+                connected: false,
+                email: null,
+                connected_at: null,
+            });
+            setConfirmDisconnectGmail(false);
+            showToast(
+                "Koneksi Gmail Diputus",
+                res?.message || "Akun Gmail Anda telah berhasil diputuskan.",
+                "success"
+            );
+        } catch (err) {
+            console.error("Gagal memutuskan Gmail:", err);
+            const msg =
+                err.response?.data?.message ||
+                "Terjadi kesalahan saat memutuskan akun Gmail.";
+            setConfirmDisconnectGmail(false);
+            showToast("Gagal Memutuskan Koneksi", msg, "error");
+        } finally {
+            setDisconnectingGmail(false);
+        }
+    };
 
 const closeToast = () => {
     setToast((prev) => ({
@@ -79,71 +195,104 @@ const closeToast = () => {
     const [currentPassword, setCurrentPassword] = useState("");
     const [passwordError, setPasswordError] = useState("");
     const pendingSubmitRef = useRef(null);
-    useEffect(() => {
-        let active = true;
-        async function loadProfile() {
-            try {
-                const data = await getCompanyProfile();
-                if (active && data?.company_profile) {
-                    const p = data.company_profile;
-                    const next = {
-                        company_name: p.company_name || "",
-                        tax_number: p.tax_number || "",
-                        website: p.website || "",
-                        email: p.email || "",
-                        phone: p.phone || "",
-                        address: p.address || "",
-                        logo_url: p.logo_url || "",
-                        signature_url: p.signature_url || "",
-                        bank_name: p.bank_name || "",
-                        bank_account_name: p.bank_account_name || "",
-                        bank_account_number: p.bank_account_number || "",
-                        default_currency: p.default_currency || "IDR",
-                        default_tax_rate: p.default_tax_rate ?? "",
-                        default_payment_terms:
-                        p.default_payment_terms?.startsWith("Custom")
-                            ? "Custom"
-                            : p.default_payment_terms || "",
-                        invoice_footer: p.invoice_footer || "",
-                    };
-                    setForm(next);
-                    if (
-                        p.default_payment_terms?.startsWith("Custom -")
-                    ) {
-                        setCustomPaymentTerms(
-                            p.default_payment_terms.replace(
-                                "Custom - ",
-                                ""
-                            )
-                        );
+
+
+useEffect(() => {
+    let active = true;
+    let signatureObjectUrl = null;
+
+    async function loadProfile() {
+        try {
+            const data = await getCompanyProfile();
+
+            if (!active || !data?.company_profile) return;
+
+            const p = data.company_profile;
+
+            let signatureUrl = "";
+
+            if (p.signature_url) {
+                try {
+                    signatureUrl = await getCompanySignatureImage();
+
+                    if (!active) {
+                        URL.revokeObjectURL(signatureUrl);
+                        return;
                     }
-                    setOriginalBank({
-                        bank_name: next.bank_name,
-                        bank_account_name: next.bank_account_name,
-                        bank_account_number: next.bank_account_number,
-                    });
-                    setExists(Boolean(p.company_name?.trim()));
-                    setHasCompanyPassword(Boolean(p.has_company_password));
+
+                    signatureObjectUrl = signatureUrl;
+                } catch (error) {
+                    console.error(
+                        "Gagal memuat gambar tanda tangan:",
+                        error
+                    );
                 }
-            } catch (error) {
-                if (error.response?.status !== 404) {
-                    setAlert({
-                        open: true,
-                        type: "error",
-                        title: "Gagal memuat data",
-                        message:
-                            "Tidak dapat mengambil profil perusahaan. Silakan muat ulang halaman.",
-                    });
-                }
-            } finally {
-                if (active) setLoading(false);
             }
+
+            const next = {
+                company_name: p.company_name || "",
+                tax_number: p.tax_number || "",
+                website: p.website || "",
+                email: p.email || "",
+                phone: p.phone || "",
+                address: p.address || "",
+                logo_url: p.logo_url || "",
+                signature_url: signatureUrl,
+                bank_name: p.bank_name || "",
+                bank_account_name: p.bank_account_name || "",
+                bank_account_number: p.bank_account_number || "",
+                default_currency: p.default_currency || "IDR",
+                default_tax_rate: p.default_tax_rate ?? "",
+                default_payment_terms:
+                    p.default_payment_terms?.startsWith("Custom")
+                        ? "Custom"
+                        : p.default_payment_terms || "",
+                invoice_footer: p.invoice_footer || "",
+            };
+
+            setForm(next);
+
+
+            if (p.default_payment_terms?.startsWith("Custom -")) {
+                setCustomPaymentTerms(
+                    p.default_payment_terms.replace("Custom - ", "")
+                );
+            }
+
+            setOriginalBank({
+                bank_name: next.bank_name,
+                bank_account_name: next.bank_account_name,
+                bank_account_number: next.bank_account_number,
+            });
+
+            setExists(Boolean(p.company_name?.trim()));
+            setHasCompanyPassword(Boolean(p.has_company_password));
+        } catch (error) {
+            if (active && error.response?.status !== 404) {
+                setAlert({
+                    open: true,
+                    type: "error",
+                    title: "Gagal memuat data",
+                    message:
+                        "Tidak dapat mengambil profil perusahaan. Silakan muat ulang halaman.",
+                });
+            }
+        } finally {
+            if (active) setLoading(false);
         }
-        loadProfile();
-        return () => {
-            active = false;
-        };
-    }, []);
+    }
+
+    loadProfile();
+
+    return () => {
+        active = false;
+
+        if (signatureObjectUrl) {
+            URL.revokeObjectURL(signatureObjectUrl);
+        }
+    };
+}, []);
+
     const handleChange = (key) => (e) => {
         setForm((prev) => ({ ...prev, [key]: e.target.value }));
     };
@@ -220,10 +369,20 @@ const closeToast = () => {
                 setPendingLogo(null);
             }
             if (pendingSignature) {
-                const signatureResponse = await uploadCompanySignature(pendingSignature);
-                setForm((prev) => ({ ...prev, signature_url: signatureResponse.company_profile.signature_url }));
+                await uploadCompanySignature(pendingSignature);
+
+                const signaturePreviewUrl =
+                    await getCompanySignatureImage();
+
+                setForm((prev) => ({
+                    ...prev,
+                    signature_url: signaturePreviewUrl,
+                }));
+
                 setPendingSignature(null);
+                setSignatureError(false);
             }
+
             setHasCompanyPassword(Boolean(profile?.has_company_password) || Boolean(payload.company_password) || hasCompanyPassword);
             setOriginalBank({
                 bank_name: payload.bank_name,
@@ -302,32 +461,67 @@ const closeToast = () => {
     };
 
     const handleSignatureFile = async (file) => {
-        if (!file) return;
-        if (!file.type.match(/^image\/(png|jpeg)$/) || file.size > 2 * 1024 * 1024) {
-            setAlert({ open: true, type: "error", title: "File tanda tangan tidak valid", message: "Pilih PNG/JPG maksimal 2MB." });
-            return;
-        }
-        if (!exists) {
-            setPendingSignature(file);
-            setForm((prev) => ({ ...prev, signature_url: URL.createObjectURL(file) }));
-            showToast(
-                "Tanda Tangan Siap Diunggah",
-                "Tanda tangan akan diunggah setelah kamu menyimpan Company Profile."
-            );
-            return;
-        }
-        setUploadingSignature(true);
-        try {
-            const data = await uploadCompanySignature(file);
-            setForm((prev) => ({ ...prev, signature_url: data.company_profile.signature_url }));
-            showToast(
-                "Tanda Tangan Berhasil Diunggah",
-                "Tanda tangan perusahaan berhasil diperbarui."
-            );
-        } catch (error) {
-            setAlert({ open: true, type: "error", title: "Gagal mengunggah tanda tangan", message: error.response?.data?.message || "Pastikan file PNG/JPG maksimal 2MB." });
-        } finally { setUploadingSignature(false); }
-    };
+    if (!file) return;
+
+    if (
+        !file.type.match(/^image\/(png|jpeg)$/) ||
+        file.size > 2 * 1024 * 1024
+    ) {
+        setAlert({
+            open: true,
+            type: "error",
+            title: "File tanda tangan tidak valid",
+            message: "Pilih PNG/JPG maksimal 2MB.",
+        });
+        return;
+    }
+
+    if (!exists) {
+        setPendingSignature(file);
+        setSignatureError(false);
+        setForm((prev) => ({
+            ...prev,
+            signature_url: URL.createObjectURL(file),
+        }));
+        showToast(
+            "Tanda Tangan Siap Diunggah",
+            "Tanda tangan akan diunggah setelah kamu menyimpan Company Profile."
+        );
+        return;
+    }
+
+    setUploadingSignature(true);
+    setSignatureError(false);
+
+    try {
+        await uploadCompanySignature(file);
+
+        const signaturePreviewUrl =
+            await getCompanySignatureImage();
+
+        setForm((prev) => ({
+            ...prev,
+            signature_url: signaturePreviewUrl,
+        }));
+
+        showToast(
+            "Tanda Tangan Berhasil Diunggah",
+            "Tanda tangan perusahaan berhasil diperbarui."
+        );
+    } catch (error) {
+        setAlert({
+            open: true,
+            type: "error",
+            title: "Gagal mengunggah tanda tangan",
+            message:
+                error.response?.data?.message ||
+                "Pastikan file PNG/JPG maksimal 2MB.",
+        });
+    } finally {
+        setUploadingSignature(false);
+    }
+};
+
     const handleDelete = async () => {
         setDeleting(true);
         try {
@@ -693,6 +887,103 @@ const closeToast = () => {
                         />
                     </div>
                 </section>
+                {/* SECTION 6 — KONEKSI GMAIL */}
+                <section className="rounded-2xl border border-slate-200/70 bg-white p-6 md:p-7 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_28px_-16px_rgba(15,23,42,0.12)]">
+                    <SectionHeader
+                        title="Koneksi Gmail"
+                        description="Hubungkan akun Google Mail kamu untuk mengirimkan invoice langsung ke email pelanggan."
+                    />
+                    <div className="mt-6">
+                        {loadingGmail ? (
+                            <div className="flex items-center gap-3.5 rounded-xl border border-slate-100 bg-slate-50 p-4">
+                                <div className="h-10 w-10 animate-pulse rounded-xl bg-slate-200" />
+                                <div className="space-y-2">
+                                    <div className="h-4 w-40 animate-pulse rounded bg-slate-200" />
+                                    <div className="h-3 w-64 animate-pulse rounded bg-slate-100" />
+                                </div>
+                            </div>
+                        ) : gmailStatus.connected ? (
+                            <div className="flex flex-col gap-4 rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex items-center gap-3.5">
+                                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-white shadow-sm">
+                                        <svg className="h-6 w-6" viewBox="0 0 24 24">
+                                            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                                            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                                            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                                            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <p className="text-sm font-semibold text-slate-900">
+                                                {gmailStatus.email}
+                                            </p>
+                                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                                Terhubung
+                                            </span>
+                                        </div>
+                                        <p className="mt-0.5 text-xs text-slate-500">
+                                            Invoice dapat dikirimkan langsung menggunakan akun Gmail ini.
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setConfirmDisconnectGmail(true)}
+                                    disabled={disconnectingGmail}
+                                    className="inline-flex items-center justify-center rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-600 shadow-sm transition hover:bg-red-50 hover:border-red-300 disabled:opacity-50"
+                                >
+                                    {disconnectingGmail ? "Memutuskan..." : "Putuskan Koneksi"}
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="flex flex-col gap-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex items-center gap-3.5">
+                                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white shadow-sm">
+                                        <svg className="h-6 w-6" viewBox="0 0 24 24">
+                                            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                                            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                                            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                                            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-semibold text-slate-800">
+                                            Gmail Belum Terhubung
+                                        </p>
+                                        <p className="mt-0.5 text-xs text-slate-500">
+                                            Hubungkan akun Gmail untuk mengirim invoice pelanggan langsung dari kotak surat Anda.
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={handleConnectGmail}
+                                    disabled={connectingGmail}
+                                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50"
+                                >
+                                    {connectingGmail ? (
+                                        <>
+                                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-400 border-t-slate-700" />
+                                            <span>Menghubungkan...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <svg className="h-4 w-4" viewBox="0 0 24 24">
+                                                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                                                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                                                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                                                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                                            </svg>
+                                            <span>Hubungkan Gmail</span>
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </section>
                 <div className="sticky bottom-4 z-10 flex justify-end">
                     <button
                         type="submit"
@@ -748,6 +1039,20 @@ const closeToast = () => {
                 onConfirm={() => setAlert({ open: false })}
                 onCancel={() => setAlert({ open: false })}
             />
+            {/* CONFIRM DISCONNECT GMAIL */}
+            <AlertModal
+                open={confirmDisconnectGmail}
+                type="warning"
+                title="Putuskan koneksi Gmail?"
+                message={"Akun " + (gmailStatus.email || "") + " tidak akan lagi digunakan untuk mengirim email invoice. Anda dapat menghubungkannya kembali kapan saja."}
+                confirmText="Ya, Putuskan"
+                cancelText="Batal"
+                showCancel
+                loading={disconnectingGmail}
+                onConfirm={handleDisconnectGmail}
+                onCancel={() => setConfirmDisconnectGmail(false)}
+            />
+
             {/* DELETE CONFIRMATION */}
             <AlertModal
                 open={confirmDelete}

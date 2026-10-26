@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { getCustomers } from "../../api/customers";
 import { getProducts } from "../../api/products";
-import { getCompanyProfile } from "../../api/company";
+import { getCompanyProfile, getCompanySignatureImage } from "../../api/company";
 import {
     getInvoices,
     createInvoice,
@@ -208,6 +208,34 @@ useEffect(() => {
     };
 
     const [form, setForm] = useState(initialForm);
+    const [defaultTaxRate, setDefaultTaxRate] = useState(0);
+
+    useEffect(() => {
+        if (defaultTaxRate > 0) {
+            const subtotal = (form.items || []).reduce(
+                (sum, item) =>
+                    sum +
+                    Number(item.quantity || 0) *
+                        Number(item.unit_price || 0),
+                0
+            );
+
+            const discount = Number(form.discount || 0);
+            const taxable = Math.max(0, subtotal - discount);
+            const computedTax =
+                Math.round(
+                    taxable * (defaultTaxRate / 100) * 100
+                ) / 100;
+
+            setForm((current) => {
+                if (current.tax === computedTax) return current;
+                return {
+                    ...current,
+                    tax: computedTax,
+                };
+            });
+        }
+    }, [form.items, form.discount, defaultTaxRate]);
 
     const selectedCustomer = customers.find(
         (customer) =>
@@ -311,6 +339,21 @@ try {
 }
 
 
+// Ambil blob URL signature dari backend (private Supabase Storage)
+let signatureBlobUrl = null;
+
+if (companyData?.company_profile?.signature_url) {
+    try {
+        signatureBlobUrl = await getCompanySignatureImage();
+    } catch (error) {
+        console.warn(
+            "Signature image not found or failed to load.",
+            error
+        );
+    }
+}
+
+
             const customerList =
                 customerData?.customers ??
                 customerData ??
@@ -327,12 +370,34 @@ try {
                 [];
 
 
+            const rate =
+                companyData?.company_profile?.default_tax_rate !== undefined &&
+                companyData?.company_profile?.default_tax_rate !== null
+                    ? Number(companyData.company_profile.default_tax_rate)
+                    : 0;
+            setDefaultTaxRate(rate);
+
             setCustomers(customerList);
 
             setProducts(productList);
 
             setForm((current) => ({
                 ...current,
+                template_config: {
+                    business_name:
+                        companyData?.company_profile?.company_name || "",
+                    business_address:
+                        companyData?.company_profile?.address || "",
+                    business_phone:
+                        companyData?.company_profile?.phone || "",
+                    business_email:
+                        companyData?.company_profile?.email || "",
+                    business_website:
+                        companyData?.company_profile?.website || "",
+                    logo_url:
+                        companyData?.company_profile?.logo_url || "",
+                    ...(current.template_config || {}),
+                },
                 company_profile: {
                     business_name:
                         companyData?.company_profile?.company_name ?? "",
@@ -350,10 +415,9 @@ try {
                         companyData?.company_profile.website ?? "",
 
                     logo:
-                        companyData?.company_profile.logo_url ?? null,
+                        companyData?.company_profile?.logo_url ?? null,
 
-                    signature:
-                        companyData?.company_profile?.signature_url ?? null,
+                    signature: signatureBlobUrl,
                 },
             }));
 
@@ -625,6 +689,34 @@ try {
 
                 items:
                     normalizedItems,
+
+                template_config: {
+                    ...(form.template_config || {}),
+                    logo_url:
+                        form.template_config?.logo_url ||
+                        form.company_profile?.logo ||
+                        "",
+                    business_name:
+                        form.template_config?.business_name ||
+                        form.company_profile?.business_name ||
+                        "",
+                    business_address:
+                        form.template_config?.business_address ||
+                        form.company_profile?.address ||
+                        "",
+                    business_phone:
+                        form.template_config?.business_phone ||
+                        form.company_profile?.phone ||
+                        "",
+                    business_email:
+                        form.template_config?.business_email ||
+                        form.company_profile?.email ||
+                        "",
+                    business_website:
+                        form.template_config?.business_website ||
+                        form.company_profile?.website ||
+                        "",
+                },
             };
 
 
@@ -1381,4 +1473,3 @@ try {
         
     );
 }
-

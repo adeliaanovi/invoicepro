@@ -39,8 +39,16 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI', 'http://localhost:8000/api/auth/google/callback'),
+        'mail_redirect' => env('GOOGLE_MAIL_REDIRECT_URI', 'http://localhost:8000/api/google-mail/callback'),
     ],
 
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
+
+'supabase' => [
+        'url' => env('SUPABASE_URL'),
+        'service_role_key' => env('SUPABASE_SERVICE_ROLE_KEY'),
+        'logo_bucket' => env('SUPABASE_LOGO_BUCKET', 'company-logos'),
+        'signature_bucket' => env('SUPABASE_SIGNATURE_BUCKET', 'company-signatures'),
+    ],
 
 ];

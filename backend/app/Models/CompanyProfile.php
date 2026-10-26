@@ -13,6 +13,7 @@ class CompanyProfile extends Model
         // Company Information
         'company_name',
         'logo_url',
+        'signature_url',
         'email',
         'phone',
         'address',
@@ -29,6 +30,10 @@ class CompanyProfile extends Model
         'default_tax_rate',
         'default_payment_terms',
         'invoice_footer',
+    ];
+
+    protected $hidden = [
+        'company_password_hash',
     ];
 
     protected function casts(): array

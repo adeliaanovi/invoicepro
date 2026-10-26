@@ -25,6 +25,8 @@ use App\Http\Controllers\Api\TemplateController;
 use App\Http\Controllers\Api\UserTemplateController;
 use App\Http\Controllers\Api\MidtransCallbackController;
 use App\Http\Controllers\Api\AdminSubscriptionController;
+use App\Http\Controllers\Api\GoogleMailController;
+use App\Http\Controllers\Api\GmailInvoiceSendController;
 
 /*
 |--------------------------------------------------------------------------
@@ -56,6 +58,11 @@ Route::get('/auth/google/redirect', [
 Route::get('/auth/google/callback', [
     AuthController::class,
     'handleGoogleCallback'
+]);
+
+Route::get('/google-mail/callback', [
+    GoogleMailController::class,
+    'callback'
 ]);
 
 /*
@@ -131,6 +138,29 @@ Route::middleware('auth:sanctum')->group(function () {
         'uploadSignature'
     ]);
 
+    Route::get('/company-profile/signature/image', [
+        CompanyProfileController::class,
+        'showSignature'
+    ]);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Google Mail (Gmail Connect per User)
+    |--------------------------------------------------------------------------
+    */
+    Route::get('/google-mail/connect', [
+        GoogleMailController::class,
+        'connect'
+    ]);
+    Route::get('/google-mail/status', [
+        GoogleMailController::class,
+        'status'
+    ]);
+    Route::post('/google-mail/disconnect', [
+        GoogleMailController::class,
+        'disconnect'
+    ]);
+
     /*
     |--------------------------------------------------------------------------
     | Customers
@@ -152,6 +182,17 @@ Route::middleware('auth:sanctum')->group(function () {
     | Invoices
     |--------------------------------------------------------------------------
     */
+
+    // Gmail per-user with a PDF attachment; separate from legacy SMTP send.
+    Route::post('/invoices/{invoice}/send-gmail', [
+        GmailInvoiceSendController::class,
+        'send'
+    ]);
+
+    Route::post('/invoices/{invoice}/send', [
+        InvoiceController::class,
+        'send'
+    ]);
 
     Route::apiResource('invoices', InvoiceController::class);
 
