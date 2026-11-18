@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { getCustomers } from "../../api/customers";
 import { getProducts } from "../../api/products";
@@ -15,6 +16,8 @@ import ItemsStep from "../../components/invoice/ItemsStep";
 import TemplateStep, {
     TEMPLATES,
     DEFAULT_CONFIG,
+    findTemplate,
+    buildTemplateConfig,
 } from "../../components/invoice/TemplateStep";
 import ReviewStep from "../../components/invoice/ReviewStep";
 import ConfirmModal from "../../components/ConfirmModal";
@@ -72,18 +75,21 @@ function generateInvoiceNumber(invoices = []) {
 |--------------------------------------------------------------------------
 */
 
+const defaultTemplate = TEMPLATES[0];
+
 const initialForm = {
     customer_id: "",
     invoice_number: "",
     issue_date: "",
     due_date: "",
+    auto_reminder: true,
     discount: 0,
     tax: 0,
     currency: "IDR",
     status: "draft",
     notes: "",
-    template_id: null,
-    template_config: {},
+    template_id: defaultTemplate.id,
+    template_config: buildTemplateConfig(defaultTemplate),
     items: [],
     company_profile: {
         business_name: "",
@@ -117,9 +123,41 @@ const initialForm = {
 };
 
 
+function readLocalProductImages(userId) {
+    const images = {};
+    const keys = [
+        "invoicepro-product-images-v1",
+        "invoicepro-product-images-v1-guest",
+        userId ? ("invoicepro-product-images-v1-" + userId) : null,
+    ].filter(Boolean);
+    if (typeof window !== "undefined") {
+        try {
+            for (let i = 0; i < window.localStorage.length; i++) {
+                const k = window.localStorage.key(i);
+                if (k && k.startsWith("invoicepro-product-images-v1")) {
+                    keys.push(k);
+                }
+            }
+        } catch {}
+    }
+    for (const key of keys) {
+        try {
+            const raw = window.localStorage.getItem(key);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === "object") {
+                    Object.assign(images, parsed);
+                }
+            }
+        } catch {}
+    }
+    return images;
+}
+
 export default function CreateInvoice() {
     const navigate = useNavigate();
     const location = useLocation();
+    const { user } = useAuth();
 
 
     /*
@@ -258,12 +296,7 @@ useEffect(() => {
             return;
         }
 
-        const selectedTemplate =
-            TEMPLATES.find(
-                (template) =>
-                    template.id ===
-                    Number(selectedTemplateId)
-            );
+        const selectedTemplate = findTemplate(selectedTemplateId);
 
         if (!selectedTemplate) {
             return;
@@ -271,23 +304,12 @@ useEffect(() => {
 
         setForm((current) => ({
             ...current,
-
             template_id: selectedTemplate.id,
-
-            template_config: {
-                ...DEFAULT_CONFIG,
-                ...(current.template_config || {}),
-
-                template_id: selectedTemplate.id,
-                template_name: selectedTemplate.name,
-                template_category: selectedTemplate.category,
-                template_type: selectedTemplate.type,
-
-                header_color: selectedTemplate.primary,
-                accent_color: selectedTemplate.accent,
-                text_color: selectedTemplate.primary,
-                table_color: selectedTemplate.accent,
-            },
+            template_config: buildTemplateConfig(
+                selectedTemplate,
+                current.template_config,
+                current.company_profile
+            ),
         }));
 
         navigate(location.pathname, {
@@ -310,6 +332,17 @@ useEffect(() => {
     useEffect(() => {
         loadData();
     }, []);
+
+    useEffect(() => {
+        if (!products.length) return;
+        const localImages = readLocalProductImages(user?.id);
+        setProducts((prev) =>
+            prev.map((p) => ({
+                ...p,
+                local_image: p.local_image || localImages[p.id] || null,
+            }))
+        );
+    }, [user?.id]);
 
 
     async function loadData() {
@@ -379,47 +412,55 @@ if (companyData?.company_profile?.signature_url) {
 
             setCustomers(customerList);
 
-            setProducts(productList);
-
-            setForm((current) => ({
-                ...current,
-                template_config: {
-                    business_name:
-                        companyData?.company_profile?.company_name || "",
-                    business_address:
-                        companyData?.company_profile?.address || "",
-                    business_phone:
-                        companyData?.company_profile?.phone || "",
-                    business_email:
-                        companyData?.company_profile?.email || "",
-                    business_website:
-                        companyData?.company_profile?.website || "",
-                    logo_url:
-                        companyData?.company_profile?.logo_url || "",
-                    ...(current.template_config || {}),
-                },
-                company_profile: {
-                    business_name:
-                        companyData?.company_profile?.company_name ?? "",
-
-                    address:
-                        companyData?.company_profile?.address ?? "",
-
-                    phone:
-                        companyData?.company_profile.phone ?? "",
-
-                    email:
-                        companyData?.company_profile.email ?? "",
-
-                    website:
-                        companyData?.company_profile.website ?? "",
-
-                    logo:
-                        companyData?.company_profile?.logo_url ?? null,
-
-                    signature: signatureBlobUrl,
-                },
+            // Inject gambar dari localStorage (diunggah di halaman Products)
+            const localImages = readLocalProductImages(user?.id);
+            const enrichedProducts = productList.map((p) => ({
+                ...p,
+                // image_full_url datang dari backend (Laravel accessor)
+                // local_image adalah fallback dari localStorage
+                local_image: localImages[p.id] || p.local_image || null,
             }));
+            setProducts(enrichedProducts);
+
+            const company = companyData?.company_profile || {};
+            const logoUrl = company.logo_url || "";
+            const signatureUrl = signatureBlobUrl || "";
+
+            const companyProfile = {
+                business_name: company.company_name || "",
+                company_name: company.company_name || "",
+                address: company.address || "",
+                phone: company.phone || "",
+                email: company.email || "",
+                website: company.website || "",
+                logo: logoUrl,
+                logo_url: logoUrl,
+                signature: signatureUrl,
+                signature_url: signatureUrl,
+                bank_name: company.bank_name || "",
+                bank_account_name: company.bank_account_name || "",
+                bank_account_number: company.bank_account_number || "",
+                invoice_footer: company.invoice_footer || "",
+            };
+
+            setForm((current) => {
+                const currentTmpl = findTemplate(
+                    current.template_config?.template_id ?? current.template_id ?? 1
+                );
+
+                const nextTemplateConfig = buildTemplateConfig(
+                    currentTmpl,
+                    current.template_config,
+                    companyProfile
+                );
+
+                return {
+                    ...current,
+                    template_id: currentTmpl.id,
+                    template_config: nextTemplateConfig,
+                    company_profile: companyProfile,
+                };
+            });
 
 
             /*
@@ -645,81 +686,72 @@ if (companyData?.company_profile?.signature_url) {
                     : null;
 
 
-            const payload = {
-                ...form,
 
-                invoice_number:
-                    form.invoice_number.trim(),
+const selectedTmpl = findTemplate(
+    form.template_config?.template_id ??
+    form.template_id ??
+    1
+);
 
-                status,
+// Periksa paket user
+const isPro = user?.subscription?.plan?.slug === "pro";
 
-                tax:
-                    Number(
-                        form.tax || 0
-                    ),
+// User Free hanya boleh menggunakan template 01–03
+if (!isPro && Number(selectedTmpl.id) > 3) {
+    showValidation(
+        "Template ini hanya tersedia untuk pengguna Pro. Silakan pilih Template 01, 02, atau 03.",
+        "Template Premium"
+    );
+    return;
+}
 
-                discount:
-                    Number(
-                        form.discount || 0
-                    ),
+const finalTemplateConfig = buildTemplateConfig(
+    selectedTmpl,
+    form.template_config,
+    form.company_profile
+);
 
-                payment_type:
-                    form.payment_type,
+const payload = {
+    ...form,
 
-                payment_gateway:
-                    paymentGateway,
+    invoice_number: form.invoice_number.trim(),
+    status,
 
-                recurring_interval:
-                    form.payment_type === "recurring"
-                        ? form.recurring_interval
-                        : null,
+    // Gunakan ID template yang benar-benar dipilih
+    template_id: selectedTmpl.id,
 
-                recurring_start_date:
-                    form.payment_type === "recurring"
-                        ? form.recurring_start_date
-                        : null,
+    template_config: finalTemplateConfig,
 
-                recurring_end_date:
-                    form.payment_type === "recurring"
-                        ? (
-                            form.recurring_end_date ||
-                            null
-                        )
-                        : null,
+    tax: Number(form.tax || 0),
+    discount: Number(form.discount || 0),
 
-                items:
-                    normalizedItems,
+    payment_type: form.payment_type,
+    payment_gateway: paymentGateway,
 
-                template_config: {
-                    ...(form.template_config || {}),
-                    logo_url:
-                        form.template_config?.logo_url ||
-                        form.company_profile?.logo ||
-                        "",
-                    business_name:
-                        form.template_config?.business_name ||
-                        form.company_profile?.business_name ||
-                        "",
-                    business_address:
-                        form.template_config?.business_address ||
-                        form.company_profile?.address ||
-                        "",
-                    business_phone:
-                        form.template_config?.business_phone ||
-                        form.company_profile?.phone ||
-                        "",
-                    business_email:
-                        form.template_config?.business_email ||
-                        form.company_profile?.email ||
-                        "",
-                    business_website:
-                        form.template_config?.business_website ||
-                        form.company_profile?.website ||
-                        "",
-                },
-            };
+    recurring_interval:
+        form.payment_type === "recurring"
+            ? form.recurring_interval
+            : null,
 
+    recurring_start_date:
+        form.payment_type === "recurring"
+            ? form.recurring_start_date
+            : null,
 
+    recurring_end_date:
+        form.payment_type === "recurring"
+            ? form.recurring_end_date || null
+            : null,
+
+    items: normalizedItems,
+};
+
+console.log("DEBUG TEMPLATE:", {
+    userPlan: user?.subscription?.plan?.slug,
+    selectedTemplateId: selectedTmpl.id,
+    payloadTemplateId: payload.template_id,
+    configTemplateId: payload.template_config?.template_id,
+});
             /*
              * Create invoice
              */
@@ -1456,7 +1488,7 @@ if (companyData?.company_profile?.signature_url) {
                 </div>
 
             </div>
-            
+
             {/* POPUP VALIDASI CUSTOMER */}
             <ConfirmModal
                 open={validationModal.open}
@@ -1470,6 +1502,6 @@ if (companyData?.company_profile?.signature_url) {
             />
 
         </div>
-        
+
     );
 }

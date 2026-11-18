@@ -45,10 +45,17 @@ return [
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
 
 'supabase' => [
-        'url' => env('SUPABASE_URL'),
-        'service_role_key' => env('SUPABASE_SERVICE_ROLE_KEY'),
-        'logo_bucket' => env('SUPABASE_LOGO_BUCKET', 'company-logos'),
-        'signature_bucket' => env('SUPABASE_SIGNATURE_BUCKET', 'company-signatures'),
-    ],
+    'url' => env('SUPABASE_URL'),
+    'service_role_key' => env('SUPABASE_SERVICE_ROLE_KEY'),
+
+    'logo_bucket' => env('SUPABASE_LOGO_BUCKET', 'company-logos'),
+    'signature_bucket' => env('SUPABASE_SIGNATURE_BUCKET', 'company-signatures'),
+    'product_bucket' => env('SUPABASE_PRODUCT_BUCKET', 'product-images'),
+
+    'payment_proof_bucket' => env(
+        'SUPABASE_PAYMENT_PROOF_BUCKET',
+        'payment-proofs'
+    ),
+],
 
 ];

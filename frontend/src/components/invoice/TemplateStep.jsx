@@ -1,281 +1,42 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
+import UpgradeModal from "../UpgradeModal";
 
 /* =========================================================
    TEMPLATE DATA
 ========================================================= */
 
 export const TEMPLATES = [
-    {
-        id: 1,
-        name: "Aurora",
-        category: "Modern",
-        type: "aurora",
-        description: "Diagonal navy header",
-        primary: "#17335E",
-        accent: "#DCEBFA",
-    },
-    {
-        id: 2,
-        name: "Skyline",
-        category: "Modern",
-        type: "skyline",
-        description: "Clean top banner",
-        primary: "#16324F",
-        accent: "#E8F1FB",
-    },
-    {
-        id: 3,
-        name: "Minimalist",
-        category: "Minimal",
-        type: "minimalist",
-        description: "White space editorial",
-        primary: "#1F2937",
-        accent: "#F1F5F9",
-    },
-    {
-        id: 4,
-        name: "Corporate",
-        category: "Corporate",
-        type: "corporate",
-        description: "Professional sidebar",
-        primary: "#17335E",
-        accent: "#EAF1FB",
-    },
-    {
-        id: 5,
-        name: "Blossom",
-        category: "Creative",
-        type: "blossom",
-        description: "Soft rounded layout",
-        primary: "#9F365A",
-        accent: "#FCEAF0",
-    },
-    {
-        id: 6,
-        name: "Elegant",
-        category: "Creative",
-        type: "elegant",
-        description: "Refined serif style",
-        primary: "#49392F",
-        accent: "#F3EADF",
-    },
-    {
-        id: 7,
-        name: "Modern Pro",
-        category: "Modern",
-        type: "modern-pro",
-        description: "Structured business card",
-        primary: "#124E5B",
-        accent: "#DDF3F1",
-    },
-    {
-        id: 8,
-        name: "Gradient",
-        category: "Creative",
-        type: "gradient",
-        description: "Contemporary gradient",
-        primary: "#4338CA",
-        accent: "#EDE9FE",
-    },
-    {
-        id: 9,
-        name: "Classic",
-        category: "Classic",
-        type: "classic",
-        description: "Traditional invoice",
-        primary: "#26364D",
-        accent: "#EEF1F4",
-    },
-    {
-        id: 10,
-        name: "Premium",
-        category: "Corporate",
-        type: "premium",
-        description: "Premium dark header",
-        primary: "#111827",
-        accent: "#F0E7D8",
-    },
-    {
-        id: 11,
-        name: "Bold",
-        category: "Creative",
-        type: "bold",
-        description: "Strong typography",
-        primary: "#18181B",
-        accent: "#FEE2E2",
-    },
-    {
-        id: 12,
-        name: "Simple",
-        category: "Minimal",
-        type: "simple",
-        description: "Compact clean invoice",
-        primary: "#334155",
-        accent: "#F1F5F9",
-    },
-    {
-        id: 13,
-        name: "Business",
-        category: "Corporate",
-        type: "business",
-        description: "Business information grid",
-        primary: "#164E63",
-        accent: "#E0F2FE",
-    },
-    {
-        id: 14,
-        name: "Artistic",
-        category: "Creative",
-        type: "artistic",
-        description: "Asymmetric creative",
-        primary: "#312E81",
-        accent: "#FEF3C7",
-    },
-    {
-        id: 15,
-        name: "Dark Mode",
-        category: "Modern",
-        type: "dark",
-        description: "Dark modern invoice",
-        primary: "#0F172A",
-        accent: "#1E293B",
-    },
-    {
-        id: 16,
-        name: "Colorful",
-        category: "Creative",
-        type: "colorful",
-        description: "Color block composition",
-        primary: "#1D4ED8",
-        accent: "#FEF3C7",
-    },
-    {
-        id: 17,
-        name: "Editorial",
-        category: "Classic",
-        type: "editorial",
-        description: "Magazine inspired",
-        primary: "#292524",
-        accent: "#F5F5F4",
-    },
-    {
-        id: 18,
-        name: "Luxury",
-        category: "Corporate",
-        type: "luxury",
-        description: "Black luxury paper",
-        primary: "#18181B",
-        accent: "#27272A",
-    },
-    {
-        id: 19,
-        name: "Modernist",
-        category: "Modern",
-        type: "modernist",
-        description: "Modular grid design",
-        primary: "#172554",
-        accent: "#DBEAFE",
-    },
-    {
-        id: 20,
-        name: "Geometric",
-        category: "Creative",
-        type: "geometric",
-        description: "Sharp geometric blocks",
-        primary: "#0F766E",
-        accent: "#CCFBF1",
-    },
-    {
-        id: 21,
-        name: "Organic",
-        category: "Creative",
-        type: "organic",
-        description: "Soft natural shapes",
-        primary: "#365314",
-        accent: "#ECFCCB",
-    },
-    {
-        id: 22,
-        name: "Abstract",
-        category: "Creative",
-        type: "abstract",
-        description: "Layered visual cards",
-        primary: "#3730A3",
-        accent: "#E0E7FF",
-    },
-    {
-        id: 23,
-        name: "Vintage",
-        category: "Classic",
-        type: "vintage",
-        description: "Paper frame classic",
-        primary: "#634832",
-        accent: "#EFE2CF",
-    },
-    {
-        id: 24,
-        name: "Tech",
-        category: "Modern",
-        type: "tech",
-        description: "Technology dashboard",
-        primary: "#0F172A",
-        accent: "#083344",
-    },
-    {
-        id: 25,
-        name: "Neon",
-        category: "Creative",
-        type: "neon",
-        description: "Futuristic contrast",
-        primary: "#18181B",
-        accent: "#581C87",
-    },
-    {
-        id: 26,
-        name: "Clean",
-        category: "Minimal",
-        type: "clean",
-        description: "Balanced professional",
-        primary: "#0F3D5E",
-        accent: "#E2E8F0",
-    },
-    {
-        id: 27,
-        name: "Template X",
-        category: "Classic",
-        type: "template-x",
-        description: "Split boxed layout",
-        primary: "#365314",
-        accent: "#ECFCCB",
-    },
-    {
-        id: 28,
-        name: "Wave",
-        category: "Modern",
-        type: "wave",
-        description: "Curved modern header",
-        primary: "#172554",
-        accent: "#DBEAFE",
-    },
-    {
-        id: 29,
-        name: "Magazine",
-        category: "Creative",
-        type: "magazine",
-        description: "Editorial split layout",
-        primary: "#7C2D12",
-        accent: "#FFEDD5",
-    },
-    {
-        id: 30,
-        name: "Elite",
-        category: "Corporate",
-        type: "elite",
-        description: "Executive invoice",
-        primary: "#172033",
-        accent: "#EEE8DA",
-    },
+    { id: 1, name: "Aurora", category: "Modern", type: "aurora", description: "Diagonal navy header", primary: "#17335E", accent: "#DCEBFA" },
+    { id: 2, name: "Skyline", category: "Modern", type: "skyline", description: "Clean top banner", primary: "#16324F", accent: "#E8F1FB" },
+    { id: 3, name: "Minimalist", category: "Minimal", type: "minimalist", description: "White space editorial", primary: "#1F2937", accent: "#F1F5F9" },
+    { id: 4, name: "Corporate", category: "Corporate", type: "corporate", description: "Professional sidebar", primary: "#17335E", accent: "#EAF1FB" },
+    { id: 5, name: "Blossom", category: "Creative", type: "blossom", description: "Soft rounded layout", primary: "#9F365A", accent: "#FCEAF0" },
+    { id: 6, name: "Elegant", category: "Creative", type: "elegant", description: "Refined serif style", primary: "#49392F", accent: "#F3EADF" },
+    { id: 7, name: "Modern Pro", category: "Modern", type: "modern-pro", description: "Structured business card", primary: "#124E5B", accent: "#DDF3F1" },
+    { id: 8, name: "Gradient", category: "Creative", type: "gradient", description: "Contemporary gradient", primary: "#4338CA", accent: "#EDE9FE" },
+    { id: 9, name: "Classic", category: "Classic", type: "classic", description: "Traditional invoice", primary: "#26364D", accent: "#EEF1F4" },
+    { id: 10, name: "Premium", category: "Corporate", type: "premium", description: "Premium dark header", primary: "#111827", accent: "#F0E7D8" },
+    { id: 11, name: "Bold", category: "Creative", type: "bold", description: "Strong typography", primary: "#18181B", accent: "#FEE2E2" },
+    { id: 12, name: "Simple", category: "Minimal", type: "simple", description: "Compact clean invoice", primary: "#334155", accent: "#F1F5F9" },
+    { id: 13, name: "Business", category: "Corporate", type: "business", description: "Business information grid", primary: "#164E63", accent: "#E0F2FE" },
+    { id: 14, name: "Artistic", category: "Creative", type: "artistic", description: "Asymmetric creative", primary: "#312E81", accent: "#FEF3C7" },
+    { id: 15, name: "Dark Mode", category: "Modern", type: "dark", description: "Dark modern invoice", primary: "#0F172A", accent: "#1E293B" },
+    { id: 16, name: "Colorful", category: "Creative", type: "colorful", description: "Color block composition", primary: "#1D4ED8", accent: "#FEF3C7" },
+    { id: 17, name: "Editorial", category: "Classic", type: "editorial", description: "Magazine inspired", primary: "#292524", accent: "#F5F5F4" },
+    { id: 18, name: "Luxury", category: "Corporate", type: "luxury", description: "Black luxury paper", primary: "#18181B", accent: "#27272A" },
+    { id: 19, name: "Modernist", category: "Modern", type: "modernist", description: "Modular grid design", primary: "#172554", accent: "#DBEAFE" },
+    { id: 20, name: "Geometric", category: "Creative", type: "geometric", description: "Sharp geometric blocks", primary: "#0F766E", accent: "#CCFBF1" },
+    { id: 21, name: "Organic", category: "Creative", type: "organic", description: "Soft natural shapes", primary: "#365314", accent: "#ECFCCB" },
+    { id: 22, name: "Abstract", category: "Creative", type: "abstract", description: "Layered visual cards", primary: "#3730A3", accent: "#E0E7FF" },
+    { id: 23, name: "Vintage", category: "Classic", type: "vintage", description: "Paper frame classic", primary: "#634832", accent: "#EFE2CF" },
+    { id: 24, name: "Tech", category: "Modern", type: "tech", description: "Technology dashboard", primary: "#0F172A", accent: "#083344" },
+    { id: 25, name: "Neon", category: "Creative", type: "neon", description: "Futuristic contrast", primary: "#18181B", accent: "#581C87" },
+    { id: 26, name: "Clean", category: "Minimal", type: "clean", description: "Balanced professional", primary: "#0F3D5E", accent: "#E2E8F0" },
+    { id: 27, name: "Template X", category: "Classic", type: "template-x", description: "Split boxed layout", primary: "#365314", accent: "#ECFCCB" },
+    { id: 28, name: "Wave", category: "Modern", type: "wave", description: "Curved modern header", primary: "#172554", accent: "#DBEAFE" },
+    { id: 29, name: "Magazine", category: "Creative", type: "magazine", description: "Editorial split layout", primary: "#7C2D12", accent: "#FFEDD5" },
+    { id: 30, name: "Elite", category: "Corporate", type: "elite", description: "Executive invoice", primary: "#172033", accent: "#EEE8DA" },
 ];
 
 export const CATEGORIES = [
@@ -330,6 +91,148 @@ export const DEFAULT_CONFIG = {
     table_style: "striped",
 };
 
+export function findTemplate(idOrTypeOrName) {
+    if (!idOrTypeOrName && idOrTypeOrName !== 0) return TEMPLATES[0];
+    const num = Number(idOrTypeOrName);
+    if (!Number.isNaN(num) && num > 0) {
+        const found = TEMPLATES.find((t) => t.id === num);
+        if (found) return found;
+    }
+    const str = String(idOrTypeOrName).trim().toLowerCase();
+    const byType = TEMPLATES.find((t) => t.type.toLowerCase() === str);
+    if (byType) return byType;
+    const byName = TEMPLATES.find((t) => t.name.toLowerCase() === str);
+    if (byName) return byName;
+    return TEMPLATES[0];
+}
+
+export function resolveSignatureUrl(url, fallback = "") {
+    if (!url || typeof url !== "string") return fallback || "";
+    const trimmed = url.trim();
+    if (!trimmed) return fallback || "";
+    if (trimmed.startsWith("blob:")) {
+        return fallback || "";
+    }
+    if (/^[a-f0-9-]{36}\.(png|jpe?g)$/i.test(trimmed)) {
+        return fallback || "";
+    }
+    return trimmed;
+}
+
+export function resolveLogoUrl(url, fallback = "") {
+    if (!url || typeof url !== "string") return fallback || "";
+    const trimmed = url.trim();
+    if (!trimmed) return fallback || "";
+    if (trimmed.startsWith("blob:")) {
+        return fallback || "";
+    }
+    if (/^[a-f0-9-]{36}\.(png|jpe?g)$/i.test(trimmed)) {
+        return fallback || "";
+    }
+    return trimmed;
+}
+
+export function buildTemplateConfig(template, customConfig = {}, companyProfile = {}) {
+    const t = template || TEMPLATES[0];
+    const base = {
+        ...DEFAULT_CONFIG,
+        template_id: t.id,
+        template_name: t.name,
+        template_category: t.category,
+        template_type: t.type,
+        header_color: t.primary,
+        accent_color: t.accent,
+        text_color: t.primary,
+        table_color: t.accent,
+    };
+
+    const isDefaultOrEmpty = (val, def) => !val || val === def;
+
+    const companyBizName = companyProfile?.business_name || companyProfile?.company_name || "";
+    const business_name = (!isDefaultOrEmpty(customConfig?.business_name, DEFAULT_CONFIG.business_name))
+        ? customConfig.business_name
+        : (companyBizName || DEFAULT_CONFIG.business_name);
+
+    const business_address = (!isDefaultOrEmpty(customConfig?.business_address, DEFAULT_CONFIG.business_address))
+        ? customConfig.business_address
+        : (companyProfile?.address || DEFAULT_CONFIG.business_address);
+
+    const business_phone = (!isDefaultOrEmpty(customConfig?.business_phone, DEFAULT_CONFIG.business_phone))
+        ? customConfig.business_phone
+        : (companyProfile?.phone || DEFAULT_CONFIG.business_phone);
+
+    const business_email = (!isDefaultOrEmpty(customConfig?.business_email, DEFAULT_CONFIG.business_email))
+        ? customConfig.business_email
+        : (companyProfile?.email || DEFAULT_CONFIG.business_email);
+
+    const business_website = (!isDefaultOrEmpty(customConfig?.business_website, DEFAULT_CONFIG.business_website))
+        ? customConfig.business_website
+        : (companyProfile?.website || DEFAULT_CONFIG.business_website);
+
+    const companyLogo = companyProfile?.logo_url || companyProfile?.logo || "";
+    const logo_url = resolveLogoUrl(
+        customConfig?.logo_url,
+        resolveLogoUrl(companyLogo, DEFAULT_CONFIG.logo_url)
+    );
+
+    const companySig = companyProfile?.signature_url || companyProfile?.signature || "";
+    const signature_url = resolveSignatureUrl(
+        customConfig?.signature_url,
+        resolveSignatureUrl(companySig, DEFAULT_CONFIG.signature_url)
+    );
+
+    const signature_name = (!isDefaultOrEmpty(customConfig?.signature_name, DEFAULT_CONFIG.signature_name))
+        ? customConfig.signature_name
+        : (companyProfile?.signature_name || companyProfile?.bank_account_name || DEFAULT_CONFIG.signature_name);
+
+    const signature_position = (!isDefaultOrEmpty(customConfig?.signature_position, DEFAULT_CONFIG.signature_position))
+        ? customConfig.signature_position
+        : (companyProfile?.signature_position || DEFAULT_CONFIG.signature_position);
+
+    const footer_text = (!isDefaultOrEmpty(customConfig?.footer_text, DEFAULT_CONFIG.footer_text))
+        ? customConfig.footer_text
+        : (companyProfile?.invoice_footer || DEFAULT_CONFIG.footer_text);
+
+    const bank_name =
+    customConfig?.bank_name ||
+    companyProfile?.bank_name ||
+    "";
+
+    const bank_account_name =
+        customConfig?.bank_account_name ||
+        companyProfile?.bank_account_name ||
+        "";
+
+    const bank_account_number =
+        customConfig?.bank_account_number ||
+        companyProfile?.bank_account_number ||
+        "";
+
+    return {
+        ...base,
+        ...(customConfig || {}),
+        template_id: t.id,
+        template_name: t.name,
+        template_category: t.category,
+        template_type: t.type,
+        business_name,
+        business_address,
+        business_phone,
+        business_email,
+        business_website,
+
+        bank_name,
+        bank_account_name,
+        bank_account_number,
+
+        logo_url,
+        signature_url,
+        signature_name,
+        signature_position,
+        footer_text,
+    };
+}
+
 /* =========================================================
    HELPERS
 ========================================================= */
@@ -372,22 +275,27 @@ function readImage(file, callback) {
 
 const TEMPLATE_ASSETS_STORAGE_KEY = "invoicepro-template-assets-v1";
 
-function readSavedTemplateAssets() {
+function getAssetsKey(userId) {
+    return userId ? `${TEMPLATE_ASSETS_STORAGE_KEY}-${userId}` : TEMPLATE_ASSETS_STORAGE_KEY;
+}
+
+function readSavedTemplateAssets(userId) {
     if (typeof window === "undefined") return {};
     try {
-        const raw = window.localStorage.getItem(TEMPLATE_ASSETS_STORAGE_KEY);
-        return raw ? JSON.parse(raw) : {};
+        const raw = window.localStorage.getItem(getAssetsKey(userId));
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
     } catch {
         return {};
     }
 }
 
-function saveTemplateAssets(assets) {
+function saveTemplateAssets(userId, assets) {
     if (typeof window === "undefined") return false;
     try {
         window.localStorage.setItem(
-            TEMPLATE_ASSETS_STORAGE_KEY,
-            JSON.stringify(assets)
+            getAssetsKey(userId),
+            JSON.stringify(assets || {})
         );
         return true;
     } catch {
@@ -426,12 +334,7 @@ function Toggle({ label, checked, onChange }) {
     );
 }
 
-function InputField({
-    label,
-    value,
-    onChange,
-    placeholder = "",
-}) {
+function InputField({ label, value, onChange, placeholder = "" }) {
     return (
         <div>
             <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
@@ -441,9 +344,7 @@ function InputField({
             <input
                 type="text"
                 value={value ?? ""}
-                onChange={(event) =>
-                    onChange(event.target.value)
-                }
+                onChange={(event) => onChange(event.target.value)}
                 placeholder={placeholder}
                 className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-medium text-slate-800 outline-none transition focus:border-[#17335E] focus:ring-4 focus:ring-[#17335E]/5"
             />
@@ -462,9 +363,7 @@ function ColorInput({ label, value, onChange }) {
                 <input
                     type="color"
                     value={value || "#17335E"}
-                    onChange={(event) =>
-                        onChange(event.target.value)
-                    }
+                    onChange={(event) => onChange(event.target.value)}
                     className="h-7 w-8 cursor-pointer rounded-lg border-0 bg-transparent p-0"
                 />
 
@@ -476,11 +375,7 @@ function ColorInput({ label, value, onChange }) {
     );
 }
 
-function UploadImage({
-    label,
-    value,
-    onChange,
-}) {
+function UploadImage({ label, value, onChange }) {
     const inputRef = useRef(null);
 
     return (
@@ -508,9 +403,7 @@ function UploadImage({
                             <div className="mt-1 flex gap-3">
                                 <button
                                     type="button"
-                                    onClick={() =>
-                                        inputRef.current?.click()
-                                    }
+                                    onClick={() => inputRef.current?.click()}
                                     className="text-[10px] font-bold text-[#17335E]"
                                 >
                                     Ganti
@@ -529,9 +422,7 @@ function UploadImage({
                 ) : (
                     <button
                         type="button"
-                        onClick={() =>
-                            inputRef.current?.click()
-                        }
+                        onClick={() => inputRef.current?.click()}
                         className="w-full rounded-lg px-3 py-4 text-center transition hover:bg-slate-50"
                     >
                         <p className="text-[11px] font-bold text-slate-600">
@@ -560,30 +451,271 @@ function UploadImage({
 }
 
 /* =========================================================
-   PREVIEW ELEMENTS
+   PREVIEW ELEMENTS  (GANTI dari sini ...)
+   ---------------------------------------------------------
+   Ganti SEMUA kode di file asli mulai dari komentar
+   "PREVIEW ELEMENTS" sampai akhir fungsi InvoiceTemplatePreview
+   (tepat sebelum komentar "MAIN TEMPLATE STEP") dengan isi file ini.
+   TEMPLATES, CATEGORIES, DEFAULT_CONFIG, cn, formatCurrency,
+   dan TemplateStep tidak berubah.
 ========================================================= */
 
-function Logo({ config, light = false }) {
+/* ---------- Helper warna: otomatis cari warna teks yang terbaca ---------- */
+
+function hexToRgb(hex) {
+    let h = String(hex || "").replace("#", "").trim();
+    if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return [0, 0, 0];
+    return [
+        parseInt(h.slice(0, 2), 16),
+        parseInt(h.slice(2, 4), 16),
+        parseInt(h.slice(4, 6), 16),
+    ];
+}
+
+function mixHex(a, b, t) {
+    const A = hexToRgb(a);
+    const B = hexToRgb(b);
+    return (
+        "#" +
+        A.map((v, i) =>
+            Math.round(v + (B[i] - v) * t)
+                .toString(16)
+                .padStart(2, "0")
+        ).join("")
+    );
+}
+
+function luminance(hex) {
+    const [r, g, b] = hexToRgb(hex).map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a, b) {
+    const l1 = luminance(a);
+    const l2 = luminance(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+function readableOn(bg, light = "#FFFFFF", dark = "#0F172A") {
+    return contrast(bg, light) >= contrast(bg, dark) ? light : dark;
+}
+
+function inkOn(bg) {
+    return readableOn(bg, "#FFFFFF", "#1E293B");
+}
+
+// Pakai `color` kalau cukup kontras terhadap `bg`, kalau tidak pakai fallback.
+function ensureContrast(color, bg, fallback) {
+    return contrast(color, bg) >= 3 ? color : fallback || readableOn(bg);
+}
+
+// Palet teks sesuai warna permukaan tempat teks berada.
+function surfaceTone(bg) {
+    if (readableOn(bg) === "#FFFFFF") {
+        return {
+            dark: true,
+            ink: "#FFFFFF",
+            sub: "rgba(255,255,255,.88)",
+            mute: "rgba(255,255,255,.72)",
+            line: "rgba(255,255,255,.16)",
+            soft: "rgba(255,255,255,.05)",
+        };
+    }
+    return {
+        dark: false,
+        ink: "#0F172A",
+        sub: "#334155",
+        mute: "#64748B",
+        line: "#E2E8F0",
+        soft: "#F8FAFC",
+    };
+}
+
+function computeTotals(config, items = []) {
+    const has = (v) => v !== undefined && v !== null;
+
+    const subtotal = has(config?.subtotal)
+        ? Number(config.subtotal)
+        : items.reduce(
+              (sum, item) =>
+                  sum +
+                  Number(item.quantity || 0) *
+                      Number(item.unit_price ?? item.price ?? 0),
+              0
+          );
+
+    const discount = has(config?.discount) ? Number(config.discount) : 0;
+    const tax = has(config?.tax) ? Number(config.tax) : 0;
+    const total = has(config?.total)
+        ? Number(config.total)
+        : Math.max(0, subtotal - discount + tax);
+
+    return { subtotal, discount, tax, total };
+}
+
+function compactCurrency(value) {
+    try {
+        return (
+            "Rp " +
+            new Intl.NumberFormat("id-ID", {
+                notation: "compact",
+                maximumFractionDigits: 1,
+            }).format(value)
+        );
+    } catch {
+        return formatCurrency(value);
+    }
+}
+
+const SAMPLE_ITEMS = [
+    { name: "Jasa desain website", quantity: 1, price: 1500000 },
+    { name: "Hosting & domain 1 tahun", quantity: 1, price: 350000 },
+    { name: "Perawatan bulanan", quantity: 3, price: 250000 },
+];
+
+const DARK_TYPES = ["dark", "premium", "luxury", "tech", "neon"];
+
+const DARK_PAGE = {
+    dark: "#0B1220",
+    premium: "#0E1117",
+    luxury: "#09090B",
+    tech: "#020617",
+    neon: "#09090B",
+};
+
+const SERIF = "Georgia, 'Times New Roman', serif";
+
+// Margin negatif agar blok header memenuhi lebar kanvas (mengikuti padding kanvas).
+const BLEED = {
+    marginLeft: "calc(var(--pad) * -1)",
+    marginRight: "calc(var(--pad) * -1)",
+    marginTop: "calc(var(--pad) * -1)",
+};
+
+/* ---------- Kanvas invoice (terisolasi dari mode gelap/terang aplikasi) ---------- */
+
+const INVOICE_CANVAS_STYLE = `
+.invoice-template-canvas {
+    color-scheme: light;
+    isolation: isolate;
+    forced-color-adjust: none;
+    background-color: var(--invoice-canvas-background, #FFFFFF) !important;
+    color: var(--invoice-canvas-foreground, #0F172A) !important;
+    opacity: 1 !important;
+    filter: none !important;
+    mix-blend-mode: normal !important;
+}
+.invoice-template-canvas,
+.invoice-template-canvas * { box-sizing: border-box; }
+.invoice-template-canvas p,
+.invoice-template-canvas h1 { margin: 0; }
+.invoice-template-canvas img { filter: none !important; opacity: 1 !important; }
+`;
+
+function Canvas({ children, page, dark, density, font, style }) {
+    const pad = density === "compact" ? 24 : density === "spacious" ? 44 : 32;
+
+    return (
+        <div
+            className="invoice-template-canvas"
+            style={{
+                "--pad": `${pad}px`,
+                "--invoice-canvas-background": page,
+                "--invoice-canvas-foreground": dark ? "#F8FAFC" : "#0F172A",
+                position: "relative",
+                overflow: "hidden",
+                isolation: "isolate",
+                width: "100%",
+                minHeight: 720,
+                padding: pad,
+                backgroundColor: page,
+                color: dark ? "#F8FAFC" : "#0F172A",
+                colorScheme: "light",
+                fontFamily:
+                    font ||
+                    "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+                ...style,
+            }}
+        >
+            <style>{INVOICE_CANVAS_STYLE}</style>
+            {children}
+        </div>
+    );
+}
+
+function Band({ bg, radius = 0, bleed = false, style, children }) {
+    return (
+        <div
+            style={{
+                position: "relative",
+                overflow: "hidden",
+                backgroundColor: bg,
+                color: surfaceTone(bg).ink,
+                borderRadius: radius,
+                padding: bleed ? "28px var(--pad)" : 26,
+                ...(bleed ? BLEED : null),
+                ...style,
+            }}
+        >
+            {children}
+        </div>
+    );
+}
+
+/* ---------- Elemen kecil ---------- */
+
+function Logo({ config, surface, size = 42 }) {
     if (!config.show_logo) return null;
 
-    return config.logo_url ? (
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
-            <img
-                src={config.logo_url}
-                alt="Logo"
-                className="max-h-full max-w-full object-contain"
-            />
-        </div>
-    ) : (
+    const tone = surfaceTone(surface);
+    const box = {
+        width: size,
+        height: size,
+        flexShrink: 0,
+        borderRadius: 12,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+    };
+
+    if (config.logo_url) {
+        return (
+            <div style={{ ...box, backgroundColor: "#FFFFFF", padding: 3 }}>
+                <img
+                    src={config.logo_url}
+                    alt="Logo"
+                    crossOrigin="anonymous"
+                    style={{
+                        maxWidth: "100%",
+                        maxHeight: "100%",
+                        objectFit: "contain",
+                    }}
+                />
+            </div>
+        );
+    }
+
+    return (
         <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[9px] font-black"
             style={{
-                backgroundColor: light
-                    ? "rgba(255,255,255,.14)"
+                ...box,
+                fontSize: 11,
+                fontWeight: 900,
+                backgroundColor: tone.dark
+                    ? "rgba(255,255,255,.16)"
                     : config.accent_color,
-                color: light
-                    ? "#ffffff"
-                    : config.header_color,
+                color: tone.dark
+                    ? "#FFFFFF"
+                    : ensureContrast(
+                          config.header_color,
+                          config.accent_color,
+                          inkOn(config.accent_color)
+                      ),
             }}
         >
             IP
@@ -591,88 +723,204 @@ function Logo({ config, light = false }) {
     );
 }
 
-function Business({
-    config,
-    light = false,
-}) {
+// show: "all" | "name" | "contact"
+function Business({ config, tone, align = "left", show = "all" }) {
+    const centered = align === "center";
+    const contact = [config.business_phone, config.business_email]
+        .filter(Boolean)
+        .join(" · ");
+    const small = {
+        fontSize: 9,
+        lineHeight: 1.5,
+        color: tone.mute,
+        overflowWrap: "anywhere",
+    };
+
     return (
-        <div className="min-w-0">
-            <p
-                className={cn(
-                    "truncate text-[11px] font-black",
-                    light
-                        ? "text-white"
-                        : "text-slate-900"
-                )}
-            >
-                {config.business_name}
-            </p>
+        <div style={{ minWidth: 0, textAlign: align }}>
+            {show !== "contact" && (
+                <p
+                    style={{
+                        fontSize: 14,
+                        fontWeight: 800,
+                        lineHeight: 1.2,
+                        color: tone.ink,
+                        overflowWrap: "anywhere",
+                    }}
+                >
+                    {config.business_name}
+                </p>
+            )}
 
-            <p
-                className={cn(
-                    "mt-1 max-w-[230px] text-[6px] leading-3",
-                    light
-                        ? "text-white/55"
-                        : "text-slate-400"
-                )}
-            >
-                {config.business_address}
-            </p>
-
-            <p
-                className={cn(
-                    "text-[6px]",
-                    light
-                        ? "text-white/55"
-                        : "text-slate-400"
-                )}
-            >
-                {config.business_phone}
-                {" · "}
-                {config.business_email}
-            </p>
+            {show !== "name" && (
+                <>
+                    <p
+                        style={{
+                            ...small,
+                            marginTop: show === "contact" ? 0 : 4,
+                            maxWidth: 250,
+                            marginLeft: centered ? "auto" : undefined,
+                            marginRight: centered ? "auto" : undefined,
+                        }}
+                    >
+                        {config.business_address}
+                    </p>
+                    <p style={small}>{contact}</p>
+                </>
+            )}
         </div>
     );
 }
 
-function Customer({
+function TitleBlock({
     config,
-    dark = false,
-    customer = null,
+    tone,
+    color,
+    size = 30,
+    weight = 900,
+    align = "right",
+    subtitle,
+    subColor,
 }) {
+    const sub = subtitle ?? config.invoice_subtitle;
+
+    return (
+        <div
+            style={{
+                flexShrink: 0,
+                maxWidth: "55%",
+                minWidth: 0,
+                textAlign: align,
+            }}
+        >
+            {sub ? (
+                <p
+                    style={{
+                        fontSize: 8,
+                        fontWeight: 700,
+                        letterSpacing: ".22em",
+                        textTransform: "uppercase",
+                        color: subColor || tone.mute,
+                    }}
+                >
+                    {sub}
+                </p>
+            ) : null}
+
+            <h1
+                style={{
+                    marginTop: 4,
+                    fontSize: size,
+                    fontWeight: weight,
+                    lineHeight: 1.05,
+                    color: color || tone.ink,
+                    overflowWrap: "anywhere",
+                }}
+            >
+                {config.invoice_title}
+            </h1>
+
+            {config.invoice_number ? (
+                <p
+                    style={{
+                        marginTop: 6,
+                        fontSize: 9,
+                        fontWeight: 600,
+                        color: tone.mute,
+                    }}
+                >
+                    {config.invoice_number}
+                </p>
+            ) : null}
+        </div>
+    );
+}
+
+// Header standar: logo + bisnis di satu sisi, judul di sisi lain.
+// Mengikuti pengaturan "Posisi Header" (kiri / tengah / kanan).
+function StandardHeader({ config, surface, titleColor, subtitle, size = 30 }) {
+    const tone = surfaceTone(surface);
+    const center = config.header_align === "center";
+    const reverse = config.header_align === "right";
+
+    return (
+        <div
+            style={{
+                display: "flex",
+                flexDirection: center ? "column" : reverse ? "row-reverse" : "row",
+                alignItems: center ? "center" : "flex-start",
+                justifyContent: "space-between",
+                gap: center ? 16 : 24,
+                textAlign: center ? "center" : undefined,
+            }}
+        >
+            <div
+                style={{
+                    display: "flex",
+                    gap: 12,
+                    minWidth: 0,
+                    flexDirection: center ? "column" : "row",
+                    alignItems: center ? "center" : "flex-start",
+                    flex: center ? undefined : "1 1 0",
+                }}
+            >
+                <Logo config={config} surface={surface} />
+                <Business
+                    config={config}
+                    tone={tone}
+                    align={center ? "center" : "left"}
+                />
+            </div>
+
+            <TitleBlock
+                config={config}
+                tone={tone}
+                color={titleColor}
+                size={size}
+                subtitle={subtitle}
+                align={center ? "center" : reverse ? "left" : "right"}
+            />
+        </div>
+    );
+}
+
+function Customer({ config, tone, customer = null }) {
     if (!config.show_customer) return null;
 
     return (
-        <div>
+        <div style={{ minWidth: 0 }}>
             <p
-                className={cn(
-                    "text-[6px] font-bold uppercase tracking-[0.18em]",
-                    dark
-                        ? "text-white/40"
-                        : "text-slate-400"
-                )}
+                style={{
+                    fontSize: 8,
+                    fontWeight: 700,
+                    letterSpacing: ".16em",
+                    textTransform: "uppercase",
+                    color: tone.mute,
+                }}
             >
                 Bill To
             </p>
 
             <p
-                className={cn(
-                    "mt-2 text-[9px] font-bold",
-                    dark
-                        ? "text-white"
-                        : "text-slate-800"
-                )}
+                style={{
+                    marginTop: 8,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: tone.ink,
+                    overflowWrap: "anywhere",
+                }}
             >
                 {customer?.company_name || customer?.name || config.customer_name}
             </p>
 
             <p
-                className={cn(
-                    "mt-1 text-[6px] leading-3",
-                    dark
-                        ? "text-white/55"
-                        : "text-slate-400"
-                )}
+                style={{
+                    marginTop: 4,
+                    fontSize: 9,
+                    lineHeight: 1.5,
+                    color: tone.mute,
+                    overflowWrap: "anywhere",
+                }}
             >
                 {customer?.address || config.customer_address}
                 <br />
@@ -682,310 +930,243 @@ function Customer({
     );
 }
 
-function Meta({
-    config,
-    dark = false,
-}) {
+function formatInvoiceDate(value) {
+    if (!value) return "";
+
+    const [year, month, day] = String(value)
+        .slice(0, 10)
+        .split("-")
+        .map(Number);
+
+    if (!year || !month || !day) return "";
+
+    const date = new Date(year, month - 1, day);
+
+    return new Intl.DateTimeFormat("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+    }).format(date);
+}
+
+function Meta({ config, tone, align = "right" }) {
     return (
-        <div className="text-right">
+        <div style={{ textAlign: align }}>
             <p
-                className={cn(
-                    "text-[6px] font-bold uppercase tracking-[0.18em]",
-                    dark
-                        ? "text-white/40"
-                        : "text-slate-400"
-                )}
+                style={{
+                    fontSize: 8,
+                    fontWeight: 700,
+                    letterSpacing: ".16em",
+                    textTransform: "uppercase",
+                    color: tone.mute,
+                }}
             >
                 Invoice Number
             </p>
 
             <p
-                className={cn(
-                    "mt-2 text-[9px] font-bold",
-                    dark
-                        ? "text-white"
-                        : "text-slate-800"
-                )}
+                style={{
+                    marginTop: 8,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: tone.ink,
+                }}
             >
                 {config.invoice_number}
             </p>
 
-            <p
-                className={cn(
-                    "mt-1 text-[6px]",
-                    dark
-                        ? "text-white/50"
-                        : "text-slate-400"
-                )}
-            >
-                19 September 2026
+            <p style={{ marginTop: 4, fontSize: 9, color: tone.mute }}>
+                {formatInvoiceDate(config.issue_date)}
             </p>
         </div>
     );
 }
 
-function Items({
-    config,
-    items = [],
-    dark = false,
-}) {
-
+function Items({ config, items = [], tone }) {
     if (!config.show_items) return null;
 
-    const border =
-        config.table_style === "bordered";
+    const bordered = config.table_style === "bordered";
+    const clean = config.table_style === "clean";
+    const striped = config.table_style === "striped";
+
+    const cols = "minmax(0,1fr) 52px 104px";
+    const headBg = clean ? "transparent" : config.table_color;
+    const headInk = clean ? tone.mute : inkOn(config.table_color);
+    const head = {
+        fontSize: 8,
+        fontWeight: 700,
+        letterSpacing: ".08em",
+        textTransform: "uppercase",
+        color: headInk,
+    };
 
     return (
-        <div className="mt-7">
+        <div
+            style={{
+                marginTop: 24,
+                overflow: "hidden",
+                border: bordered ? `1px solid ${tone.line}` : undefined,
+                borderRadius: bordered ? 8 : undefined,
+            }}
+        >
             <div
-                className={cn(
-                    "grid grid-cols-[1fr_65px_90px] gap-3 px-3 py-2",
-                    border &&
-                        "border border-b-0"
-                )}
                 style={{
-                    backgroundColor:
-                        config.table_style ===
-                        "clean"
-                            ? "transparent"
-                            : config.table_color,
-                    borderColor: config.table_color,
+                    display: "grid",
+                    gridTemplateColumns: cols,
+                    gap: 12,
+                    padding: "9px 12px",
+                    backgroundColor: headBg,
+                    borderBottom: clean ? `1px solid ${tone.line}` : undefined,
                 }}
             >
-                <span
-                    className={cn(
-                        "text-[6px] font-bold uppercase tracking-wider",
-                        dark
-                            ? "text-white/55"
-                            : "text-slate-500"
-                    )}
-                >
-                    Description
-                </span>
-
-                <span
-                    className={cn(
-                        "text-right text-[6px] font-bold uppercase tracking-wider",
-                        dark
-                            ? "text-white/55"
-                            : "text-slate-500"
-                    )}
-                >
-                    Qty
-                </span>
-
-                <span
-                    className={cn(
-                        "text-right text-[6px] font-bold uppercase tracking-wider",
-                        dark
-                            ? "text-white/55"
-                            : "text-slate-500"
-                    )}
-                >
-                    Amount
-                </span>
+                <span style={head}>Description</span>
+                <span style={{ ...head, textAlign: "right" }}>Qty</span>
+                <span style={{ ...head, textAlign: "right" }}>Amount</span>
             </div>
 
-            {items.map((item,index)=>(
-                <div
-                    key={item}
-                    className={cn(
-                        "grid grid-cols-[1fr_65px_90px] gap-3 px-3 py-3",
-                        config.table_style ===
-                            "striped" &&
-                            index % 2 === 0 &&
-                            !dark &&
-                            "bg-slate-50/80",
-                        border &&
-                            "border-x border-b"
-                    )}
-                    style={{
-                        borderColor: dark
-                            ? "rgba(255,255,255,.1)"
-                            : config.table_color,
-                    }}
-                >
-                    <div>
+            {items.map((item, index) => {
+                const qty = Number(item.quantity || 0);
+                const price = Number(item.unit_price ?? item.price ?? 0);
+                const itemImg = item.image_full_url || item.local_image || item.image_url || item.image || item.photo || item.product?.image_full_url || item.product?.image_url || null;
+
+                return (
+                    <div
+                        key={item.id ?? index}
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns: cols,
+                            gap: 12,
+                            padding: "11px 12px",
+                            alignItems: "center",
+                            backgroundColor:
+                                striped && index % 2 === 0
+                                    ? tone.soft
+                                    : "transparent",
+                            borderBottom:
+                                !striped && index < items.length - 1
+                                    ? `1px solid ${tone.line}`
+                                    : undefined,
+                        }}
+                    >
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                            {itemImg ? (
+                                <img
+                                    src={itemImg}
+                                    alt=""
+                                    style={{
+                                        width: 24,
+                                        height: 24,
+                                        borderRadius: 4,
+                                        objectFit: "cover",
+                                        flexShrink: 0,
+                                        backgroundColor: tone.soft,
+                                        border: `1px solid ${tone.line}`,
+                                    }}
+                                />
+                            ) : null}
+                            <div style={{ minWidth: 0 }}>
+                                <p
+                                    style={{
+                                        fontSize: 10,
+                                        fontWeight: 700,
+                                        color: tone.ink,
+                                        overflowWrap: "anywhere",
+                                    }}
+                                >
+                                    {item.name || item.product_name}
+                                </p>
+
+                                {item.description ? (
+                                    <p
+                                        style={{
+                                            marginTop: 2,
+                                            fontSize: 8,
+                                            color: tone.mute,
+                                        }}
+                                    >
+                                        {item.description}
+                                    </p>
+                                ) : null}
+                            </div>
+                        </div>
+
                         <p
-                            className={cn(
-                                "text-[7px] font-bold",
-                                dark
-                                    ? "text-white"
-                                    : "text-slate-700"
-                            )}
+                            style={{
+                                textAlign: "right",
+                                fontSize: 10,
+                                color: tone.sub,
+                            }}
                         >
-                            {item.name || item.product_name}
+                            {item.quantity}
                         </p>
 
                         <p
-                            className={cn(
-                                "mt-0.5 text-[5px]",
-                                dark
-                                    ? "text-white/35"
-                                    : "text-slate-400"
-                            )}
+                            style={{
+                                textAlign: "right",
+                                fontSize: 10,
+                                fontWeight: 700,
+                                color: tone.ink,
+                            }}
                         >
-                            Deskripsi item
+                            {formatCurrency(qty * price)}
                         </p>
                     </div>
-
-                    <p
-                        className={cn(
-                            "text-right text-[7px]",
-                            dark
-                                ? "text-white/60"
-                                : "text-slate-500"
-                        )}
-                    >
-                        {item.quantity}
-                    </p>
-
-                    <p
-                        className={cn(
-                            "text-right text-[7px] font-bold",
-                            dark
-                                ? "text-white"
-                                : "text-slate-700"
-                        )}
-                    >
-                        {formatCurrency(
-                        item.quantity * (item.price ?? item.unit_price),
-                        config.currency
-                        )}
-                    </p>
-                </div>
-            ))}
+                );
+            })}
         </div>
     );
 }
 
-function Totals({
-    config,
-    items = [],
-    dark = false,
-    subtotal: propSubtotal,
-    discount: propDiscount,
-    tax: propTax,
-    total: propTotal,
-}) {
+function Totals({ config, items = [], tone }) {
     if (!config?.show_totals) return null;
 
-    const effectiveSubtotal = propSubtotal ?? config?.subtotal;
-    const effectiveDiscount = propDiscount ?? config?.discount;
-    const effectiveTax = propTax ?? config?.tax;
-    const effectiveTotal = propTotal ?? config?.total;
+    const { subtotal, discount, tax, total } = computeTotals(config, items);
 
-    const subtotal =
-        effectiveSubtotal !== undefined && effectiveSubtotal !== null
-            ? Number(effectiveSubtotal)
-            : items.reduce(
-                (total, item) =>
-                    total +
-                    (
-                        Number(item.quantity || 0) *
-                        Number(item.price ?? item.unit_price ?? 0)
-                    ),
-                0
-            );
-
-    const discount =
-        effectiveDiscount !== undefined && effectiveDiscount !== null
-            ? Number(effectiveDiscount)
-            : 0;
-
-    const tax =
-        effectiveTax !== undefined && effectiveTax !== null
-            ? Number(effectiveTax)
-            : 0;
-
-    const grandTotal =
-        effectiveTotal !== undefined && effectiveTotal !== null
-            ? Number(effectiveTotal)
-            : Math.max(0, subtotal - discount + tax);
+    const row = { display: "flex", justifyContent: "space-between", fontSize: 9 };
+    const boxBg = config.accent_color;
+    const boxInk = ensureContrast(config.header_color, boxBg, inkOn(boxBg));
 
     return (
-        <div className="mt-5 flex justify-end">
-            <div className="w-[205px] space-y-2">
-                <div className="flex justify-between text-[7px]">
-                    <span
-                        className={
-                            dark
-                                ? "text-white/45"
-                                : "text-slate-400"
-                        }
-                    >
-                        Subtotal
-                    </span>
-
-                    <span
-                        className={
-                            dark
-                                ? "text-white/75"
-                                : "text-slate-600"
-                        }
-                    >
-                        {formatCurrency(subtotal)}
-                    </span>
+        <div style={{ marginTop: 20, display: "flex", justifyContent: "flex-end" }}>
+            <div style={{ width: 230, maxWidth: "100%" }}>
+                <div style={row}>
+                    <span style={{ color: tone.mute }}>Subtotal</span>
+                    <span style={{ color: tone.sub }}>{formatCurrency(subtotal)}</span>
                 </div>
 
                 {discount > 0 && (
-                    <div className="flex justify-between text-[7px]">
-                        <span
-                            className={
-                                dark
-                                    ? "text-white/45"
-                                    : "text-slate-400"
-                            }
-                        >
-                            Diskon
-                        </span>
-
-                        <span className="font-semibold text-red-500">
+                    <div style={{ ...row, marginTop: 8 }}>
+                        <span style={{ color: tone.mute }}>Diskon</span>
+                        <span style={{ color: "#EF4444", fontWeight: 600 }}>
                             -{formatCurrency(discount)}
                         </span>
                     </div>
                 )}
 
                 {tax > 0 && (
-                    <div className="flex justify-between text-[7px]">
-                        <span
-                            className={
-                                dark
-                                    ? "text-white/45"
-                                    : "text-slate-400"
-                            }
-                        >
-                            Pajak
-                        </span>
-
-                        <span
-                            className={
-                                dark
-                                    ? "text-white/75"
-                                    : "text-slate-600"
-                            }
-                        >
-                            {formatCurrency(tax)}
-                        </span>
+                    <div style={{ ...row, marginTop: 8 }}>
+                        <span style={{ color: tone.mute }}>Pajak</span>
+                        <span style={{ color: tone.sub }}>{formatCurrency(tax)}</span>
                     </div>
                 )}
 
                 <div
-                    className="flex justify-between rounded-lg px-3 py-2.5"
                     style={{
-                        backgroundColor:
-                            config.accent_color,
-                        color: dark
-                            ? "#ffffff"
-                            : config.header_color,
+                        marginTop: 12,
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 12,
+                        padding: "10px 12px",
+                        borderRadius: 10,
+                        backgroundColor: boxBg,
+                        border: `1px solid ${tone.line}`,
+                        color: boxInk,
                     }}
                 >
-                    <span className="text-[8px] font-black">
-                        Total
-                    </span>
-
-                    <span className="text-[9px] font-black">
-                        {formatCurrency(grandTotal)}
+                    <span style={{ fontSize: 10, fontWeight: 800 }}>Total</span>
+                    <span style={{ fontSize: 12, fontWeight: 900 }}>
+                        {formatCurrency(total)}
                     </span>
                 </div>
             </div>
@@ -993,73 +1174,52 @@ function Totals({
     );
 }
 
-function Signature({
-    config,
-    dark = false,
-}) {
+function Signature({ config, tone }) {
     if (!config.show_signature) return null;
 
     return (
-        <div className="w-[135px] text-center">
-            <p
-                className={cn(
-                    "text-[6px]",
-                    dark
-                        ? "text-white/45"
-                        : "text-slate-400"
-                )}
-            >
-                Hormat kami,
-            </p>
+        <div style={{ width: 150, textAlign: "center" }}>
+            <p style={{ fontSize: 8, color: tone.mute }}>Hormat kami,</p>
 
-            <div className="my-2 flex h-11 items-center justify-center">
+            <div
+                style={{
+                    margin: "8px 0",
+                    height: 46,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                }}
+            >
                 {config.signature_url ? (
                     <img
                         src={config.signature_url}
                         alt="Tanda tangan"
-                        className="max-h-11 max-w-[100px] object-contain"
+                        crossOrigin="anonymous"
+                        style={{
+                            maxHeight: 44,
+                            maxWidth: 110,
+                            objectFit: "contain",
+                        }}
                     />
                 ) : (
                     <span
-                        className={cn(
-                            "font-serif text-lg italic",
-                            dark
-                                ? "text-white/60"
-                                : "text-slate-400"
-                        )}
+                        style={{
+                            fontFamily: SERIF,
+                            fontSize: 18,
+                            fontStyle: "italic",
+                            color: tone.mute,
+                        }}
                     >
                         Signature
                     </span>
                 )}
             </div>
 
-            <div
-                className="border-t pt-1"
-                style={{
-                    borderColor: dark
-                        ? "rgba(255,255,255,.15)"
-                        : "#e2e8f0",
-                }}
-            >
-                <p
-                    className={cn(
-                        "text-[7px] font-bold",
-                        dark
-                            ? "text-white"
-                            : "text-slate-700"
-                    )}
-                >
+            <div style={{ borderTop: `1px solid ${tone.line}`, paddingTop: 4 }}>
+                <p style={{ fontSize: 9, fontWeight: 700, color: tone.ink }}>
                     {config.signature_name}
                 </p>
-
-                <p
-                    className={cn(
-                        "text-[6px]",
-                        dark
-                            ? "text-white/45"
-                            : "text-slate-400"
-                    )}
-                >
+                <p style={{ fontSize: 8, color: tone.mute }}>
                     {config.signature_position}
                 </p>
             </div>
@@ -1067,40 +1227,22 @@ function Signature({
     );
 }
 
-function Footer({
-    config,
-    dark = false,
-}) {
+function Footer({ config, tone }) {
     if (!config.show_footer) return null;
 
     return (
         <div
-            className="mt-7 border-t pt-4 text-center"
             style={{
-                borderColor: dark
-                    ? "rgba(255,255,255,.12)"
-                    : "#e2e8f0",
+                marginTop: 28,
+                borderTop: `1px solid ${tone.line}`,
+                paddingTop: 16,
+                textAlign: "center",
             }}
         >
-            <p
-                className={cn(
-                    "text-[7px] font-bold",
-                    dark
-                        ? "text-white"
-                        : "text-slate-700"
-                )}
-            >
+            <p style={{ fontSize: 9, fontWeight: 700, color: tone.ink }}>
                 {config.footer_title}
             </p>
-
-            <p
-                className={cn(
-                    "mt-1 text-[6px]",
-                    dark
-                        ? "text-white/40"
-                        : "text-slate-400"
-                )}
-            >
+            <p style={{ marginTop: 4, fontSize: 8, color: tone.mute }}>
                 {config.footer_text}
             </p>
         </div>
@@ -1113,108 +1255,138 @@ function Footer({
 
 function InvoiceBody({
     config,
-    dark = false,
     items = [],
     customer = null,
-    boxed = false,
-    subtotal = config?.subtotal,
-    discount = config?.discount,
-    tax = config?.tax,
-    total = config?.total,
+    surface = "#FFFFFF",
+    top = 24,
+    hideMeta = false,
 }) {
+    const tone = surfaceTone(surface);
+    const showParties = config.show_customer || !hideMeta;
+
     return (
-        <div
-            className={cn(
-                boxed &&
-                    "rounded-2xl border p-4"
+        <div style={{ marginTop: top }}>
+            {showParties && (
+                <div
+                    style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        gap: 32,
+                        paddingBottom: 20,
+                        borderBottom: `1px solid ${tone.line}`,
+                    }}
+                >
+                    <Customer config={config} tone={tone} customer={customer} />
+
+                    {!hideMeta && (
+                        <div style={{ marginLeft: "auto" }}>
+                            <Meta config={config} tone={tone} />
+                        </div>
+                    )}
+                </div>
             )}
+
+            <Items config={config} items={items} tone={tone} />
+            <Totals config={config} items={items} tone={tone} />
+
+            {config.bank_account_number && (
+    <div
+        style={{
+            marginTop: 24,
+            padding: 16,
+            borderRadius: 12,
+            backgroundColor: tone.soft,
+            border: `1px solid ${tone.line}`,
+            color: tone.ink,
+        }}
+    >
+        <p
             style={{
-                borderColor: dark
-                    ? "rgba(255,255,255,.12)"
-                    : "#E2E8F0",
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: ".08em",
+                textTransform: "uppercase",
+                marginBottom: 10,
+                color: tone.ink,
             }}
         >
-            <div className="mt-6 grid grid-cols-2 gap-8 border-y py-5"
-                style={{
-                    borderColor: dark
-                        ? "rgba(255,255,255,.1)"
-                        : "#E2E8F0",
-                }}
-            >
-                <Customer
-                    config={config}
-                    dark={dark}
-                    customer={customer}
-                />
+            Informasi Pembayaran
+        </p>
 
-                <Meta
-                    config={config}
-                    dark={dark}
-                />
-            </div>
+        {config.bank_name && (
+            <p style={{ fontSize: 9, marginBottom: 5 }}>
+                Bank: <strong>{config.bank_name}</strong>
+            </p>
+        )}
 
-            <Items
-                config={config}
-                items={items}
-                dark={dark}
-            />
+        <p style={{ fontSize: 9, marginBottom: 5 }}>
+            Nomor Rekening:{" "}
+            <strong>{config.bank_account_number}</strong>
+        </p>
 
-            <Totals
-                config={config}
-                items={items}
-                dark={dark}
-                subtotal={subtotal}
-                discount={discount}
-                tax={tax}
-                total={total}
-            />
+        {config.bank_account_name && (
+            <p style={{ fontSize: 9 }}>
+                Atas Nama:{" "}
+                <strong>{config.bank_account_name}</strong>
+            </p>
+        )}
+
+        <p
+            style={{
+                fontSize: 8,
+                lineHeight: 1.6,
+                marginTop: 12,
+                color: tone.sub,
+            }}
+        >
+            Silakan melakukan pembayaran melalui rekening
+            di atas sesuai dengan total tagihan invoice.
+        </p>
+    </div>
+)}
 
             {config.show_notes && (
                 <div
-                    className={cn(
-                        "mt-6 rounded-xl p-3",
-                        dark
-                            ? "bg-white/[.03]"
-                            : "bg-slate-50"
-                    )}
+                    style={{
+                        marginTop: 24,
+                        borderRadius: 12,
+                        padding: 12,
+                        backgroundColor: tone.soft,
+                        border: `1px solid ${tone.line}`,
+                    }}
                 >
                     <p
-                        className={cn(
-                            "text-[6px] font-bold uppercase tracking-wider",
-                            dark
-                                ? "text-white/45"
-                                : "text-slate-400"
-                        )}
+                        style={{
+                            fontSize: 8,
+                            fontWeight: 700,
+                            letterSpacing: ".08em",
+                            textTransform: "uppercase",
+                            color: tone.mute,
+                        }}
                     >
                         Catatan
                     </p>
 
                     <p
-                        className={cn(
-                            "mt-1 text-[6px] leading-4",
-                            dark
-                                ? "text-white/40"
-                                : "text-slate-400"
-                        )}
+                        style={{
+                            marginTop: 4,
+                            fontSize: 9,
+                            lineHeight: 1.6,
+                            color: tone.sub,
+                        }}
                     >
-                        Pembayaran dapat dilakukan
-                        melalui rekening perusahaan
+                        Pembayaran dapat dilakukan melalui rekening perusahaan
                         sesuai ketentuan invoice.
                     </p>
                 </div>
             )}
 
-            <div className="mt-6 flex justify-end">
-                <Signature
-                    config={config}
-                    dark={dark}
-                />
+            <div style={{ marginTop: 24, display: "flex", justifyContent: "flex-end" }}>
+                <Signature config={config} tone={tone} />
             </div>
 
-            <Footer
-                config={config}
-                dark={dark}
-            />
+            <Footer config={config} tone={tone} />
         </div>
     );
 }
@@ -1223,1370 +1395,1194 @@ function InvoiceBody({
    30 TEMPLATE PREVIEW
 ========================================================= */
 
-const INVOICE_CANVAS_STYLE = `
-.invoice-template-canvas { color-scheme: light; }
-.invoice-template-canvas .bg-white { background-color: #fff !important; }
-.invoice-template-canvas .text-slate-900 { color: #0f172a !important; }
-.invoice-template-canvas .text-slate-800 { color: #1e293b !important; }
-.invoice-template-canvas .text-slate-700 { color: #334155 !important; }
-.invoice-template-canvas .text-slate-600 { color: #475569 !important; }
-.invoice-template-canvas .text-slate-500 { color: #64748b !important; }
-.invoice-template-canvas .text-slate-400 { color: #94a3b8 !important; }
-.invoice-template-canvas .border-slate-100 { border-color: #f1f5f9 !important; }
-.invoice-template-canvas .border-slate-200 { border-color: #e2e8f0 !important; }
-`;
-
 export function InvoiceTemplatePreview({
     template,
     config: rawConfig,
-    items = [],
+    items,
     customer,
     subtotal,
     discount,
     tax,
     total,
+    sample = false, // true = pakai item contoh (untuk thumbnail galeri)
 }) {
     const config = {
+        ...DEFAULT_CONFIG,
         ...rawConfig,
         subtotal: subtotal ?? rawConfig?.subtotal,
         discount: discount ?? rawConfig?.discount,
         tax: tax ?? rawConfig?.tax,
         total: total ?? rawConfig?.total,
     };
-    const p = config.header_color;
-    const a = config.accent_color;
 
-    const dark = [
-        "dark",
-        "premium",
-        "luxury",
-        "tech",
-        "neon",
-    ].includes(template.type);
+    const list =
+        Array.isArray(items) && items.length
+            ? items
+            : sample
+              ? SAMPLE_ITEMS
+              : [];
 
-    const radius =
+    const type = template.type;
+    const dark = DARK_TYPES.includes(type);
+
+    const p = config.header_color || template.primary;
+    const a = config.accent_color || template.accent;
+
+    // Warna halaman ditentukan HANYA oleh tipe template,
+    // tidak pernah oleh mode gelap/terang aplikasi.
+    const page = dark
+        ? DARK_PAGE[type]
+        : type === "vintage"
+          ? "#FFFDF8"
+          : "#FFFFFF";
+
+    const tone = surfaceTone(page);
+    const sp = surfaceTone(p);
+    const sa = surfaceTone(a);
+    const heading = ensureContrast(p, page, tone.ink);
+    const accentInk = ensureContrast(p, a, inkOn(a));
+
+    const r =
         config.border_radius === "small"
-            ? "10px"
+            ? 10
             : config.border_radius === "large"
-              ? "26px"
-              : "16px";
+              ? 26
+              : 16;
+    const rBig = Math.round(r * 1.8);
 
-    // Invoice canvas is intentionally independent from the application's
-    // Light/Dark Mode. Only template.type controls whether this design is dark.
-    const shell = cn(
-        "invoice-template-canvas relative min-h-[720px] overflow-hidden px-8 py-8",
-        dark ? "text-white" : "text-slate-900",
-        config.density === "compact" && "py-6",
-        config.density === "spacious" && "py-10"
+    const std = (surface, titleColor, extra) => (
+        <StandardHeader
+            config={config}
+            surface={surface}
+            titleColor={titleColor}
+            {...extra}
+        />
     );
 
-    const canvasStyle = {
-        backgroundColor: dark ? "#0B1220" : "#FFFFFF",
-        color: dark ? "#FFFFFF" : "#0F172A",
-        colorScheme: "light",
-        isolation: "isolate",
-    };
+    const body = (surface = page, extra) => (
+        <InvoiceBody
+            config={config}
+            items={list}
+            customer={customer}
+            surface={surface}
+            {...extra}
+        />
+    );
 
-    const standardHeader = (
-        <div
-            className="flex items-start justify-between gap-8"
-            style={{
-                textAlign:
-                    config.header_align ===
-                    "center"
-                        ? "center"
-                        : undefined,
-            }}
-        >
-            <div
-                className={cn(
-                    "flex min-w-0 items-start gap-3",
-                    config.header_align ===
-                        "center" &&
-                        "flex-col items-center"
-                )}
-            >
-                <Logo
-                    config={config}
-                    light={dark}
-                />
+    const wrap = (children, opts) => (
+        <Canvas page={page} dark={dark} density={config.density} {...opts}>
+            {children}
+        </Canvas>
+    );
 
-                <Business
-                    config={config}
-                    light={dark}
-                />
-            </div>
-
-            <div className="shrink-0 text-right">
-                <p
-                    className={cn(
-                        "text-[6px] font-bold uppercase tracking-[0.25em]",
-                        dark
-                            ? "text-white/40"
-                            : "text-slate-400"
-                    )}
-                >
-                    {config.invoice_subtitle}
-                </p>
-
-                <h1
-                    className="mt-1 text-3xl font-black"
-                    style={{
-                        color: dark
-                            ? "#ffffff"
-                            : p,
-                    }}
-                >
-                    {config.invoice_title}
-                </h1>
-
-                <p
-                    className={cn(
-                        "mt-1 text-[7px] font-semibold",
-                        dark
-                            ? "text-white/45"
-                            : "text-slate-400"
-                    )}
-                >
-                    {config.invoice_number}
-                </p>
-            </div>
+    const brandRow = (surface, t) => (
+        <div style={{ display: "flex", gap: 12, minWidth: 0, alignItems: "flex-start" }}>
+            <Logo config={config} surface={surface} />
+            <Business config={config} tone={t} />
         </div>
     );
 
-    const canvasStyleTag = <style>{INVOICE_CANVAS_STYLE}</style>;
-
-    /* 1 */
-    if (template.type === "aurora") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="absolute -left-16 -top-24 h-64 w-[115%] -rotate-3"
-                    style={{
-                        backgroundColor: p,
-                    }}
-                />
-
-                <div
-                    className="absolute right-0 top-0 h-36 w-1/3"
-                    style={{
-                        backgroundColor: a,
-                    }}
-                />
-
-                <div className="relative">
-                    {standardHeader}
-                </div>
-
-                <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 2 */
-    if (template.type === "skyline") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="-mx-8 -mt-8 px-8 py-7 text-white"
-                    style={{
-                        backgroundColor: p,
-                    }}
-                >
-                    <div className="flex items-start justify-between gap-8">
-                        <div className="flex items-center gap-3">
-                            <Logo
-                                config={config}
-                                light
-                            />
-
-                            <Business
-                                config={config}
-                                light
-                            />
-                        </div>
-
-                        <div className="text-right">
-                            <p className="text-[6px] uppercase tracking-widest text-white/50">
-                                {config.invoice_subtitle}
-                            </p>
-
-                            <h1 className="mt-1 text-3xl font-black">
-                                {config.invoice_title}
-                            </h1>
-                        </div>
-                    </div>
-                </div>
-
-                <InvoiceBody
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 3 */
-    if (template.type === "minimalist") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div className="border-b border-slate-200 pb-7">
-                    <div className="flex items-start justify-between">
-                        <Business config={config} />
-
-                        <div className="text-right">
-                            <p className="text-[6px] uppercase tracking-widest text-slate-400">
-                                {config.invoice_subtitle}
-                            </p>
-
-                            <h1
-                                className="mt-1 text-4xl font-light"
-                                style={{ color: p }}
-                            >
-                                {config.invoice_title}
-                            </h1>
-                        </div>
-                    </div>
-                </div>
-
-                <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 4 */
-    if (template.type === "corporate") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div className="grid grid-cols-[155px_1fr] gap-7">
-                    <div
-                        className="rounded-2xl p-5 text-white"
-                        style={{
-                            backgroundColor: p,
-                            borderRadius: radius,
-                        }}
-                    >
-                        <Logo
-                            config={config}
-                            light
-                        />
-
-                        <p className="mt-6 text-[11px] font-black">
-                            {config.business_name}
-                        </p>
-
-                        <p className="mt-2 text-[6px] leading-4 text-white/55">
-                            {config.business_address}
-                            <br />
-                            {config.business_phone}
-                            <br />
-                            {config.business_email}
-                        </p>
-
-                        <div className="mt-12 border-t border-white/10 pt-4">
-                            <p className="text-[6px] uppercase tracking-widest text-white/40">
-                                Invoice
-                            </p>
-
-                            <p className="mt-1 text-[8px] font-bold">
-                                {config.invoice_number}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div>
-                        {standardHeader}
-
-                        <InvoiceBody 
-                            config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                        />
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    /* 5 */
-    if (template.type === "blossom") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="rounded-[28px] p-6"
-                    style={{
-                        backgroundColor: a,
-                    }}
-                >
-                    {standardHeader}
-                </div>
-
-                <div
-                    className="mt-5 rounded-[28px] p-4"
-                    style={{
-                        backgroundColor: "#FFF8FA",
-                    }}
-                >
-                    <InvoiceBody 
-                    config={config}
-                    dark={dark}
-                    items={items}
-                    customer={customer}
-                />
-                </div>
-            </div>
-        );
-    }
-
-    /* 6 */
-    if (template.type === "elegant") {
-        return (
-            <div
-                className={cn(
-                    shell,
-                    "font-serif"
-                )}
-            >
-                <div
-                    className="border px-7 py-6"
-                    style={{
-                        borderColor: p,
-                    }}
-                >
-                    <div className="text-center">
-                        <Logo config={config} />
-
-                        <p className="mt-3 text-[7px] uppercase tracking-[0.3em] text-slate-400">
-                            {config.business_name}
-                        </p>
-
-                        <h1
-                            className="mt-3 text-4xl font-semibold"
-                            style={{ color: p }}
-                        >
-                            {config.invoice_title}
-                        </h1>
-
-                        <p className="mt-2 text-[7px] text-slate-400">
-                            {config.invoice_subtitle}
-                        </p>
-                    </div>
-
-                    <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-                </div>
-            </div>
-        );
-    }
-
-    /* 7 */
-    if (template.type === "modern-pro") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                {standardHeader}
-
-                <div className="mt-6 grid grid-cols-3 gap-3">
-                    {[
-                        ["STATUS", "UNPAID"],
-                        ["DATE", "19 SEP"],
-                        ["TOTAL", "1.665M"],
-                    ].map(([label, value]) => (
+    switch (type) {
+        /* 1 */
+        case "aurora":
+            return wrap(
+                <>
+                    <div style={{ ...BLEED, position: "relative" }}>
                         <div
-                            key={label}
-                            className="rounded-2xl p-4"
                             style={{
+                                position: "absolute",
+                                inset: 0,
+                                backgroundColor: p,
+                                clipPath: "polygon(0 0,100% 0,100% 80%,0 100%)",
+                            }}
+                        />
+                        <div
+                            style={{
+                                position: "absolute",
+                                top: 0,
+                                right: 0,
+                                width: "36%",
+                                height: "100%",
                                 backgroundColor: a,
+                                opacity: 0.14,
+                                clipPath: "polygon(34% 0,100% 0,100% 80%,0 100%)",
+                            }}
+                        />
+                        <div
+                            style={{
+                                position: "relative",
+                                padding: "var(--pad) var(--pad) 64px",
                             }}
                         >
-                            <p className="text-[6px] font-bold tracking-widest text-slate-400">
-                                {label}
-                            </p>
+                            {std(p, sp.ink)}
+                        </div>
+                    </div>
+                    {body(page, { top: 8 })}
+                </>
+            );
 
+        /* 2 */
+        case "skyline":
+            return wrap(
+                <>
+                    <Band bg={p} bleed style={{ borderBottom: `4px solid ${a}` }}>
+                        {std(p, sp.ink)}
+                    </Band>
+                    {body()}
+                </>
+            );
+
+        /* 3 */
+        case "minimalist":
+            return wrap(
+                <>
+                    <div
+                        style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            gap: 24,
+                            paddingBottom: 24,
+                            borderBottom: `1px solid ${tone.line}`,
+                        }}
+                    >
+                        {brandRow(page, tone)}
+                        <TitleBlock
+                            config={config}
+                            tone={tone}
+                            color={heading}
+                            size={38}
+                            weight={300}
+                        />
+                    </div>
+                    {body(page, { top: 20 })}
+                </>
+            );
+
+        /* 4 */
+        case "corporate":
+            return wrap(
+                <div
+                    style={{
+                        display: "grid",
+                        gridTemplateColumns: "170px minmax(0,1fr)",
+                        gap: 28,
+                    }}
+                >
+                    <div
+                        style={{
+                            backgroundColor: p,
+                            borderRadius: r,
+                            padding: 20,
+                            display: "flex",
+                            flexDirection: "column",
+                        }}
+                    >
+                        <Logo config={config} surface={p} />
+                        <div style={{ marginTop: 20 }}>
+                            <Business config={config} tone={sp} />
+                        </div>
+                        <div
+                            style={{
+                                marginTop: "auto",
+                                paddingTop: 14,
+                                borderTop: `1px solid ${sp.line}`,
+                            }}
+                        >
                             <p
-                                className="mt-2 text-[9px] font-black"
-                                style={{ color: p }}
+                                style={{
+                                    fontSize: 8,
+                                    letterSpacing: ".16em",
+                                    textTransform: "uppercase",
+                                    color: sp.mute,
+                                }}
                             >
-                                {value}
+                                Invoice
                             </p>
-                        </div>
-                    ))}
-                </div>
-
-                <InvoiceBody
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 8 */
-    if (template.type === "gradient") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="-mx-8 -mt-8 rounded-b-[36px] px-8 py-8 text-white"
-                    style={{
-                        background: `linear-gradient(135deg, ${p}, ${p}DD, #64748B)`,
-                    }}
-                >
-                    <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                            <Logo
-                                config={config}
-                                light
-                            />
-
-                            <Business
-                                config={config}
-                                light
-                            />
-                        </div>
-
-                        <h1 className="text-3xl font-black">
-                            {config.invoice_title}
-                        </h1>
-                    </div>
-                </div>
-
-                <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 9 */
-    if (template.type === "classic") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="border-2 p-6"
-                    style={{
-                        borderColor: p,
-                    }}
-                >
-                    {standardHeader}
-
-                    <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                    />
-                </div>
-            </div>
-        );
-    }
-
-    /* 10 */
-    if (template.type === "premium") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="rounded-2xl p-7 text-white"
-                    style={{
-                        backgroundColor: p,
-                    }}
-                >
-                    <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                            <Logo
-                                config={config}
-                                light
-                            />
-
-                            <Business
-                                config={config}
-                                light
-                            />
-                        </div>
-
-                        <div className="text-right">
-                            <p className="text-[6px] uppercase tracking-widest text-white/40">
+                            <p
+                                style={{
+                                    marginTop: 4,
+                                    fontSize: 10,
+                                    fontWeight: 700,
+                                    color: sp.ink,
+                                }}
+                            >
                                 {config.invoice_number}
                             </p>
-
-                            <h1 className="mt-2 text-3xl font-black">
-                                {config.invoice_title}
-                            </h1>
                         </div>
                     </div>
-                </div>
 
-                <div className="mt-5">
-                    <InvoiceBody
-                        config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                    />
-                </div>
-            </div>
-        );
-    }
-
-    /* 11 */
-    if (template.type === "bold") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div className="border-b-4 pb-6">
-                    <Business config={config} />
-
-                    <div className="mt-5 flex items-end justify-between">
-                        <h1
-                            className="text-5xl font-black"
-                            style={{ color: p }}
-                        >
-                            {config.invoice_title}
-                        </h1>
-
-                        <Meta config={config} />
-                    </div>
-                </div>
-
-               <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 12 */
-    if (template.type === "simple") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                {standardHeader}
-
-                <div className="mt-5">
-                    <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-                </div>
-            </div>
-        );
-    }
-
-    /* 13 */
-    if (template.type === "business") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="rounded-2xl p-6"
-                    style={{
-                        backgroundColor: a,
-                    }}
-                >
-                    {standardHeader}
-                </div>
-
-                <InvoiceBody
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 14 */
-    if (template.type === "artistic") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div className="grid grid-cols-[1.2fr_.8fr] gap-4">
-                    <div
-                        className="rounded-[36px] p-7 text-white"
-                        style={{
-                            backgroundColor: p,
-                        }}
-                    >
-                        <Logo
-                            config={config}
-                            light
-                        />
-
-                        <h1 className="mt-12 text-4xl font-black">
-                            {config.invoice_title}
-                        </h1>
-
-                        <p className="mt-2 text-[7px] text-white/50">
-                            {config.invoice_subtitle}
-                        </p>
-                    </div>
-
-                    <div
-                        className="rounded-[36px] p-6"
-                        style={{
-                            backgroundColor: a,
-                        }}
-                    >
-                        <Business config={config} />
-
-                        <div className="mt-12">
-                            <Customer config={config} />
+                    <div style={{ minWidth: 0 }}>
+                        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                            <TitleBlock config={config} tone={tone} color={heading} />
                         </div>
+                        {body(page, { top: 28 })}
                     </div>
                 </div>
+            );
 
-                <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 15 */
-    if (template.type === "dark") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="rounded-2xl p-7 text-white"
-                    style={{
-                        backgroundColor: p,
-                    }}
-                >
-                    <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                            <Logo
-                                config={config}
-                                light
-                            />
-
-                            <Business
-                                config={config}
-                                light
-                            />
-                        </div>
-
-                        <div className="text-right">
-                            <p className="text-[6px] uppercase tracking-widest text-white/40">
-                                {config.invoice_number}
-                            </p>
-
-                            <h1 className="mt-2 text-3xl font-black">
-                                {config.invoice_title}
-                            </h1>
-                        </div>
-                    </div>
-                </div>
-
-                <InvoiceBody
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 16 */
-    if (template.type === "colorful") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div className="grid grid-cols-[1fr_155px] gap-3">
+        /* 5 */
+        case "blossom":
+            return wrap(
+                <>
+                    <Band bg={a} radius={rBig} style={{ padding: 24 }}>
+                        {std(a, accentInk)}
+                    </Band>
                     <div
-                        className="rounded-2xl p-7 text-white"
                         style={{
-                            backgroundColor: p,
+                            marginTop: 20,
+                            border: `2px solid ${a}`,
+                            borderRadius: rBig,
+                            padding: "0 20px 20px",
                         }}
                     >
-                        <Logo
-                            config={config}
-                            light
-                        />
-
-                        <h1 className="mt-8 text-4xl font-black">
-                            {config.invoice_title}
-                        </h1>
-
-                        <p className="mt-2 text-[7px] text-white/55">
-                            {config.invoice_subtitle}
-                        </p>
+                        {body(page, { top: 20 })}
                     </div>
+                </>
+            );
 
-                    <div
-                        className="rounded-2xl p-5"
-                        style={{
-                            backgroundColor: a,
-                        }}
-                    >
-                        <p className="text-[6px] font-bold uppercase tracking-widest">
-                            Status
-                        </p>
-
+        /* 6 */
+        case "elegant":
+            return wrap(
+                <div style={{ border: `1px solid ${p}`, padding: 28 }}>
+                    <div style={{ textAlign: "center" }}>
+                        <div style={{ display: "flex", justifyContent: "center" }}>
+                            <Logo config={config} surface={page} />
+                        </div>
                         <p
-                            className="mt-3 text-xl font-black"
-                            style={{ color: p }}
+                            style={{
+                                marginTop: 12,
+                                fontSize: 10,
+                                letterSpacing: ".3em",
+                                textTransform: "uppercase",
+                                color: tone.mute,
+                            }}
                         >
-                            UNPAID
+                            {config.business_name}
                         </p>
-
-                        <p className="mt-2 text-[6px] text-slate-500">
-                            {config.invoice_number}
-                        </p>
-                    </div>
-                </div>
-
-                <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 17 */
-    if (template.type === "editorial") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div className="grid grid-cols-[1fr_180px] gap-8 border-b-4 pb-7">
-                    <div>
-                        <Business config={config} />
-
                         <h1
-                            className="mt-8 text-5xl font-light"
-                            style={{ color: p }}
+                            style={{
+                                marginTop: 10,
+                                fontSize: 38,
+                                fontWeight: 600,
+                                color: heading,
+                            }}
                         >
                             {config.invoice_title}
                         </h1>
-
-                        <p className="mt-2 text-[7px] uppercase tracking-[0.2em] text-slate-400">
+                        <p style={{ marginTop: 6, fontSize: 10, color: tone.mute }}>
                             {config.invoice_subtitle}
                         </p>
-                    </div>
-
-                    <Meta config={config} />
-                </div>
-
-                <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 18 */
-    if (template.type === "luxury") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="border border-white/15 p-7"
-                    style={{
-                        backgroundColor: "#18181B",
-                    }}
-                >
-                    <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                            <Logo
-                                config={config}
-                                light
-                            />
-
+                        <div style={{ marginTop: 8 }}>
                             <Business
                                 config={config}
-                                light
+                                tone={tone}
+                                align="center"
+                                show="contact"
                             />
                         </div>
-
-                        <div className="text-right">
-                            <p className="text-[6px] uppercase tracking-[.25em] text-white/40">
-                                {config.invoice_subtitle}
-                            </p>
-
-                            <h1 className="mt-2 text-3xl font-black text-white">
-                                {config.invoice_title}
-                            </h1>
-                        </div>
                     </div>
+                    {body(page, { top: 20 })}
+                </div>,
+                { font: SERIF }
+            );
 
-                    <InvoiceBody
-                        config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                    />
-                </div>
-            </div>
-        );
-    }
-
-    /* 19 */
-    if (template.type === "modernist") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div className="grid grid-cols-[1fr_125px] gap-4">
-                    <div>{standardHeader}</div>
-
+        /* 7 */
+        case "modern-pro":
+            return wrap(
+                <>
+                    {std(page, heading)}
                     <div
-                        className="flex items-center justify-center rounded-2xl text-4xl font-black text-white"
                         style={{
-                            backgroundColor: p,
+                            marginTop: 24,
+                            display: "grid",
+                            gridTemplateColumns: "repeat(3,minmax(0,1fr))",
+                            gap: 12,
                         }}
                     >
-                        01
-                    </div>
-                </div>
-
-                <InvoiceBody
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 20 */
-    if (template.type === "geometric") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="relative overflow-hidden rounded-2xl p-7 text-white"
-                    style={{
-                        backgroundColor: p,
-                    }}
-                >
-                    <div
-                        className="absolute right-[-80px] top-[-30px] h-56 w-72 rotate-12"
-                        style={{
-                            backgroundColor: a,
-                        }}
-                    />
-
-                    <div className="relative">
-                        <div className="flex items-start justify-between">
-                            <div className="flex items-center gap-3">
-                                <Logo
-                                    config={config}
-                                    light
-                                />
-
-                                <Business
-                                    config={config}
-                                    light
-                                />
+                        {[
+                            ["Status", "UNPAID"],
+                            ["Tanggal", "19 SEP"],
+                            [
+                                "Total",
+                                compactCurrency(computeTotals(config, list).total),
+                            ],
+                        ].map(([label, value]) => (
+                            <div
+                                key={label}
+                                style={{
+                                    backgroundColor: a,
+                                    borderRadius: r,
+                                    padding: 14,
+                                }}
+                            >
+                                <p
+                                    style={{
+                                        fontSize: 8,
+                                        fontWeight: 700,
+                                        letterSpacing: ".14em",
+                                        textTransform: "uppercase",
+                                        color: sa.mute,
+                                    }}
+                                >
+                                    {label}
+                                </p>
+                                <p
+                                    style={{
+                                        marginTop: 6,
+                                        fontSize: 13,
+                                        fontWeight: 900,
+                                        color: accentInk,
+                                    }}
+                                >
+                                    {value}
+                                </p>
                             </div>
-
-                            <h1 className="text-3xl font-black">
-                                {config.invoice_title}
-                            </h1>
-                        </div>
+                        ))}
                     </div>
-                </div>
+                    {body(page, { top: 20 })}
+                </>
+            );
 
-                <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 21 */
-    if (template.type === "organic") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="rounded-[45px] p-7"
-                    style={{
-                        backgroundColor: a,
-                    }}
-                >
-                    {standardHeader}
-
-                    <div className="mt-5 rounded-[35px] bg-white p-4">
-                        <InvoiceBody 
-                            config={config}
-                            items={items}
-                            customer={customer}
-                            dark={dark}
-                        />
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    /* 22 */
-    if (template.type === "abstract") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="rounded-[26px] p-6"
-                    style={{
-                        backgroundColor: a,
-                    }}
-                >
-                    {standardHeader}
-                </div>
-
-                <div className="-mt-1 px-4">
-                    <InvoiceBody
-                        config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                    />
-                </div>
-            </div>
-        );
-    }
-
-    /* 23 */
-    if (template.type === "vintage") {
-        return (
-            <div
-                className={cn(
-                    shell,
-                    "bg-[#FFFDF8]"
-                )}
-            >
-                <div
-                    className="border-4 p-5"
-                    style={{
-                        borderColor: a,
-                    }}
-                >
-                    <div
-                        className="border p-6"
+        /* 8 */
+        case "gradient": {
+            const end = mixHex(p, "#64748B", 0.5);
+            const gt = surfaceTone(mixHex(p, end, 0.5));
+            return wrap(
+                <>
+                    <Band
+                        bg={p}
+                        bleed
                         style={{
-                            borderColor: p,
+                            background: `linear-gradient(135deg, ${p}, ${end})`,
+                            color: gt.ink,
+                            borderBottomLeftRadius: 36,
+                            borderBottomRightRadius: 36,
+                            paddingBottom: 34,
                         }}
                     >
-                        <div className="text-center">
-                            <Business config={config} />
+                        <div style={{ position: "relative" }}>
+                            <StandardHeader
+                                config={config}
+                                surface={mixHex(p, end, 0.5)}
+                                titleColor={gt.ink}
+                            />
+                        </div>
+                    </Band>
+                    {body()}
+                </>
+            );
+        }
 
+        /* 9 */
+        case "classic":
+            return wrap(
+                <div style={{ border: `2px solid ${p}`, padding: 24 }}>
+                    {std(page, heading)}
+                    {body(page, { top: 20 })}
+                </div>
+            );
+
+        /* 10 */
+        case "premium":
+            return wrap(
+                <>
+                    <Band
+                        bg={p}
+                        radius={r}
+                        style={{
+                            border: `1px solid ${sp.line}`,
+                            borderTop: `3px solid ${a}`,
+                        }}
+                    >
+                        {std(p, sp.ink)}
+                    </Band>
+                    {body(page, { top: 24 })}
+                </>
+            );
+
+        /* 11 */
+        case "bold":
+            return wrap(
+                <>
+                    <div
+                        style={{
+                            paddingBottom: 24,
+                            borderBottom: `4px solid ${heading}`,
+                        }}
+                    >
+                        {brandRow(page, tone)}
+                        <div
+                            style={{
+                                marginTop: 20,
+                                display: "flex",
+                                alignItems: "flex-end",
+                                justifyContent: "space-between",
+                                gap: 16,
+                            }}
+                        >
                             <h1
-                                className="mt-4 font-serif text-4xl font-bold"
-                                style={{ color: p }}
+                                style={{
+                                    fontSize: 48,
+                                    fontWeight: 900,
+                                    lineHeight: 1,
+                                    color: heading,
+                                    overflowWrap: "anywhere",
+                                }}
                             >
                                 {config.invoice_title}
                             </h1>
-
-                            <p className="mt-1 text-[7px] uppercase tracking-widest text-slate-400">
-                                {config.invoice_subtitle}
-                            </p>
-                        </div>
-
-                        <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    /* 24 */
-    if (template.type === "tech") {
-        return (
-            <div
-                className={cn(
-                    shell,
-                    "bg-[#020617]"
-                )}
-            >
-                <div
-                    className="border border-cyan-900 bg-[#0F172A] p-6"
-                >
-                    <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                            <Logo
-                                config={config}
-                                light
-                            />
-
-                            <Business
-                                config={config}
-                                light
-                            />
-                        </div>
-
-                        <div className="text-right">
-                            <p className="text-[6px] text-cyan-400">
-                                SYSTEM / INVOICE
-                            </p>
-
-                            <h1 className="mt-2 text-3xl font-black text-white">
-                                {config.invoice_title}
-                            </h1>
+                            <Meta config={config} tone={tone} />
                         </div>
                     </div>
+                    {body(page, { top: 20, hideMeta: true })}
+                </>
+            );
 
-                    <div className="mt-5 grid grid-cols-4 gap-2">
-                        {["01", "02", "03", "04"].map(
-                            (item) => (
+        /* 12 */
+        case "simple":
+            return wrap(
+                <>
+                    {std(page, heading, { size: 26 })}
+                    {body(page, { top: 20 })}
+                </>
+            );
+
+        /* 13 */
+        case "business": {
+            const info = [
+                ["Alamat", config.business_address],
+                ["Telepon", config.business_phone],
+                ["Email", config.business_email],
+                ["Website", config.business_website],
+            ].filter(([, v]) => v);
+
+            return wrap(
+                <>
+                    <Band bg={a} radius={r} style={{ padding: 24 }}>
+                        <div
+                            style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "flex-start",
+                                gap: 24,
+                            }}
+                        >
+                            <div style={{ display: "flex", gap: 12, minWidth: 0 }}>
+                                <Logo config={config} surface={a} />
+                                <Business config={config} tone={sa} show="name" />
+                            </div>
+                            <TitleBlock
+                                config={config}
+                                tone={sa}
+                                color={accentInk}
+                            />
+                        </div>
+                    </Band>
+
+                    {info.length > 0 && (
+                        <div
+                            style={{
+                                marginTop: 12,
+                                display: "grid",
+                                gridTemplateColumns: `repeat(${info.length},minmax(0,1fr))`,
+                                gap: 10,
+                            }}
+                        >
+                            {info.map(([label, value]) => (
                                 <div
-                                    key={item}
-                                    className="border border-cyan-900 bg-cyan-950/60 p-3"
+                                    key={label}
+                                    style={{
+                                        border: `1px solid ${tone.line}`,
+                                        borderRadius: Math.round(r / 1.5),
+                                        padding: 10,
+                                    }}
                                 >
-                                    <p className="text-[5px] text-cyan-400">
-                                        MODULE
+                                    <p
+                                        style={{
+                                            fontSize: 8,
+                                            fontWeight: 700,
+                                            letterSpacing: ".12em",
+                                            textTransform: "uppercase",
+                                            color: tone.mute,
+                                        }}
+                                    >
+                                        {label}
                                     </p>
-
-                                    <p className="mt-2 text-xs font-black text-white">
-                                        {item}
+                                    <p
+                                        style={{
+                                            marginTop: 4,
+                                            fontSize: 9,
+                                            lineHeight: 1.4,
+                                            color: tone.ink,
+                                            overflowWrap: "anywhere",
+                                        }}
+                                    >
+                                        {value}
                                     </p>
                                 </div>
-                            )
-                        )}
-                    </div>
-
-                    <InvoiceBody
-                        config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                    />
-                </div>
-            </div>
-        );
-    }
-
-    /* 25 */
-    if (template.type === "neon") {
-        return (
-            <div
-                className={cn(
-                    shell,
-                    "bg-[#09090B]"
-                )}
-            >
-                <div
-                    className="rounded-2xl border p-7"
-                    style={{
-                        borderColor: "#A855F7",
-                        boxShadow:
-                            "0 0 30px rgba(168,85,247,.15)",
-                    }}
-                >
-                    <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                            <Logo
-                                config={config}
-                                light
-                            />
-
-                            <Business
-                                config={config}
-                                light
-                            />
+                            ))}
                         </div>
+                    )}
 
-                        <h1 className="text-3xl font-black text-white">
-                            {config.invoice_title}
-                        </h1>
-                    </div>
+                    {body(page, { top: 20 })}
+                </>
+            );
+        }
 
-                    <InvoiceBody
-                        config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                    />
-                </div>
-            </div>
-        );
-    }
-
-    /* 26 */
-    if (template.type === "clean") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div className="flex items-start justify-between border-b border-slate-200 pb-6">
-                    <Business config={config} />
-
-                    <div className="text-right">
-                        <p className="text-[6px] uppercase tracking-widest text-slate-400">
-                            {config.invoice_subtitle}
-                        </p>
-
-                        <h1
-                            className="mt-1 text-3xl font-black"
-                            style={{ color: p }}
+        /* 14 */
+        case "artistic":
+            return wrap(
+                <>
+                    <div
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns: "1.2fr .8fr",
+                            gap: 14,
+                        }}
+                    >
+                        <div
+                            style={{
+                                backgroundColor: p,
+                                borderRadius: rBig,
+                                padding: 26,
+                            }}
                         >
-                            {config.invoice_title}
-                        </h1>
-                    </div>
-                </div>
-
-                <div className="mt-6 grid grid-cols-2 gap-4">
-                    <Customer config={config} />
-
-                    <div
-                        className="rounded-xl p-4"
-                        style={{
-                            backgroundColor: a,
-                        }}
-                    >
-                        <Meta config={config} />
-                    </div>
-                </div>
-
-                <Items config={config} />
-
-                <Totals
-                    config={config}
-                    items={items}
-                    dark={dark}
-                    subtotal={subtotal}
-                    discount={discount}
-                    tax={tax}
-                    total={total}
-                />
-
-                <div className="mt-6 flex justify-end">
-                    <Signature config={config} />
-                </div>
-
-                <Footer config={config} />
-            </div>
-        );
-    }
-
-    /* 27 */
-    if (template.type === "template-x") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div className="grid grid-cols-2">
-                    <div
-                        className="p-7 text-white"
-                        style={{
-                            backgroundColor: p,
-                        }}
-                    >
-                        <Logo
-                            config={config}
-                            light
-                        />
-
-                        <h1 className="mt-10 text-4xl font-black">
-                            {config.invoice_title}
-                        </h1>
-
-                        <p className="mt-2 text-[7px] text-white/50">
-                            {config.invoice_subtitle}
-                        </p>
-                    </div>
-
-                    <div
-                        className="p-7"
-                        style={{
-                            backgroundColor: a,
-                        }}
-                    >
-                        <Business config={config} />
-
-                        <div className="mt-10">
-                            <Meta config={config} />
-                        </div>
-                    </div>
-                </div>
-
-                <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 28 */
-    if (template.type === "wave") {
-        return (
-            <div className={cn(shell, "pt-0")}>
-                <div className="relative -mx-8 h-40 overflow-hidden">
-                    <div
-                        className="absolute inset-0"
-                        style={{
-                            backgroundColor: p,
-                        }}
-                    />
-
-                    <div
-                        className="absolute -bottom-20 left-0 h-40 w-full rounded-[50%] bg-white"
-                    />
-
-                    <div className="relative flex items-start justify-between px-8 py-7 text-white">
-                        <div className="flex items-center gap-3">
-                            <Logo
-                                config={config}
-                                light
-                            />
-
-                            <Business
-                                config={config}
-                                light
-                            />
-                        </div>
-
-                        <h1 className="text-3xl font-black">
-                            {config.invoice_title}
-                        </h1>
-                    </div>
-                </div>
-
-                <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 29 */
-    if (template.type === "magazine") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div className="grid grid-cols-[1.35fr_.65fr] gap-6 border-b-4 pb-7">
-                    <div>
-                        <Business config={config} />
-
-                        <h1
-                            className="mt-7 text-5xl font-black"
-                            style={{ color: p }}
-                        >
-                            {config.invoice_title}
-                        </h1>
-
-                        <p className="mt-2 text-[7px] uppercase tracking-[.2em] text-slate-400">
-                            {config.invoice_subtitle}
-                        </p>
-                    </div>
-
-                    <div
-                        className="rounded-2xl p-5"
-                        style={{
-                            backgroundColor: a,
-                        }}
-                    >
-                        <Meta config={config} />
-                    </div>
-                </div>
-
-                <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
-            </div>
-        );
-    }
-
-    /* 30 */
-    if (template.type === "elite") {
-        return (
-            <div className={shell} style={canvasStyle}>{canvasStyleTag}
-                <div
-                    className="rounded-2xl p-7 text-white"
-                    style={{
-                        backgroundColor: p,
-                    }}
-                >
-                    <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                            <Logo
-                                config={config}
-                                light
-                            />
-
-                            <Business
-                                config={config}
-                                light
-                            />
-                        </div>
-
-                        <div className="text-right">
-                            <p className="text-[6px] uppercase tracking-[.25em] text-white/40">
-                                EXECUTIVE DOCUMENT
-                            </p>
-
-                            <h1 className="mt-2 text-3xl font-black">
+                            <Logo config={config} surface={p} />
+                            <h1
+                                style={{
+                                    marginTop: 36,
+                                    fontSize: 36,
+                                    fontWeight: 900,
+                                    color: sp.ink,
+                                    overflowWrap: "anywhere",
+                                }}
+                            >
                                 {config.invoice_title}
                             </h1>
+                            <p style={{ marginTop: 6, fontSize: 9, color: sp.mute }}>
+                                {config.invoice_subtitle}
+                            </p>
+                        </div>
 
-                            <p className="mt-1 text-[6px] text-white/45">
+                        <div
+                            style={{
+                                backgroundColor: a,
+                                borderRadius: rBig,
+                                padding: 22,
+                                display: "flex",
+                                flexDirection: "column",
+                                justifyContent: "space-between",
+                                gap: 24,
+                            }}
+                        >
+                            <Business config={config} tone={sa} />
+                            <Meta config={config} tone={sa} align="left" />
+                        </div>
+                    </div>
+                    {body(page, { top: 24, hideMeta: true })}
+                </>
+            );
+
+        /* 15 */
+        case "dark":
+            return wrap(
+                <>
+                    <Band
+                        bg={p}
+                        radius={r}
+                        style={{ border: `1px solid ${sp.line}` }}
+                    >
+                        {std(p, sp.ink)}
+                    </Band>
+                    {body(page, { top: 24 })}
+                </>
+            );
+
+        /* 16 */
+        case "colorful":
+            return wrap(
+                <>
+                    <div
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns: "minmax(0,1fr) 170px",
+                            gap: 12,
+                        }}
+                    >
+                        <div
+                            style={{
+                                backgroundColor: p,
+                                borderRadius: r,
+                                padding: 24,
+                            }}
+                        >
+                            {brandRow(p, sp)}
+                            <h1
+                                style={{
+                                    marginTop: 24,
+                                    fontSize: 36,
+                                    fontWeight: 900,
+                                    color: sp.ink,
+                                    overflowWrap: "anywhere",
+                                }}
+                            >
+                                {config.invoice_title}
+                            </h1>
+                            <p style={{ marginTop: 6, fontSize: 9, color: sp.mute }}>
+                                {config.invoice_subtitle}
+                            </p>
+                        </div>
+
+                        <div
+                            style={{
+                                backgroundColor: a,
+                                borderRadius: r,
+                                padding: 20,
+                            }}
+                        >
+                            <p
+                                style={{
+                                    fontSize: 8,
+                                    fontWeight: 700,
+                                    letterSpacing: ".16em",
+                                    textTransform: "uppercase",
+                                    color: sa.mute,
+                                }}
+                            >
+                                Status
+                            </p>
+                            <p
+                                style={{
+                                    marginTop: 10,
+                                    fontSize: 20,
+                                    fontWeight: 900,
+                                    color: accentInk,
+                                }}
+                            >
+                                UNPAID
+                            </p>
+                            <p style={{ marginTop: 8, fontSize: 9, color: sa.mute }}>
                                 {config.invoice_number}
                             </p>
                         </div>
                     </div>
-                </div>
+                    {body(page, { top: 24 })}
+                </>
+            );
 
-                <InvoiceBody 
-                    config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-                />
+        /* 17 */
+        case "editorial":
+            return wrap(
+                <>
+                    <div
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns: "minmax(0,1fr) 180px",
+                            gap: 32,
+                            paddingBottom: 24,
+                            borderBottom: `4px solid ${heading}`,
+                        }}
+                    >
+                        <div style={{ minWidth: 0 }}>
+                            {brandRow(page, tone)}
+                            <h1
+                                style={{
+                                    marginTop: 28,
+                                    fontSize: 50,
+                                    fontWeight: 300,
+                                    lineHeight: 1,
+                                    color: heading,
+                                    overflowWrap: "anywhere",
+                                }}
+                            >
+                                {config.invoice_title}
+                            </h1>
+                            <p
+                                style={{
+                                    marginTop: 8,
+                                    fontSize: 9,
+                                    letterSpacing: ".2em",
+                                    textTransform: "uppercase",
+                                    color: tone.mute,
+                                }}
+                            >
+                                {config.invoice_subtitle}
+                            </p>
+                        </div>
+                        <Meta config={config} tone={tone} />
+                    </div>
+                    {body(page, { top: 20, hideMeta: true })}
+                </>
+            );
 
-                <div className="mt-3 flex justify-end">
-                    <Signature config={config} />
+        /* 18 */
+        case "luxury":
+            return wrap(
+                <div
+                    style={{
+                        backgroundColor: p,
+                        border: `1px solid ${sp.line}`,
+                        borderRadius: r,
+                        padding: 28,
+                    }}
+                >
+                    {std(p, sp.ink)}
+                    {body(p, { top: 24 })}
                 </div>
-            </div>
-        );
+            );
+
+        /* 19 */
+        case "modernist":
+            return wrap(
+                <>
+                    <div
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns: "minmax(0,1fr) 120px",
+                            gap: 16,
+                            alignItems: "stretch",
+                        }}
+                    >
+                        <div style={{ minWidth: 0 }}>{std(page, heading)}</div>
+                        <div
+                            style={{
+                                backgroundColor: p,
+                                color: sp.ink,
+                                borderRadius: r,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontSize: 38,
+                                fontWeight: 900,
+                            }}
+                        >
+                            01
+                        </div>
+                    </div>
+                    {body(page, { top: 24 })}
+                </>
+            );
+
+        /* 20 */
+        case "geometric":
+            return wrap(
+                <>
+                    <Band bg={p} radius={r}>
+                        <div
+                            style={{
+                                position: "absolute",
+                                right: -70,
+                                top: -40,
+                                width: 260,
+                                height: 200,
+                                backgroundColor: a,
+                                opacity: 0.14,
+                                transform: "rotate(14deg)",
+                            }}
+                        />
+                        <div
+                            style={{
+                                position: "absolute",
+                                right: 170,
+                                bottom: -70,
+                                width: 120,
+                                height: 120,
+                                backgroundColor: a,
+                                opacity: 0.1,
+                                transform: "rotate(45deg)",
+                            }}
+                        />
+                        <div style={{ position: "relative" }}>{std(p, sp.ink)}</div>
+                    </Band>
+                    {body(page, { top: 24 })}
+                </>
+            );
+
+        /* 21 */
+        case "organic": {
+            const rOrg = Math.round(r * 2.5);
+            return wrap(
+                <div
+                    style={{
+                        backgroundColor: a,
+                        borderRadius: rOrg,
+                        padding: 28,
+                    }}
+                >
+                    {std(a, accentInk)}
+                    <div
+                        style={{
+                            marginTop: 20,
+                            backgroundColor: "#FFFFFF",
+                            borderRadius: Math.round(rOrg * 0.8),
+                            padding: "4px 20px 20px",
+                        }}
+                    >
+                        {body("#FFFFFF", { top: 20 })}
+                    </div>
+                </div>
+            );
+        }
+
+        /* 22 */
+        case "abstract":
+            return wrap(
+                <>
+                    <Band bg={a} radius={rBig} style={{ padding: 24 }}>
+                        <div
+                            style={{
+                                position: "absolute",
+                                right: -30,
+                                top: -40,
+                                width: 150,
+                                height: 150,
+                                borderRadius: "50%",
+                                backgroundColor: p,
+                                opacity: 0.09,
+                            }}
+                        />
+                        <div
+                            style={{
+                                position: "absolute",
+                                right: 90,
+                                bottom: -50,
+                                width: 90,
+                                height: 90,
+                                borderRadius: "50%",
+                                backgroundColor: p,
+                                opacity: 0.07,
+                            }}
+                        />
+                        <div style={{ position: "relative" }}>
+                            {std(a, accentInk)}
+                        </div>
+                    </Band>
+                    <div style={{ padding: "0 16px" }}>{body(page, { top: 24 })}</div>
+                </>
+            );
+
+        /* 23 */
+        case "vintage":
+            return wrap(
+                <div style={{ border: `4px solid ${a}`, padding: 20 }}>
+                    <div style={{ border: `1px solid ${p}`, padding: 24 }}>
+                        <div style={{ textAlign: "center" }}>
+                            <div style={{ display: "flex", justifyContent: "center" }}>
+                                <Logo config={config} surface={page} />
+                            </div>
+                            <div style={{ marginTop: 10 }}>
+                                <Business config={config} tone={tone} align="center" />
+                            </div>
+                            <h1
+                                style={{
+                                    marginTop: 16,
+                                    fontFamily: SERIF,
+                                    fontSize: 38,
+                                    fontWeight: 700,
+                                    color: heading,
+                                }}
+                            >
+                                {config.invoice_title}
+                            </h1>
+                            <p
+                                style={{
+                                    marginTop: 4,
+                                    fontSize: 9,
+                                    letterSpacing: ".2em",
+                                    textTransform: "uppercase",
+                                    color: tone.mute,
+                                }}
+                            >
+                                {config.invoice_subtitle}
+                            </p>
+                        </div>
+                        {body(page, { top: 20 })}
+                    </div>
+                </div>,
+                { font: SERIF }
+            );
+
+        /* 24 */
+        case "tech":
+            return wrap(
+                <div
+                    style={{
+                        backgroundColor: p,
+                        border: "1px solid rgba(34,211,238,.35)",
+                        padding: 24,
+                    }}
+                >
+                    <div
+                        style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "flex-start",
+                            gap: 24,
+                        }}
+                    >
+                        <div style={{ flex: "1 1 0", minWidth: 0 }}>
+                            {brandRow(p, sp)}
+                        </div>
+                        <TitleBlock
+                            config={config}
+                            tone={sp}
+                            subtitle="SYSTEM / INVOICE"
+                            subColor="#22D3EE"
+                        />
+                    </div>
+
+                    <div
+                        style={{
+                            marginTop: 20,
+                            display: "grid",
+                            gridTemplateColumns: "repeat(4,minmax(0,1fr))",
+                            gap: 8,
+                        }}
+                    >
+                        {["01", "02", "03", "04"].map((item) => (
+                            <div
+                                key={item}
+                                style={{
+                                    backgroundColor: a,
+                                    border: "1px solid rgba(34,211,238,.3)",
+                                    padding: 12,
+                                }}
+                            >
+                                <p
+                                    style={{
+                                        fontSize: 8,
+                                        letterSpacing: ".14em",
+                                        color: "#22D3EE",
+                                    }}
+                                >
+                                    MODULE
+                                </p>
+                                <p
+                                    style={{
+                                        marginTop: 6,
+                                        fontSize: 13,
+                                        fontWeight: 900,
+                                        color: sa.ink,
+                                    }}
+                                >
+                                    {item}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+
+                    {body(p, { top: 24 })}
+                </div>
+            );
+
+        /* 25 */
+        case "neon":
+            return wrap(
+                <div
+                    style={{
+                        border: "1px solid #A855F7",
+                        borderRadius: r,
+                        padding: 28,
+                        boxShadow: "0 0 30px rgba(168,85,247,.18)",
+                    }}
+                >
+                    {std(page, "#FFFFFF")}
+                    {body(page, { top: 24 })}
+                </div>
+            );
+
+        /* 26 */
+        case "clean":
+            return wrap(
+                <>
+                    <div
+                        style={{
+                            paddingBottom: 24,
+                            borderBottom: `1px solid ${tone.line}`,
+                        }}
+                    >
+                        {std(page, heading)}
+                    </div>
+                    {body(page, { top: 24 })}
+                </>
+            );
+
+        /* 27 */
+        case "template-x":
+            return wrap(
+                <>
+                    <div
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(2,minmax(0,1fr))",
+                        }}
+                    >
+                        <div style={{ backgroundColor: p, padding: 26 }}>
+                            <Logo config={config} surface={p} />
+                            <h1
+                                style={{
+                                    marginTop: 36,
+                                    fontSize: 36,
+                                    fontWeight: 900,
+                                    color: sp.ink,
+                                    overflowWrap: "anywhere",
+                                }}
+                            >
+                                {config.invoice_title}
+                            </h1>
+                            <p style={{ marginTop: 6, fontSize: 9, color: sp.mute }}>
+                                {config.invoice_subtitle}
+                            </p>
+                        </div>
+
+                        <div
+                            style={{
+                                backgroundColor: a,
+                                padding: 26,
+                                display: "flex",
+                                flexDirection: "column",
+                                justifyContent: "space-between",
+                                gap: 24,
+                            }}
+                        >
+                            <Business config={config} tone={sa} />
+                            <Meta config={config} tone={sa} align="left" />
+                        </div>
+                    </div>
+                    {body(page, { top: 24, hideMeta: true })}
+                </>
+            );
+
+        /* 28 */
+        case "wave":
+            return wrap(
+                <>
+                    <div
+                        style={{
+                            ...BLEED,
+                            position: "relative",
+                            backgroundColor: p,
+                            padding: "var(--pad) var(--pad) 72px",
+                        }}
+                    >
+                        {std(p, sp.ink)}
+                        <svg
+                            viewBox="0 0 800 60"
+                            preserveAspectRatio="none"
+                            aria-hidden="true"
+                            style={{
+                                position: "absolute",
+                                left: 0,
+                                bottom: -1,
+                                width: "100%",
+                                height: 46,
+                                display: "block",
+                            }}
+                        >
+                            <path
+                                d="M0 28 C160 70 320 -10 520 24 S760 50 800 16 L800 60 L0 60 Z"
+                                fill={page}
+                            />
+                        </svg>
+                    </div>
+                    {body(page, { top: 4 })}
+                </>
+            );
+
+        /* 29 */
+        case "magazine":
+            return wrap(
+                <>
+                    <div
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns: "1.35fr .65fr",
+                            gap: 24,
+                            paddingBottom: 24,
+                            borderBottom: `4px solid ${heading}`,
+                        }}
+                    >
+                        <div style={{ minWidth: 0 }}>
+                            {brandRow(page, tone)}
+                            <h1
+                                style={{
+                                    marginTop: 24,
+                                    fontSize: 48,
+                                    fontWeight: 900,
+                                    lineHeight: 1,
+                                    color: heading,
+                                    overflowWrap: "anywhere",
+                                }}
+                            >
+                                {config.invoice_title}
+                            </h1>
+                            <p
+                                style={{
+                                    marginTop: 8,
+                                    fontSize: 9,
+                                    letterSpacing: ".2em",
+                                    textTransform: "uppercase",
+                                    color: tone.mute,
+                                }}
+                            >
+                                {config.invoice_subtitle}
+                            </p>
+                        </div>
+
+                        <div
+                            style={{
+                                backgroundColor: a,
+                                borderRadius: r,
+                                padding: 18,
+                                alignSelf: "start",
+                            }}
+                        >
+                            <Meta config={config} tone={sa} />
+                        </div>
+                    </div>
+                    {body(page, { top: 20, hideMeta: true })}
+                </>
+            );
+
+        /* 30 */
+        case "elite":
+            return wrap(
+                <>
+                    <Band
+                        bg={p}
+                        radius={r}
+                        style={{ borderBottom: `3px solid ${a}` }}
+                    >
+                        <div
+                            style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "flex-start",
+                                gap: 24,
+                            }}
+                        >
+                            <div style={{ flex: "1 1 0", minWidth: 0 }}>
+                                {brandRow(p, sp)}
+                            </div>
+                            <TitleBlock
+                                config={config}
+                                tone={sp}
+                                subtitle="EXECUTIVE DOCUMENT"
+                            />
+                        </div>
+                    </Band>
+                    {body(page, { top: 24 })}
+                </>
+            );
+
+        default:
+            return wrap(
+                <>
+                    {std(page, heading)}
+                    {body(page, { top: 24 })}
+                </>
+            );
     }
-
-    return (
-        <div className={shell} style={canvasStyle}>{canvasStyleTag}
-            {standardHeader}
-
-            <InvoiceBody 
-                config={config}
-                    items={items}
-                    customer={customer}
-                    dark={dark}
-            />
-        </div>
-    );
 }
 
 /* =========================================================
@@ -2595,1597 +2591,661 @@ export function InvoiceTemplatePreview({
 
 const Preview = InvoiceTemplatePreview;
 
-export default function TemplateStep({
-    form,
-    setForm,
-    customer
-}) {
-    const [search, setSearch] = useState("");
-    const [category, setCategory] = useState("All");
-    const [editTab, setEditTab] =
-        useState("branding");
-    const [zoom, setZoom] = useState(65);
+const SEGMENT_BTN =
+    "rounded-xl border px-2 py-2.5 text-[10px] font-bold";
+const SEGMENT_ON =
+    "border-[var(--app-accent)] bg-[var(--app-accent)] text-white";
+const SEGMENT_OFF =
+    "border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text-secondary)]";
+
+export default function TemplateStep({ form, setForm, customer }) {
+    const [editTab, setEditTab] = useState("branding");
+    const [zoom, setZoom] = useState(100);
 
     const { user } = useAuth();
     const userId = user?.id;
+    const isProUser = Boolean(
+        user?.role === "admin" ||
+        user?.subscription?.plan?.slug === "pro" ||
+        user?.subscription?.plan?.features?.all_templates
+    );
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
     const savedAssets = useMemo(
         () => readSavedTemplateAssets(userId),
         [userId]
     );
 
-    const config = useMemo(
-    () => ({
-        ...DEFAULT_CONFIG,
-        ...(form?.template_config || {}),
-        logo_url:
-            form?.company_profile?.logo ||
-            form?.template_config?.logo_url ||
-            savedAssets.logo_url ||
-            DEFAULT_CONFIG.logo_url,
+    const selectedTemplate = useMemo(() => {
+    let templateConfig = form?.template_config;
 
-        signature_url:
-            form?.company_profile?.signature ||
-            form?.template_config?.signature_url ||
-            savedAssets.signature_url ||
-            DEFAULT_CONFIG.signature_url,
-
-        business_name:
-            form?.company_profile?.business_name ||
-            DEFAULT_CONFIG.business_name,
-
-        business_address:
-            form?.company_profile?.address ||
-            DEFAULT_CONFIG.business_address,
-
-        business_phone:
-            form?.company_profile?.phone ||
-            DEFAULT_CONFIG.business_phone,
-
-        business_email:
-            form?.company_profile?.email ||
-            DEFAULT_CONFIG.business_email,
-
-        business_website:
-            form?.company_profile?.website ||
-            DEFAULT_CONFIG.business_website,
-
-    }),
-    [
-        form?.template_config,
-        form?.company_profile,
-        savedAssets,
-    ]
-);
-
-    useEffect(() => {
-    if (userId === null || userId === undefined) {
-        return;
+    if (typeof templateConfig === "string") {
+        try {
+            templateConfig = JSON.parse(templateConfig);
+        } catch {
+            templateConfig = {};
+        }
     }
 
-    const nextAssets = {
-        logo_url: config.logo_url || "",
-        signature_url: config.signature_url || "",
-    };
+    return findTemplate(
+        templateConfig?.template_id ??
+        form?.template_id ??
+        templateConfig?.template_type ??
+        templateConfig?.template_name ??
+        1
+    );
+}, [form?.template_config, form?.template_id]);
 
-    saveTemplateAssets(userId, nextAssets);
-}, [userId, config.logo_url, config.signature_url]);
-
-    const selectedTemplate = useMemo(() => {
-        const selectedId =
-            form?.template_config
-                ?.template_id ??
-            form?.template_id ??
-            1;
-
-        return (
-            TEMPLATES.find(
-                (template) =>
-                    template.id ===
-                    Number(selectedId)
-            ) || TEMPLATES[0]
+    const config = useMemo(() => {
+        const merged = buildTemplateConfig(
+            selectedTemplate,
+            form?.template_config,
+            form?.company_profile
         );
-    }, [
-        form?.template_config?.template_id,
-        form?.template_id,
-    ]);
+        if (!merged.logo_url && savedAssets?.logo_url) {
+            merged.logo_url = savedAssets.logo_url;
+        }
+        if (!merged.signature_url && savedAssets?.signature_url) {
+            merged.signature_url = savedAssets.signature_url;
+        }
+        return merged;
+    }, [selectedTemplate, form?.template_config, form?.company_profile, savedAssets]);
 
-    const filteredTemplates = useMemo(() => {
-        const keyword =
-            search.trim().toLowerCase();
+    useEffect(() => {
+        if (userId === null || userId === undefined) {
+            return;
+        }
 
-        return TEMPLATES.filter(
-            (template) => {
-                const categoryMatch =
-                    category === "All" ||
-                    template.category ===
-                        category;
+        const nextAssets = {
+            logo_url: config.logo_url || "",
+            signature_url: config.signature_url || "",
+        };
 
-                const searchMatch =
-                    !keyword ||
-                    template.name
-                        .toLowerCase()
-                        .includes(keyword) ||
-                    template.description
-                        .toLowerCase()
-                        .includes(keyword);
+        saveTemplateAssets(userId, nextAssets);
+    }, [userId, config.logo_url, config.signature_url]);
 
-                return (
-                    categoryMatch &&
-                    searchMatch
-                );
-            }
-        );
-    }, [search, category]);
 
-    function updateConfig(
-        field,
-        value
-    ) {
+
+    function updateConfig(field, value) {
         setForm((current) => ({
             ...current,
             template_config: {
                 ...DEFAULT_CONFIG,
-                ...(current.template_config ||
-                    {}),
+                ...(current.template_config || {}),
                 [field]: value,
             },
         }));
     }
 
-    function selectTemplate(
-        template
-    ) {
-        setForm((current) => ({
-            ...current,
+    // Shortcut: onChange={set("field")}
+    const set = (field) => (value) => updateConfig(field, value);
 
-            /*
-             * Backend lama hanya mempunyai
-             * template ID utama.
-             *
-             * Template sebenarnya disimpan
-             * lengkap melalui template_config.
-             */
-            template_id:
-                template.id <= 5
-                    ? template.id
-                    : 1,
+    function selectTemplate(template) {
+        if (template.id > 2 && !isProUser) {
+            setShowUpgradeModal(true);
+            return;
+        }
 
-            template_config: {
-                ...DEFAULT_CONFIG,
-                ...(current.template_config ||
-                    {}),
-
-                template_id:
-                    template.id,
-
-                template_name:
-                    template.name,
-
-                template_category:
-                    template.category,
-
-                template_type:
-                    template.type,
-
-                header_color:
-                    template.primary,
-
-                accent_color:
-                    template.accent,
-
-                text_color:
-                    template.primary,
-
-                table_color:
-                    template.accent,
-            },
-        }));
+        setForm((current) => {
+            const nextConfig = buildTemplateConfig(
+                template,
+                {
+                    ...(current.template_config || {}),
+                    header_color: template.primary,
+                    accent_color: template.accent,
+                    text_color: template.primary,
+                    table_color: template.accent,
+                },
+                current.company_profile
+            );
+            return {
+                ...current,
+                template_id: template.id,
+                template_config: nextConfig,
+            };
+        });
     }
 
     function resetConfig() {
         setForm((current) => ({
             ...current,
-
-            template_config: {
-                ...DEFAULT_CONFIG,
-
-                template_id:
-                    selectedTemplate.id,
-
-                template_name:
-                    selectedTemplate.name,
-
-                template_category:
-                    selectedTemplate.category,
-
-                template_type:
-                    selectedTemplate.type,
-
-                header_color:
-                    selectedTemplate.primary,
-
-                accent_color:
-                    selectedTemplate.accent,
-
-                text_color:
-                    selectedTemplate.primary,
-
-                table_color:
-                    selectedTemplate.accent,
-            },
+            template_config: buildTemplateConfig(
+                selectedTemplate,
+                {},
+                current.company_profile
+            ),
         }));
+    }
+
+    // Tombol pilihan (kiri/tengah/kanan, compact/normal/spacious, dst.)
+    function Segmented({ field, options }) {
+        return (
+            <div className="grid grid-cols-3 gap-1.5">
+                {options.map(([value, label]) => (
+                    <button
+                        key={value}
+                        type="button"
+                        onClick={() => updateConfig(field, value)}
+                        className={cn(
+                            SEGMENT_BTN,
+                            config[field] === value ? SEGMENT_ON : SEGMENT_OFF
+                        )}
+                    >
+                        {label}
+                    </button>
+                ))}
+            </div>
+        );
     }
 
     return (
         <>
-        <style>{`
+            <style>{`
             /* Invoice previews are intentionally isolated from the app theme. */
             .invoice-template-preview,
             .invoice-template-preview * {
                 color-scheme: light;
             }
-            .invoice-template-preview .bg-white { background-color: #ffffff !important; }
-            .invoice-template-preview .bg-slate-50 { background-color: #f8fafc !important; }
-            .invoice-template-preview .text-slate-900 { color: #0f172a !important; }
-            .invoice-template-preview .text-slate-800 { color: #1e293b !important; }
-            .invoice-template-preview .text-slate-700 { color: #334155 !important; }
-            .invoice-template-preview .text-slate-600 { color: #475569 !important; }
-            .invoice-template-preview .text-slate-500 { color: #64748b !important; }
-            .invoice-template-preview .text-slate-400 { color: #94a3b8 !important; }
-            .invoice-template-preview .border-slate-200 { border-color: #e2e8f0 !important; }
-            .invoice-template-preview .border-slate-100 { border-color: #f1f5f9 !important; }
         `}</style>
-        <div className="w-full">
-            {/* =================================================
-                PAGE HEADER
-            ================================================= */}
 
-            <div className="mb-5 flex items-end justify-between gap-5">
-                <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                        Step 3 of 4
-                    </p>
-
-                    <h2 className="mt-1 text-2xl font-black tracking-tight text-[var(--app-text)]">
-                        Template Invoice
-                    </h2>
-
-                    <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
-                        Pilih desain, lihat preview,
-                        lalu sesuaikan invoice sesuai
-                        kebutuhan.
-                    </p>
-                </div>
-
-                <div className="hidden items-center gap-2 md:flex">
-                    <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2">
-                        <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                            Templates
-                        </p>
-
-                        <p className="text-sm font-black text-[var(--app-text)]">
-                            30
-                        </p>
-                    </div>
-
-                    <div className="rounded-xl bg-[var(--app-accent)] px-4 py-2.5 text-white">
-                        <p className="text-[9px] font-bold uppercase tracking-wider text-white/50">
-                            Selected
-                        </p>
-
-                        <p className="text-xs font-bold">
-                            {selectedTemplate.name}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            {/* =================================================
-                HORIZONTAL TEMPLATE GALLERY
-            ================================================= */}
-            <section className="mb-5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                    <h3 className="text-base font-bold text-[var(--app-text)]">Template Invoice</h3>
-                    <span className="text-xs text-[var(--app-text-secondary)]">30 template</span>
-                </div>
-                <div className="flex gap-2.5 overflow-x-auto pb-2">
-                    {TEMPLATES.map((template) => {
-                        const selected = template.id === selectedTemplate.id;
-                        const previewConfig = {
-                            ...DEFAULT_CONFIG,
-                            header_color: template.primary,
-                            accent_color: template.accent,
-                            text_color: template.primary,
-                            table_color: template.accent,
-                            show_logo: false,
-                            show_signature: false,
-                            show_footer: false,
-                        };
-                        return (
-                            <button
-                                key={template.id}
-                                type="button"
-                                onClick={() => selectTemplate(template)}
-                                aria-pressed={selected}
-                                className={cn(
-                                    "group w-[180px] shrink-0 overflow-hidden rounded-xl border text-left transition",
-                                    selected
-                                        ? "border-[var(--app-accent)] ring-2 ring-[var(--app-accent)]/15"
-                                        : "border-[var(--app-border)] hover:border-slate-400"
-                                )}
-                            >
-                                <div className="invoice-template-preview relative h-[76px] overflow-hidden bg-white" style={{ backgroundColor: "#fff", colorScheme: "light" }}>
-                                    <div className="absolute left-0 top-0 origin-top-left" style={{ width: "158%", transform: "scale(.48)" }}>
-                                        <Preview template={template} config={previewConfig} />
-                                    </div>
-                                    {selected && <span className="absolute right-2 top-2 rounded-full bg-[var(--app-accent)] px-2 py-0.5 text-[9px] font-bold text-white">Dipilih</span>}
-                                </div>
-                                <div className="border-t border-[var(--app-border)] px-2.5 py-2">
-                                    <p className="truncate text-xs font-bold text-[var(--app-text)]">{template.name}</p>
-                                </div>
-                            </button>
-                        );
-                    })}
-                </div>
-                <p className="mt-1 text-xs text-[var(--app-text-secondary)]">Geser ke kiri atau kanan untuk melihat template lainnya.</p>
-            </section>
-
-            {/* =================================================
-                WORKSPACE
-            ================================================= */}
-
-           <div
-    className="
-        grid
-        h-auto
-        min-h-0
-        grid-cols-1
-        overflow-visible
-        rounded-2xl
-        border
-        border-[var(--app-border)]
-        bg-[var(--app-surface)]
-        shadow-[0_12px_40px_rgba(15,23,42,0.06)]
-        lg:min-h-[420px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]
-    "
->
-            
+            <div className="w-full">
                 {/* =================================================
-                    LEFT - TEMPLATE LIST
+                    PAGE HEADER
                 ================================================= */}
 
-               <aside className="hidden">
-                    <div className="shrink-0 border-b border-[var(--app-border)] bg-[var(--app-surface)] p-3">
-                        <div className="relative">
-                            <svg
-                                width="14"
-                                height="14"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                            >
-                                <circle
-                                    cx="11"
-                                    cy="11"
-                                    r="7"
-                                />
+                <div className="mb-5 flex items-end justify-between gap-5">
+                    <div>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                            Step 3 of 4
+                        </p>
 
-                                <path d="m20 20-4-4" />
-                            </svg>
+                        <h2 className="mt-1 text-2xl font-black tracking-tight text-[var(--app-text)]">
+                            Template Invoice
+                        </h2>
 
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(event) =>
-                                    setSearch(
-                                        event.target.value
-                                    )
-                                }
-                                placeholder="Cari template..."
-                                className="h-9 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] pl-9 pr-3 text-[11px] outline-none transition focus:border-[var(--app-accent)] focus:bg-[var(--app-surface)]"
-                            />
-                        </div>
-
-                        <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
-                            {CATEGORIES.map(
-                                (item) => (
-                                    <button
-                                        key={item}
-                                        type="button"
-                                        onClick={() =>
-                                            setCategory(
-                                                item
-                                            )
-                                        }
-                                        className={cn(
-                                            "shrink-0 rounded-full px-2.5 py-1.5 text-[9px] font-bold transition",
-                                            category ===
-                                                item
-                                                ? "bg-[var(--app-accent)] text-white"
-                                                : "border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
-                                        )}
-                                    >
-                                        {item}
-                                    </button>
-                                )
-                            )}
-                        </div>
+                        <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
+                            Pilih desain, lihat preview, lalu sesuaikan invoice
+                            sesuai kebutuhan.
+                        </p>
                     </div>
 
-                    <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                        <div className="mb-3 flex items-center justify-between">
-                            <p className="text-xs font-black text-[var(--app-text)]">
-                                Pilih Template
+                    <div className="hidden items-center gap-2 md:flex">
+                        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2">
+                            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                Templates
                             </p>
 
-                            <span className="rounded-full bg-[var(--app-surface-secondary)] px-2 py-1 text-[9px] font-bold text-slate-400">
-                                {
-                                    filteredTemplates.length
-                                }
-                            </span>
+                            <p className="text-sm font-black text-[var(--app-text)]">
+                                30
+                            </p>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2">
-                            {filteredTemplates.map(
-                                (template) => {
-                                    const selected =
-                                        template.id ===
-                                        selectedTemplate.id;
+                        <div className="rounded-xl bg-[var(--app-accent)] px-4 py-2.5 text-white">
+                            <p className="text-[9px] font-bold uppercase tracking-wider text-white/75">
+                                Selected
+                            </p>
 
-                                    const previewConfig =
-                                        {
-                                            ...DEFAULT_CONFIG,
-                                            header_color:
-                                                template.primary,
-                                            accent_color:
-                                                template.accent,
-                                            text_color:
-                                                template.primary,
-                                            table_color:
-                                                template.accent,
-                                            show_logo:
-                                                false,
-                                            show_signature:
-                                                false,
-                                            show_footer:
-                                                false,
-                                        };
+                            <p className="text-xs font-bold">
+                                {selectedTemplate.name}
+                            </p>
+                        </div>
+                    </div>
+                </div>
 
-                                    return (
-                                        <button
-                                            key={
-                                                template.id
-                                            }
-                                            type="button"
-                                            onClick={() =>
-                                                selectTemplate(
-                                                    template
-                                                )
-                                            }
-                                            className={cn(
-                                                "group overflow-hidden rounded-xl border bg-[var(--app-surface)] text-left transition-all",
-                                                selected
-                                                    ? "border-[var(--app-accent)] ring-2 ring-[#17335E]/10"
-                                                    : "border-[var(--app-border)] hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
-                                            )}
+                {/* =================================================
+                    HORIZONTAL TEMPLATE GALLERY
+                ================================================= */}
+                <section className="mb-5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                        <h3 className="text-base font-bold text-[var(--app-text)]">
+                            Template Invoice
+                        </h3>
+                        <span className="text-xs text-[var(--app-text-secondary)]">
+                            30 template
+                        </span>
+                    </div>
+
+                    <div className="flex gap-2.5 overflow-x-auto pb-2">
+                        {TEMPLATES.map((template) => {
+                            const selected = template.id === selectedTemplate.id;
+                            const previewConfig = {
+                                ...DEFAULT_CONFIG,
+                                header_color: template.primary,
+                                accent_color: template.accent,
+                                text_color: template.primary,
+                                table_color: template.accent,
+                                show_logo: false,
+                                show_signature: false,
+                                show_footer: false,
+                            };
+
+                            return (
+                                <button
+                                    key={template.id}
+                                    type="button"
+                                    onClick={() => selectTemplate(template)}
+                                    aria-pressed={selected}
+                                    className={cn(
+                                        "group w-[180px] shrink-0 overflow-hidden rounded-xl border text-left transition",
+                                        selected
+                                            ? "border-[var(--app-accent)] ring-2 ring-[var(--app-accent)]/15"
+                                            : "border-[var(--app-border)] hover:border-slate-400"
+                                    )}
+                                >
+                                    <div
+                                        className="invoice-template-preview relative h-[104px] overflow-hidden bg-white"
+                                        style={{ backgroundColor: "#fff", colorScheme: "light" }}
+                                    >
+                                        {/* Dirender di lebar kertas (794px) lalu diperkecil,
+                                            supaya layout thumbnail sama dengan aslinya. */}
+                                        <div
+                                            className="absolute left-0 top-0 origin-top-left"
+                                            style={{ width: 794, transform: "scale(0.224)" }}
                                         >
-                                            <div className="invoice-template-preview relative h-[102px] overflow-hidden bg-white" style={{ backgroundColor: "#FFFFFF", colorScheme: "light" }}>
-                                                <div
-                                                    className="absolute left-0 top-0 origin-top-left"
-                                                    style={{
-                                                        width: "158%",
-                                                        transform:
-                                                            "scale(.63)",
-                                                    }}
-                                                >
-                                                    <Preview
-                                                        template={
-                                                            template
-                                                        }
-                                                        config={
-                                                            previewConfig
-                                                        }
-                                                    />
-                                                </div>
+                                            <Preview
+                                                template={template}
+                                                config={previewConfig}
+                                                sample
+                                            />
+                                        </div>
 
-                                                {selected && (
-                                                    <div className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--app-accent)] text-white shadow">
-                                                        <svg
-                                                            width="11"
-                                                            height="11"
-                                                            viewBox="0 0 24 24"
-                                                            fill="none"
-                                                            stroke="currentColor"
-                                                            strokeWidth="3"
-                                                        >
-                                                            <path d="m5 12 4 4L19 6" />
-                                                        </svg>
-                                                    </div>
-                                                )}
-                                            </div>
+                                        <div className="absolute left-2 top-2 z-10 flex gap-1">
+                                            {template.id > 2 ? (
+                                                <span className="rounded-full bg-amber-500/95 px-2 py-0.5 text-[9px] font-bold text-white shadow-xs">
+                                                    PRO
+                                                </span>
+                                            ) : (
+                                                <span className="rounded-full bg-emerald-600/90 px-2 py-0.5 text-[9px] font-bold text-white shadow-xs">
+                                                    FREE
+                                                </span>
+                                            )}
+                                        </div>
 
-                                            <div className="border-t border-[var(--app-border)] px-2.5 py-2.5">
-                                                <p className="truncate text-[10px] font-black text-[var(--app-text)]">
-                                                    {String(
-                                                        template.id
-                                                    ).padStart(
-                                                        2,
-                                                        "0"
-                                                    )}{" "}
-                                                    {
-                                                        template.name
-                                                    }
-                                                </p>
+                                        {selected && (
+                                            <span className="absolute right-2 top-2 z-10 rounded-full bg-[var(--app-accent)] px-2 py-0.5 text-[9px] font-bold text-white">
+                                                Dipilih
+                                            </span>
+                                        )}
+                                    </div>
 
-                                                <p className="mt-0.5 truncate text-[9px] text-slate-400">
-                                                    {
-                                                        template.category
-                                                    }
-                                                </p>
-                                            </div>
-                                        </button>
-                                    );
-                                }
-                            )}
-                        </div>
+                                    <div className="border-t border-[var(--app-border)] px-2.5 py-2">
+                                        <p className="truncate text-xs font-bold text-[var(--app-text)]">
+                                            {template.name}
+                                        </p>
+                                    </div>
+                                </button>
+                            );
+                        })}
+                    </div>
 
-                        {filteredTemplates.length ===
-                            0 && (
-                            <div className="rounded-xl border border-dashed border-[var(--app-border)] px-4 py-10 text-center">
-                                <p className="text-xs font-bold text-[var(--app-text-secondary)]">
-                                    Template tidak ditemukan
+                    <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
+                        Geser ke kiri atau kanan untuk melihat template lainnya.
+                    </p>
+                </section>
+
+                {/* =================================================
+                    WORKSPACE
+                ================================================= */}
+
+                <div className="grid h-auto min-h-0 grid-cols-1 overflow-visible rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] shadow-[0_12px_40px_rgba(15,23,42,0.06)] lg:min-h-[420px] lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.85fr)]">
+                    {/* =================================================
+                        LIVE PREVIEW
+                    ================================================= */}
+
+                    <main className="flex min-h-[250px] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] lg:min-h-[250px]">
+                        <div className="flex shrink-0 items-center justify-between border-b border-[var(--app-border)] bg-[var(--app-surface)] px-4 py-3">
+                            <div className="min-w-0">
+                                <p className="text-xs font-black text-[var(--app-text)]">
+                                    Live Preview
                                 </p>
+
+                                <p className="truncate text-[10px] text-slate-400">
+                                    {selectedTemplate.name}
+                                    {" · "}
+                                    {selectedTemplate.description}
+                                </p>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() => setZoom((value) => Math.max(50, value - 10))}
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-sm font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
+                                >
+                                    −
+                                </button>
 
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        setSearch(
-                                            ""
-                                        );
-                                        setCategory(
-                                            "All"
-                                        );
-                                    }}
-                                    className="mt-2 text-[10px] font-bold text-[var(--app-accent)]"
+                                    onClick={() => setZoom(100)}
+                                    className="h-8 min-w-[52px] rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-2 text-[10px] font-black text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
                                 >
-                                    Reset pencarian
+                                    {zoom}%
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setZoom((value) => Math.min(150, value + 10))}
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-sm font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
+                                >
+                                    +
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setZoom(100)}
+                                    className="ml-1 h-8 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-3 text-[10px] font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
+                                >
+                                    Fit
                                 </button>
                             </div>
-                        )}
-                    </div>
-                </aside>
-
-                {/* =================================================
-                    CENTER - LIVE PREVIEW
-                ================================================= */}
-
-                <main className="flex min-h-[250px] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] lg:min-h-[250px]">
-                    <div className="flex shrink-0 items-center justify-between border-b border-[var(--app-border)] bg-[var(--app-surface)] px-4 py-3">
-                        <div className="min-w-0">
-                            <p className="text-xs font-black text-[var(--app-text)]">
-                                Live Preview
-                            </p>
-
-                            <p className="truncate text-[10px] text-slate-400">
-                                {selectedTemplate.name}
-                                {" · "}
-                                {
-                                    selectedTemplate.description
-                                }
-                            </p>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1.5">
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setZoom(
-                                        (value) =>
-                                            Math.max(
-                                                50,
-                                                value -
-                                                    10
-                                            )
-                                    )
-                                }
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-sm font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
-                            >
-                                −
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setZoom(100)
-                                }
-                                className="h-8 min-w-[52px] rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-2 text-[10px] font-black text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
-                            >
-                                {zoom}%
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setZoom(
-                                        (value) =>
-                                            Math.min(
-                                                150,
-                                                value +
-                                                    10
-                                            )
-                                    )
-                                }
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-sm font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
-                            >
-                                +
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setZoom(65)
-                                }
-                                className="ml-1 h-8 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-3 text-[10px] font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
-                            >
-                                Fit
-                            </button>
+                        <div className="min-h-0 flex-1 overflow-auto bg-transparent">
+                            <div className="flex min-h-full items-start justify-center p-0">
+                                <div
+                                    className="w-full min-w-0 origin-top"
+                                    style={{ zoom: zoom / 100 }}
+                                >
+                                    <div className="invoice-template-preview overflow-hidden bg-white">
+                                        <Preview
+                                            template={selectedTemplate}
+                                            config={config}
+                                            items={form.items}
+                                            subtotal={form.subtotal}
+                                            discount={form.discount}
+                                            tax={form.tax}
+                                            total={form.total}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                    </div>
+                    </main>
 
-                    <div className="min-h-0 flex-1 overflow-auto bg-[#F4F5F7]">
-    <div className="flex min-h-full items-start justify-center p-6">
-        <div
-            className="shrink-0 origin-top"
-            style={{
-                width: "794px",
-                zoom: zoom / 100,
-            }}
-        >
-            <div className="invoice-template-preview overflow-hidden rounded-lg border border-[var(--app-border)] bg-white shadow-[0_18px_50px_rgba(15,23,42,0.12)]">
-                <Preview
-                    template={selectedTemplate}
-                    config={config}
-                    items={form.items}
-                    subtotal={form.subtotal}
-                    discount={form.discount}
-                    tax={form.tax}
-                    total={form.total}
-                />
-            </div>
-        </div>
-    </div>
-</div>
-                </main>
+                    {/* =================================================
+                        CUSTOMIZER
+                    ================================================= */}
+                    <aside className="flex min-h-[250px] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]">
+                        <div className="shrink-0 border-b border-[var(--app-border)] bg-[var(--app-surface)] px-4 py-3">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-xs font-black text-[var(--app-text)]">
+                                        Customize
+                                    </p>
 
-                {/* =================================================
-                    RIGHT - CUSTOMIZER
-                ================================================= */}
-<aside className="flex min-h-[250px] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]">
-                
-                    <div className="shrink-0 border-b border-[var(--app-border)] bg-[var(--app-surface)] px-4 py-3">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs font-black text-[var(--app-text)]">
-                                    Customize
-                                </p>
+                                    <p className="mt-0.5 text-[10px] text-slate-400">
+                                        Sesuaikan tampilan invoice
+                                    </p>
+                                </div>
 
-                                <p className="mt-0.5 text-[10px] text-slate-400">
-                                    Sesuaikan tampilan invoice
-                                </p>
+                                <button
+                                    type="button"
+                                    onClick={resetConfig}
+                                    className="rounded-lg px-2 py-1.5 text-[10px] font-bold text-slate-400 hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text)]"
+                                >
+                                    Reset
+                                </button>
                             </div>
 
-                            <button
-                                type="button"
-                                onClick={resetConfig}
-                                className="rounded-lg px-2 py-1.5 text-[10px] font-bold text-slate-400 hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text)]"
-                            >
-                                Reset
-                            </button>
-                        </div>
-
-                        <div className="mt-3 grid grid-cols-5 gap-1">
-                            {[
-                                [
-                                    "branding",
-                                    "Brand",
-                                ],
-                                ["content", "Isi"],
-                                [
-                                    "layout",
-                                    "Layout",
-                                ],
-                                [
-                                    "colors",
-                                    "Warna",
-                                ],
-                                [
-                                    "elements",
-                                    "Elemen",
-                                ],
-                            ].map(
-                                ([
-                                    value,
-                                    label,
-                                ]) => (
+                            <div className="mt-3 grid grid-cols-5 gap-1">
+                                {[
+                                    ["branding", "Brand"],
+                                    ["content", "Isi"],
+                                    ["layout", "Layout"],
+                                    ["colors", "Warna"],
+                                    ["elements", "Elemen"],
+                                ].map(([value, label]) => (
                                     <button
-                                        key={
-                                            value
-                                        }
+                                        key={value}
                                         type="button"
-                                        onClick={() =>
-                                            setEditTab(
-                                                value
-                                            )
-                                        }
+                                        onClick={() => setEditTab(value)}
                                         className={cn(
                                             "rounded-lg px-1 py-2 text-[9px] font-bold transition",
-                                            editTab ===
-                                                value
+                                            editTab === value
                                                 ? "bg-[var(--app-accent)] text-white"
                                                 : "bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
                                         )}
                                     >
                                         {label}
                                     </button>
-                                )
-                            )}
+                                ))}
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                        {/* =================================================
-                            BRANDING
-                        ================================================= */}
-
-                        {editTab ===
-                            "branding" && (
-                            <div className="space-y-4">
-                                <UploadImage
-                                    label="Logo"
-                                    value={
-                                        config.logo_url
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "logo_url",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <Toggle
-                                    label="Tampilkan logo"
-                                    checked={
-                                        config.show_logo
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "show_logo",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <div className="border-t border-[var(--app-border)] pt-4">
-                                    <p className="mb-3 text-xs font-black text-[var(--app-text)]">
-                                        Informasi Bisnis
-                                    </p>
-
-                                    <div className="space-y-3">
-                                        <InputField
-                                            label="Nama bisnis"
-                                            value={
-                                                config.business_name
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "business_name",
-                                                    value
-                                                )
-                                            }
-                                        />
-
-                                        <InputField
-                                            label="Alamat"
-                                            value={
-                                                config.business_address
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "business_address",
-                                                    value
-                                                )
-                                            }
-                                        />
-
-                                        <InputField
-                                            label="Telepon"
-                                            value={
-                                                config.business_phone
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "business_phone",
-                                                    value
-                                                )
-                                            }
-                                        />
-
-                                        <InputField
-                                            label="Email"
-                                            value={
-                                                config.business_email
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "business_email",
-                                                    value
-                                                )
-                                            }
-                                        />
-
-                                        <InputField
-                                            label="Website"
-                                            value={
-                                                config.business_website
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "business_website",
-                                                    value
-                                                )
-                                            }
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="border-t border-[var(--app-border)] pt-4">
-                                    <p className="mb-3 text-xs font-black text-[var(--app-text)]">
-                                        Tanda Tangan
-                                    </p>
-
+                        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                            {/* ================= BRANDING ================= */}
+                            {editTab === "branding" && (
+                                <div className="space-y-4">
                                     <UploadImage
-                                        label="Signature / TTD"
-                                        value={
-                                            config.signature_url
-                                        }
-                                        onChange={(
-                                            value
-                                        ) =>
-                                            updateConfig(
-                                                "signature_url",
-                                                value
-                                            )
-                                        }
+                                        label="Logo"
+                                        value={config.logo_url}
+                                        onChange={set("logo_url")}
                                     />
 
-                                    <div className="mt-3 space-y-3">
-                                        <Toggle
-                                            label="Tampilkan TTD"
-                                            checked={
-                                                config.show_signature
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "show_signature",
-                                                    value
-                                                )
-                                            }
+                                    <Toggle
+                                        label="Tampilkan logo"
+                                        checked={config.show_logo}
+                                        onChange={set("show_logo")}
+                                    />
+
+                                    <div className="border-t border-[var(--app-border)] pt-4">
+                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                            Informasi Bisnis
+                                        </p>
+
+                                        <div className="space-y-3">
+                                            <InputField label="Nama bisnis" value={config.business_name} onChange={set("business_name")} />
+                                            <InputField label="Alamat" value={config.business_address} onChange={set("business_address")} />
+                                            <InputField label="Telepon" value={config.business_phone} onChange={set("business_phone")} />
+                                            <InputField label="Email" value={config.business_email} onChange={set("business_email")} />
+                                            <InputField label="Website" value={config.business_website} onChange={set("business_website")} />
+                                        </div>
+                                    </div>
+
+                                    <div className="border-t border-[var(--app-border)] pt-4">
+                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                            Tanda Tangan
+                                        </p>
+
+                                        <UploadImage
+                                            label="Signature / TTD"
+                                            value={config.signature_url}
+                                            onChange={set("signature_url")}
                                         />
 
-                                        <InputField
-                                            label="Nama"
-                                            value={
-                                                config.signature_name
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "signature_name",
-                                                    value
-                                                )
-                                            }
-                                        />
+                                        <div className="mt-3 space-y-3">
+                                            <Toggle label="Tampilkan TTD" checked={config.show_signature} onChange={set("show_signature")} />
+                                            <InputField label="Nama" value={config.signature_name} onChange={set("signature_name")} />
+                                            <InputField label="Jabatan" value={config.signature_position} onChange={set("signature_position")} />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
-                                        <InputField
-                                            label="Jabatan"
-                                            value={
-                                                config.signature_position
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "signature_position",
-                                                    value
-                                                )
-                                            }
+                            {/* ================= CONTENT ================= */}
+                            {editTab === "content" && (
+                                <div className="space-y-4">
+                                    <div>
+                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                            Konten Invoice
+                                        </p>
+
+                                        <div className="space-y-3">
+                                            <InputField label="Judul invoice" value={config.invoice_title} onChange={set("invoice_title")} />
+                                            <InputField label="Subtitle" value={config.invoice_subtitle} onChange={set("invoice_subtitle")} />
+                                            <InputField label="Customer" value={config.customer_name} onChange={set("customer_name")} />
+                                            <InputField label="Alamat customer" value={config.customer_address} onChange={set("customer_address")} />
+                                            <InputField label="Email customer" value={config.customer_email} onChange={set("customer_email")} />
+                                        </div>
+                                    </div>
+
+                                    <div className="border-t border-[var(--app-border)] pt-4">
+                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                            Bagian Invoice
+                                        </p>
+
+                                        <div className="space-y-2">
+                                            <Toggle label="Customer" checked={config.show_customer} onChange={set("show_customer")} />
+                                            <Toggle label="Items" checked={config.show_items} onChange={set("show_items")} />
+                                            <Toggle label="Total" checked={config.show_totals} onChange={set("show_totals")} />
+                                            <Toggle label="Catatan" checked={config.show_notes} onChange={set("show_notes")} />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* ================= LAYOUT ================= */}
+                            {editTab === "layout" && (
+                                <div className="space-y-5">
+                                    <div>
+                                        <p className="mb-2 text-xs font-black text-[var(--app-text)]">
+                                            Posisi Header
+                                        </p>
+
+                                        <Segmented
+                                            field="header_align"
+                                            options={[
+                                                ["left", "Kiri"],
+                                                ["center", "Tengah"],
+                                                ["right", "Kanan"],
+                                            ]}
+                                        />
+                                    </div>
+
+                                    <div className="border-t border-[var(--app-border)] pt-4">
+                                        <p className="mb-2 text-xs font-black text-[var(--app-text)]">
+                                            Kepadatan
+                                        </p>
+
+                                        <Segmented
+                                            field="density"
+                                            options={[
+                                                ["compact", "Compact"],
+                                                ["comfortable", "Normal"],
+                                                ["spacious", "Spacious"],
+                                            ]}
+                                        />
+                                    </div>
+
+                                    <div className="border-t border-[var(--app-border)] pt-4">
+                                        <p className="mb-2 text-xs font-black text-[var(--app-text)]">
+                                            Bentuk Sudut
+                                        </p>
+
+                                        <Segmented
+                                            field="border_radius"
+                                            options={[
+                                                ["small", "Small"],
+                                                ["medium", "Medium"],
+                                                ["large", "Large"],
+                                            ]}
                                         />
                                     </div>
                                 </div>
-                            </div>
-                        )}
+                            )}
 
-                        {/* =================================================
-                            CONTENT
-                        ================================================= */}
-
-                        {editTab ===
-                            "content" && (
-                            <div className="space-y-4">
-                                <div>
-                                    <p className="mb-3 text-xs font-black text-[var(--app-text)]">
-                                        Konten Invoice
+                            {/* ================= COLORS ================= */}
+                            {editTab === "colors" && (
+                                <div className="space-y-3">
+                                    <p className="mb-1 text-xs font-black text-[var(--app-text)]">
+                                        Warna Invoice
                                     </p>
 
-                                    <div className="space-y-3">
-                                        <InputField
-                                            label="Judul invoice"
-                                            value={
-                                                config.invoice_title
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "invoice_title",
-                                                    value
-                                                )
-                                            }
-                                        />
+                                    <ColorInput label="Header" value={config.header_color} onChange={set("header_color")} />
+                                    <ColorInput label="Accent" value={config.accent_color} onChange={set("accent_color")} />
+                                    <ColorInput label="Text" value={config.text_color} onChange={set("text_color")} />
+                                    <ColorInput label="Table" value={config.table_color} onChange={set("table_color")} />
 
-                                        <InputField
-                                            label="Subtitle"
-                                            value={
-                                                config.invoice_subtitle
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "invoice_subtitle",
-                                                    value
-                                                )
-                                            }
-                                        />
+                                    <div className="border-t border-[var(--app-border)] pt-4">
+                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                            Palet Cepat
+                                        </p>
 
-                                        <InputField
-                                            label="Customer"
-                                            value={
-                                                config.customer_name
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "customer_name",
-                                                    value
-                                                )
-                                            }
-                                        />
-
-                                        <InputField
-                                            label="Alamat customer"
-                                            value={
-                                                config.customer_address
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "customer_address",
-                                                    value
-                                                )
-                                            }
-                                        />
-
-                                        <InputField
-                                            label="Email customer"
-                                            value={
-                                                config.customer_email
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "customer_email",
-                                                    value
-                                                )
-                                            }
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="border-t border-[var(--app-border)] pt-4">
-                                    <p className="mb-3 text-xs font-black text-[var(--app-text)]">
-                                        Bagian Invoice
-                                    </p>
-
-                                    <div className="space-y-2">
-                                        <Toggle
-                                            label="Customer"
-                                            checked={
-                                                config.show_customer
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "show_customer",
-                                                    value
-                                                )
-                                            }
-                                        />
-
-                                        <Toggle
-                                            label="Items"
-                                            checked={
-                                                config.show_items
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "show_items",
-                                                    value
-                                                )
-                                            }
-                                        />
-
-                                        <Toggle
-                                            label="Total"
-                                            checked={
-                                                config.show_totals
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "show_totals",
-                                                    value
-                                                )
-                                            }
-                                        />
-
-                                        <Toggle
-                                            label="Catatan"
-                                            checked={
-                                                config.show_notes
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "show_notes",
-                                                    value
-                                                )
-                                            }
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* =================================================
-                            LAYOUT
-                        ================================================= */}
-
-                        {editTab ===
-                            "layout" && (
-                            <div className="space-y-5">
-                                <div>
-                                    <p className="mb-2 text-xs font-black text-[var(--app-text)]">
-                                        Posisi Header
-                                    </p>
-
-                                    <div className="grid grid-cols-3 gap-1.5">
-                                        {[
-                                            [
-                                                "left",
-                                                "Kiri",
-                                            ],
-                                            [
-                                                "center",
-                                                "Tengah",
-                                            ],
-                                            [
-                                                "right",
-                                                "Kanan",
-                                            ],
-                                        ].map(
-                                            ([
-                                                value,
-                                                label,
-                                            ]) => (
+                                        <div className="grid grid-cols-6 gap-2">
+                                            {[
+                                                "#17335E",
+                                                "#0F766E",
+                                                "#9F365A",
+                                                "#7C2D12",
+                                                "#4338CA",
+                                                "#365314",
+                                                "#111827",
+                                                "#334155",
+                                                "#0F3D5E",
+                                                "#634832",
+                                                "#7C3AED",
+                                                "#BE123C",
+                                            ].map((color) => (
                                                 <button
-                                                    key={
-                                                        value
-                                                    }
-                                                    type="button"
-                                                    onClick={() =>
-                                                        updateConfig(
-                                                            "header_align",
-                                                            value
-                                                        )
-                                                    }
-                                                    className={cn(
-                                                        "rounded-xl border px-2 py-2.5 text-[10px] font-bold",
-                                                        config.header_align ===
-                                                            value
-                                                            ? "border-[var(--app-accent)] bg-[var(--app-accent)] text-white"
-                                                            : "border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text-secondary)]"
-                                                    )}
-                                                >
-                                                    {
-                                                        label
-                                                    }
-                                                </button>
-                                            )
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="border-t border-[var(--app-border)] pt-4">
-                                    <p className="mb-2 text-xs font-black text-[var(--app-text)]">
-                                        Kepadatan
-                                    </p>
-
-                                    <div className="grid grid-cols-3 gap-1.5">
-                                        {[
-                                            [
-                                                "compact",
-                                                "Compact",
-                                            ],
-                                            [
-                                                "comfortable",
-                                                "Normal",
-                                            ],
-                                            [
-                                                "spacious",
-                                                "Spacious",
-                                            ],
-                                        ].map(
-                                            ([
-                                                value,
-                                                label,
-                                            ]) => (
-                                                <button
-                                                    key={
-                                                        value
-                                                    }
-                                                    type="button"
-                                                    onClick={() =>
-                                                        updateConfig(
-                                                            "density",
-                                                            value
-                                                        )
-                                                    }
-                                                    className={cn(
-                                                        "rounded-xl border px-2 py-2.5 text-[10px] font-bold",
-                                                        config.density ===
-                                                            value
-                                                            ? "border-[var(--app-accent)] bg-[var(--app-accent)] text-white"
-                                                            : "border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text-secondary)]"
-                                                    )}
-                                                >
-                                                    {
-                                                        label
-                                                    }
-                                                </button>
-                                            )
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="border-t border-[var(--app-border)] pt-4">
-                                    <p className="mb-2 text-xs font-black text-[var(--app-text)]">
-                                        Bentuk Sudut
-                                    </p>
-
-                                    <div className="grid grid-cols-3 gap-1.5">
-                                        {[
-                                            [
-                                                "small",
-                                                "Small",
-                                            ],
-                                            [
-                                                "medium",
-                                                "Medium",
-                                            ],
-                                            [
-                                                "large",
-                                                "Large",
-                                            ],
-                                        ].map(
-                                            ([
-                                                value,
-                                                label,
-                                            ]) => (
-                                                <button
-                                                    key={
-                                                        value
-                                                    }
-                                                    type="button"
-                                                    onClick={() =>
-                                                        updateConfig(
-                                                            "border_radius",
-                                                            value
-                                                        )
-                                                    }
-                                                    className={cn(
-                                                        "rounded-xl border px-2 py-2.5 text-[10px] font-bold",
-                                                        config.border_radius ===
-                                                            value
-                                                            ? "border-[var(--app-accent)] bg-[var(--app-accent)] text-white"
-                                                            : "border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text-secondary)]"
-                                                    )}
-                                                >
-                                                    {
-                                                        label
-                                                    }
-                                                </button>
-                                            )
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* =================================================
-                            COLORS
-                        ================================================= */}
-
-                        {editTab ===
-                            "colors" && (
-                            <div className="space-y-3">
-                                <p className="mb-1 text-xs font-black text-[var(--app-text)]">
-                                    Warna Invoice
-                                </p>
-
-                                <ColorInput
-                                    label="Header"
-                                    value={
-                                        config.header_color
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "header_color",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <ColorInput
-                                    label="Accent"
-                                    value={
-                                        config.accent_color
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "accent_color",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <ColorInput
-                                    label="Text"
-                                    value={
-                                        config.text_color
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "text_color",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <ColorInput
-                                    label="Table"
-                                    value={
-                                        config.table_color
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "table_color",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <div className="border-t border-[var(--app-border)] pt-4">
-                                    <p className="mb-3 text-xs font-black text-[var(--app-text)]">
-                                        Palet Cepat
-                                    </p>
-
-                                    <div className="grid grid-cols-6 gap-2">
-                                        {[
-                                            "#17335E",
-                                            "#0F766E",
-                                            "#9F365A",
-                                            "#7C2D12",
-                                            "#4338CA",
-                                            "#365314",
-                                            "#111827",
-                                            "#334155",
-                                            "#0F3D5E",
-                                            "#634832",
-                                            "#7C3AED",
-                                            "#BE123C",
-                                        ].map(
-                                            (color) => (
-                                                <button
-                                                    key={
-                                                        color
-                                                    }
+                                                    key={color}
                                                     type="button"
                                                     onClick={() => {
-                                                        updateConfig(
-                                                            "header_color",
-                                                            color
-                                                        );
-
-                                                        updateConfig(
-                                                            "text_color",
-                                                            color
-                                                        );
+                                                        updateConfig("header_color", color);
+                                                        updateConfig("text_color", color);
                                                     }}
                                                     className="h-7 rounded-lg border border-white shadow-sm ring-1 ring-slate-200 transition hover:scale-105"
-                                                    style={{
-                                                        backgroundColor:
-                                                            color,
-                                                    }}
-                                                    title={
-                                                        color
-                                                    }
+                                                    style={{ backgroundColor: color }}
+                                                    title={color}
                                                 />
-                                            )
-                                        )}
+                                            ))}
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                        )}
+                            )}
 
-                        {/* =================================================
-                            ELEMENTS
-                        ================================================= */}
-
-                        {editTab ===
-                            "elements" && (
-                            <div className="space-y-2">
-                                <p className="mb-3 text-xs font-black text-[var(--app-text)]">
-                                    Elemen Invoice
-                                </p>
-
-                                <Toggle
-                                    label="Logo"
-                                    checked={
-                                        config.show_logo
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "show_logo",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <Toggle
-                                    label="Customer"
-                                    checked={
-                                        config.show_customer
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "show_customer",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <Toggle
-                                    label="Items"
-                                    checked={
-                                        config.show_items
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "show_items",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <Toggle
-                                    label="Total"
-                                    checked={
-                                        config.show_totals
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "show_totals",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <Toggle
-                                    label="Catatan"
-                                    checked={
-                                        config.show_notes
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "show_notes",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <Toggle
-                                    label="Tanda tangan"
-                                    checked={
-                                        config.show_signature
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "show_signature",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <Toggle
-                                    label="Footer"
-                                    checked={
-                                        config.show_footer
-                                    }
-                                    onChange={(
-                                        value
-                                    ) =>
-                                        updateConfig(
-                                            "show_footer",
-                                            value
-                                        )
-                                    }
-                                />
-
-                                <div className="mt-5 border-t border-[var(--app-border)] pt-4">
+                            {/* ================= ELEMENTS ================= */}
+                            {editTab === "elements" && (
+                                <div className="space-y-2">
                                     <p className="mb-3 text-xs font-black text-[var(--app-text)]">
-                                        Style Tabel
+                                        Elemen Invoice
                                     </p>
 
-                                    <div className="grid grid-cols-3 gap-1.5">
-                                        {[
-                                            [
-                                                "striped",
-                                                "Striped",
-                                            ],
-                                            [
-                                                "bordered",
-                                                "Border",
-                                            ],
-                                            [
-                                                "clean",
-                                                "Clean",
-                                            ],
-                                        ].map(
-                                            ([
-                                                value,
-                                                label,
-                                            ]) => (
-                                                <button
-                                                    key={
-                                                        value
-                                                    }
-                                                    type="button"
-                                                    onClick={() =>
-                                                        updateConfig(
-                                                            "table_style",
-                                                            value
-                                                        )
-                                                    }
-                                                    className={cn(
-                                                        "rounded-xl border px-2 py-2.5 text-[10px] font-bold",
-                                                        config.table_style ===
-                                                            value
-                                                            ? "border-[var(--app-accent)] bg-[var(--app-accent)] text-white"
-                                                            : "border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text-secondary)]"
-                                                    )}
-                                                >
-                                                    {
-                                                        label
-                                                    }
-                                                </button>
-                                            )
-                                        )}
-                                    </div>
-                                </div>
+                                    <Toggle label="Logo" checked={config.show_logo} onChange={set("show_logo")} />
+                                    <Toggle label="Customer" checked={config.show_customer} onChange={set("show_customer")} />
+                                    <Toggle label="Items" checked={config.show_items} onChange={set("show_items")} />
+                                    <Toggle label="Total" checked={config.show_totals} onChange={set("show_totals")} />
+                                    <Toggle label="Catatan" checked={config.show_notes} onChange={set("show_notes")} />
+                                    <Toggle label="Tanda tangan" checked={config.show_signature} onChange={set("show_signature")} />
+                                    <Toggle label="Footer" checked={config.show_footer} onChange={set("show_footer")} />
 
-                                <div className="mt-5 border-t border-[var(--app-border)] pt-4">
-                                    <p className="mb-3 text-xs font-black text-[var(--app-text)]">
-                                        Footer
-                                    </p>
+                                    <div className="mt-5 border-t border-[var(--app-border)] pt-4">
+                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                            Style Tabel
+                                        </p>
 
-                                    <div className="space-y-3">
-                                        <InputField
-                                            label="Judul footer"
-                                            value={
-                                                config.footer_title
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "footer_title",
-                                                    value
-                                                )
-                                            }
-                                        />
-
-                                        <InputField
-                                            label="Isi footer"
-                                            value={
-                                                config.footer_text
-                                            }
-                                            onChange={(
-                                                value
-                                            ) =>
-                                                updateConfig(
-                                                    "footer_text",
-                                                    value
-                                                )
-                                            }
+                                        <Segmented
+                                            field="table_style"
+                                            options={[
+                                                ["striped", "Striped"],
+                                                ["bordered", "Border"],
+                                                ["clean", "Clean"],
+                                            ]}
                                         />
                                     </div>
+
+                                    <div className="mt-5 border-t border-[var(--app-border)] pt-4">
+                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                            Footer
+                                        </p>
+
+                                        <div className="space-y-3">
+                                            <InputField label="Judul footer" value={config.footer_title} onChange={set("footer_title")} />
+                                            <InputField label="Isi footer" value={config.footer_text} onChange={set("footer_text")} />
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
-                        )}
-                    </div>
-                </aside>
+                            )}
+                        </div>
+                    </aside>
+                </div>
             </div>
-        </div>
+            <UpgradeModal
+                open={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                feature="templates"
+                limit={2}
+            />
         </>
     );
 }

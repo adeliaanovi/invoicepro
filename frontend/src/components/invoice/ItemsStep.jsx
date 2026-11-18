@@ -1,20 +1,20 @@
 import { useMemo, useState } from "react";
-
+import { API_BASE_URL } from "../../api/axios";
 
 
 function getProductName(product) {
 
-    return (
+    return (
 
-        product?.name ||
+        product?.name ||
 
-        product?.product_name ||
+        product?.product_name ||
 
-        product?.title ||
+        product?.title ||
 
-        "Unnamed Product"
+        "Unnamed Product"
 
-    );
+    );
 
 }
 
@@ -22,17 +22,17 @@ function getProductName(product) {
 
 function getProductPrice(product) {
 
-    return Number(
+    return Number(
 
-        product?.price ??
+        product?.price ??
 
-            product?.unit_price ??
+            product?.unit_price ??
 
-            product?.selling_price ??
+            product?.selling_price ??
 
-            0
+            0
 
-    );
+    );
 
 }
 
@@ -40,11 +40,84 @@ function getProductPrice(product) {
 
 function getProductStock(product) {
 
-    return Number(product?.stock ?? 0);
+    return Number(product?.stock ?? 0);
 
 }
 
 
+
+/**
+ * Mengembalikan URL gambar produk.
+ * Prioritas: image_full_url (backend accessor) > local_image (localStorage) > null
+ */
+function resolveImageUrl(url) {
+    if (!url || typeof url !== 'string') return null;
+    const trimmed = url.trim();
+    if (!trimmed) return null;
+    if (
+        trimmed.startsWith('data:') ||
+        trimmed.startsWith('blob:') ||
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://')
+    ) {
+        return trimmed;
+    }
+    const backendOrigin = API_BASE_URL.replace(/\/api\/?$/, "");
+    if (trimmed.startsWith('/storage/')) {
+        return backendOrigin + trimmed;
+    }
+    if (trimmed.startsWith('storage/')) {
+        return backendOrigin + '/' + trimmed;
+    }
+    if (trimmed.startsWith('product-images/')) {
+        return backendOrigin + '/storage/' + trimmed;
+    }
+    return trimmed;
+}
+
+/**
+ * Mengembalikan URL gambar produk.
+ * Mendukung image_full_url, local_image, image_url, image, photo,
+ * resolusi path storage ke backend host, dan fallback localStorage.
+ */
+function getProductImage(product) {
+    if (!product) return null;
+    const raw =
+        product.image_full_url ||
+        product.local_image ||
+        product.image_url ||
+        product.image ||
+        product.photo ||
+        null;
+    if (raw) {
+        const resolved = resolveImageUrl(raw);
+        if (resolved) return resolved;
+    }
+    if (product.id && typeof window !== 'undefined') {
+        try {
+            const keys = [
+                'invoicepro-product-images-v1',
+                'invoicepro-product-images-v1-guest',
+            ];
+            for (let i = 0; i < window.localStorage.length; i++) {
+                const k = window.localStorage.key(i);
+                if (k && k.startsWith('invoicepro-product-images-v1')) {
+                    keys.push(k);
+                }
+            }
+            for (const key of keys) {
+                const stored = window.localStorage.getItem(key);
+                if (stored) {
+                    const parsed = JSON.parse(stored);
+                    if (parsed && parsed[product.id]) {
+                        return parsed[product.id];
+                    }
+                }
+            }
+        } catch {}
+    }
+    return null;
+}
 
 function getCurrencySymbol(currency = "IDR") {
     const symbols = {
@@ -52,7 +125,7 @@ function getCurrencySymbol(currency = "IDR") {
         USD: "$",
         SGD: "S$",
         MYR: "RM",
-        EUR: "€",
+        EUR: "â‚¬",
     };
 
     return symbols[currency] || currency;
@@ -60,15 +133,15 @@ function getCurrencySymbol(currency = "IDR") {
 
 function formatCurrency(value, currency = "IDR") {
 
-    return new Intl.NumberFormat("id-ID", {
+    return new Intl.NumberFormat("id-ID", {
 
-        style: "currency",
+        style: "currency",
 
-        currency,
+        currency,
 
-        maximumFractionDigits: 0,
+        maximumFractionDigits: 0,
 
-    }).format(Number(value || 0));
+    }).format(Number(value || 0));
 
 }
 
@@ -76,35 +149,35 @@ function formatCurrency(value, currency = "IDR") {
 
 function SearchIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="1.8"
+            strokeWidth="1.8"
 
-            className="h-5 w-5"
+            className="h-5 w-5"
 
-        >
+        >
 
-            <circle cx="11" cy="11" r="6.5" />
+            <circle cx="11" cy="11" r="6.5" />
 
-            <path
+            <path
 
-                strokeLinecap="round"
+                strokeLinecap="round"
 
-                d="m16 16 4.25 4.25"
+                d="m16 16 4.25 4.25"
 
-            />
+            />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -112,35 +185,35 @@ function SearchIcon() {
 
 function PlusIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="2"
+            strokeWidth="2"
 
-            className="h-4 w-4"
+            className="h-4 w-4"
 
-        >
+        >
 
-            <path
+            <path
 
-                strokeLinecap="round"
+                strokeLinecap="round"
 
-                strokeLinejoin="round"
+                strokeLinejoin="round"
 
-                d="M12 5v14M5 12h14"
+                d="M12 5v14M5 12h14"
 
-            />
+            />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -148,33 +221,33 @@ function PlusIcon() {
 
 function MinusIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="2"
+            strokeWidth="2"
 
-            className="h-4 w-4"
+            className="h-4 w-4"
 
-        >
+        >
 
-            <path
+            <path
 
-                strokeLinecap="round"
+                strokeLinecap="round"
 
-                d="M5 12h14"
+                d="M5 12h14"
 
-            />
+            />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -182,45 +255,45 @@ function MinusIcon() {
 
 function TrashIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="1.8"
+            strokeWidth="1.8"
 
-            className="h-4 w-4"
+            className="h-4 w-4"
 
-        >
+        >
 
-            <path
+            <path
 
-                strokeLinecap="round"
+                strokeLinecap="round"
 
-                strokeLinejoin="round"
+                strokeLinejoin="round"
 
-                d="M4.5 7.5h15M9.5 11v6M14.5 11v6"
+                d="M4.5 7.5h15M9.5 11v6M14.5 11v6"
 
-            />
+            />
 
-            <path
+            <path
 
-                strokeLinecap="round"
+                strokeLinecap="round"
 
-                strokeLinejoin="round"
+                strokeLinejoin="round"
 
-                d="M8.25 7.5V5.25A1.75 1.75 0 0 1 10 3.5h4a1.75 1.75 0 0 1 1.75 1.75V7.5M6.5 7.5l.75 12.25A1.75 1.75 0 0 0 9 21.5h6a1.75 1.75 0 0 0 1.75-1.75L17.5 7.5"
+                d="M8.25 7.5V5.25A1.75 1.75 0 0 1 10 3.5h4a1.75 1.75 0 0 1 1.75 1.75V7.5M6.5 7.5l.75 12.25A1.75 1.75 0 0 0 9 21.5h6a1.75 1.75 0 0 0 1.75-1.75L17.5 7.5"
 
-            />
+            />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -228,45 +301,45 @@ function TrashIcon() {
 
 function PackageIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="1.8"
+            strokeWidth="1.8"
 
-            className="h-5 w-5"
+            className="h-5 w-5"
 
-        >
+        >
 
-            <path
+            <path
 
-                strokeLinecap="round"
+                strokeLinecap="round"
 
-                strokeLinejoin="round"
+                strokeLinejoin="round"
 
-                d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"
+                d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"
 
-            />
+            />
 
-            <path
+            <path
 
-                strokeLinecap="round"
+                strokeLinecap="round"
 
-                strokeLinejoin="round"
+                strokeLinejoin="round"
 
-                d="m4.5 7.5 7.5 4.25 7.5-4.25M12 11.75V21"
+                d="m4.5 7.5 7.5 4.25 7.5-4.25M12 11.75V21"
 
-            />
+            />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -274,45 +347,45 @@ function PackageIcon() {
 
 function FileTextIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="1.8"
+            strokeWidth="1.8"
 
-            className="h-5 w-5"
+            className="h-5 w-5"
 
-        >
+        >
 
-            <path
+            <path
 
-                strokeLinecap="round"
+                strokeLinecap="round"
 
-                strokeLinejoin="round"
+                strokeLinejoin="round"
 
-                d="M14.25 2.25H6.75A2.25 2.25 0 0 0 4.5 4.5v15A2.25 2.25 0 0 0 6.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25V7.5l-5.25-5.25Z"
+                d="M14.25 2.25H6.75A2.25 2.25 0 0 0 4.5 4.5v15A2.25 2.25 0 0 0 6.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25V7.5l-5.25-5.25Z"
 
-            />
+            />
 
-            <path
+            <path
 
-                strokeLinecap="round"
+                strokeLinecap="round"
 
-                strokeLinejoin="round"
+                strokeLinejoin="round"
 
-                d="M14.25 2.25V7.5h5.25"
+                d="M14.25 2.25V7.5h5.25"
 
-            />
+            />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -320,1380 +393,1154 @@ function FileTextIcon() {
 
 export default function ItemsStep({
 
-    products = [],
+    products = [],
 
-    form,
+    form,
 
-    setForm,
+    setForm,
 
 }) {
 
-    const [search, setSearch] = useState("");
+    const [search, setSearch] = useState("");
 
 
 
-    const items = form.items ?? [];
+    const items = form.items ?? [];
 
 
 
-    const filteredProducts = useMemo(() => {
+    const filteredProducts = useMemo(() => {
 
-        const keyword = search.trim().toLowerCase();
+        const keyword = search.trim().toLowerCase();
 
 
 
-        if (!keyword) {
+        if (!keyword) {
 
-            return products;
+            return products;
 
-        }
+        }
 
 
 
-        return products.filter((product) => {
+        return products.filter((product) => {
 
-            const name =
+            const name =
 
-                getProductName(product).toLowerCase();
+                getProductName(product).toLowerCase();
 
 
 
-            const description =
+            const description =
 
-                product?.description?.toLowerCase() || "";
+                product?.description?.toLowerCase() || "";
 
 
 
-            return (
+            return (
 
-                name.includes(keyword) ||
+                name.includes(keyword) ||
 
-                description.includes(keyword)
+                description.includes(keyword)
 
-            );
+            );
 
-        });
+        });
 
-    }, [products, search]);
+    }, [products, search]);
 
 
 
-    const subtotal = useMemo(() => {
+    const subtotal = useMemo(() => {
 
-        return items.reduce(
+        return items.reduce(
 
-            (total, item) =>
+            (total, item) =>
 
-                total +
+                total +
 
-                Number(item.quantity || 0) *
+                Number(item.quantity || 0) *
 
-                    Number(item.unit_price || 0),
+                    Number(item.unit_price || 0),
 
-            0
+            0
 
-        );
+        );
 
-    }, [items]);
+    }, [items]);
 
 
 
-    function isProductSelected(productId) {
+    function isProductSelected(productId) {
 
-        return items.some(
+        return items.some(
 
-            (item) =>
+            (item) =>
 
-                String(item.product_id) ===
+                String(item.product_id) ===
 
-                String(productId)
+                String(productId)
 
-        );
+        );
 
-    }
+    }
 
 
 
-    function addProduct(product) {
+    function addProduct(product) {
 
-        const existingIndex = items.findIndex(
+        const existingIndex = items.findIndex(
 
-            (item) =>
+            (item) =>
 
-                String(item.product_id) ===
+                String(item.product_id) ===
 
-                String(product.id)
+                String(product.id)
 
-        );
+        );
 
 
 
-        if (existingIndex !== -1) {
+        if (existingIndex !== -1) {
 
-            const updatedItems = [...items];
+            const updatedItems = [...items];
 
 
 
-            updatedItems[existingIndex] = {
+            updatedItems[existingIndex] = {
 
-                ...updatedItems[existingIndex],
+                ...updatedItems[existingIndex],
 
-                quantity:
+                quantity:
 
-                    Number(
+                    Number(
 
-                        updatedItems[existingIndex]
+                        updatedItems[existingIndex]
 
-                            .quantity || 0
+                            .quantity || 0
 
-                    ) + 1,
+                    ) + 1,
 
-            };
+            };
 
 
 
-            setForm((current) => ({
+            setForm((current) => ({
 
-                ...current,
+                ...current,
 
-                items: updatedItems,
+                items: updatedItems,
 
-            }));
+            }));
 
 
 
-            return;
+            return;
 
-        }
+        }
 
 
 
-        const productName =
+        const productName =
 
-            getProductName(product);
+            getProductName(product);
 
 
 
-        const newItem = {
+        const newItem = {
 
-            product_id: product.id,
+            product_id: product.id,
 
-            product_name: productName,
+            product_name: productName,
 
-            description: productName,
+            description: productName,
 
-            quantity: 1,
+            quantity: 1,
 
-            unit_price: getProductPrice(product),
+            unit_price: getProductPrice(product),
+            image_url: product.image_url || null,
+            image_full_url: product.image_full_url || null,
+            local_image: product.local_image || null,
 
-        };
+        };
 
 
 
-        setForm((current) => ({
+        setForm((current) => ({
 
-            ...current,
+            ...current,
 
-            items: [
+            items: [
 
-                ...(current.items ?? []),
+                ...(current.items ?? []),
 
-                newItem,
+                newItem,
 
-            ],
+            ],
 
-        }));
+        }));
 
-    }
+    }
 
 
 
-    function updateItem(index, field, value) {
+    function updateItem(index, field, value) {
 
-        const updatedItems = [...items];
+        const updatedItems = [...items];
 
 
 
-        updatedItems[index] = {
+        updatedItems[index] = {
 
-            ...updatedItems[index],
+            ...updatedItems[index],
 
-            [field]: value,
+            [field]: value,
 
-        };
+        };
 
 
 
-        setForm((current) => ({
+        setForm((current) => ({
 
-            ...current,
+            ...current,
 
-            items: updatedItems,
+            items: updatedItems,
 
-        }));
+        }));
 
-    }
+    }
 
 
 
-    function updateQuantity(index, value) {
+    function updateQuantity(index, value) {
 
-        const quantity = Math.max(
+        const quantity = Math.max(
 
-            1,
+            1,
 
-            Number(value || 1)
+            Number(value || 1)
 
-        );
+        );
 
 
 
-        updateItem(
+        updateItem(
 
-            index,
+            index,
 
-            "quantity",
+            "quantity",
 
-            quantity
+            quantity
 
-        );
+        );
 
-    }
+    }
 
 
 
-    function decreaseQuantity(index) {
+    function decreaseQuantity(index) {
 
-        const currentQuantity = Number(
+        const currentQuantity = Number(
 
-            items[index]?.quantity || 1
+            items[index]?.quantity || 1
 
-        );
+        );
 
 
 
-        updateQuantity(
+        updateQuantity(
 
-            index,
+            index,
 
-            currentQuantity - 1
+            currentQuantity - 1
 
-        );
+        );
 
-    }
+    }
 
 
 
-    function increaseQuantity(index) {
+    function increaseQuantity(index) {
 
-        const currentQuantity = Number(
+        const currentQuantity = Number(
 
-            items[index]?.quantity || 0
+            items[index]?.quantity || 0
 
-        );
+        );
 
 
 
-        updateQuantity(
+        updateQuantity(
 
-            index,
+            index,
 
-            currentQuantity + 1
+            currentQuantity + 1
 
-        );
+        );
 
-    }
+    }
 
 
 
-    function updateItemName(index, value) {
+    function updateItemName(index, value) {
 
-        const updatedItems = [...items];
+        const updatedItems = [...items];
 
 
 
-        updatedItems[index] = {
+        updatedItems[index] = {
 
-            ...updatedItems[index],
+            ...updatedItems[index],
 
-            product_name: value,
+            product_name: value,
 
-            description: value,
+            description: value,
 
-        };
+        };
 
 
 
-        setForm((current) => ({
+        setForm((current) => ({
 
-            ...current,
+            ...current,
 
-            items: updatedItems,
+            items: updatedItems,
 
-        }));
+        }));
 
-    }
+    }
 
 
 
-    function updatePrice(index, value) {
+    function updatePrice(index, value) {
 
-        const numericValue =
+        const numericValue =
 
-            value.replace(/\D/g, "");
+            value.replace(/\D/g, "");
 
 
 
-        updateItem(
+        updateItem(
 
-            index,
+            index,
 
-            "unit_price",
+            "unit_price",
 
-            numericValue === ""
+            numericValue === ""
 
-                ? 0
+                ? 0
 
-                : Number(numericValue)
+                : Number(numericValue)
 
-        );
+        );
 
-    }
+    }
 
 
 
-    function removeItem(index) {
+    function removeItem(index) {
 
-        setForm((current) => ({
+        setForm((current) => ({
 
-            ...current,
+            ...current,
 
-            items: (
+            items: (
 
-                current.items ?? []
+                current.items ?? []
 
-            ).filter(
+            ).filter(
 
-                (_, itemIndex) =>
+                (_, itemIndex) =>
 
-                    itemIndex !== index
+                    itemIndex !== index
 
-            ),
+            ),
 
-        }));
+        }));
 
-    }
+    }
 
 
 
-    return (
+    return (
 
-        <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[0.9fr_1.1fr]">
+        <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[0.9fr_1.1fr]">
 
-            {/* =====================================================
+            {/* =====================================================
 
-                PRODUCT CATALOG
+                PRODUCT CATALOG
 
-            ====================================================== */}
+            ====================================================== */}
 
-            <section className="min-w-0 overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)]">
+            <section className="min-w-0 overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)]">
 
-                <div className="border-b border-[var(--app-border)] px-5 py-5 sm:px-6">
+                <div className="border-b border-[var(--app-border)] px-5 py-5 sm:px-6">
 
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-3">
 
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--app-accent)] text-white">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--app-accent)] text-white">
 
-                            <PackageIcon />
+                            <PackageIcon />
 
-                        </div>
+                        </div>
 
 
 
-                        <div className="min-w-0">
+                        <div className="min-w-0">
 
-                            <h2 className="text-base font-bold text-[var(--app-text)]">
+                            <h2 className="text-base font-bold text-[var(--app-text)]">
 
-                                Product
+                                Product
 
-                            </h2>
+                            </h2>
 
 
 
-                            <p className="mt-1 text-sm leading-5 text-[var(--app-text-secondary)]">
+                            <p className="mt-1 text-sm leading-5 text-[var(--app-text-secondary)]">
 
-                                Pilih produk yang ingin dimasukkan
+                                Pilih produk yang ingin dimasukkan
 
-                                ke invoice.
+                                ke invoice.
 
-                            </p>
+                            </p>
 
-                        </div>
+                        </div>
 
-                    </div>
+                    </div>
 
-                </div>
+                </div>
 
 
 
-                <div className="p-5 sm:p-6">
+                <div className="p-5 sm:p-6">
 
-                    {/* Search */}
+                    {/* Search */}
 
-                    <div className="relative">
+                    <div className="relative">
 
-                        <div className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--app-text-secondary)]">
+                        <div className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--app-text-secondary)]">
 
-                            <SearchIcon />
+                            <SearchIcon />
 
-                        </div>
+                        </div>
 
 
 
-                        <input
+                        <input
 
-                            type="text"
+                            type="text"
 
-                            value={search}
+                            value={search}
 
-                            onChange={(event) =>
+                            onChange={(event) =>
 
-                                setSearch(
+                                setSearch(
 
-                                    event.target.value
+                                    event.target.value
 
-                                )
+                                )
 
-                            }
+                            }
 
-                            placeholder="Cari produk atau layanan..."
+                            placeholder="Cari produk atau layanan..."
 
-                            className="h-12 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] pl-11 pr-4 text-sm text-[var(--app-text)] outline-none transition placeholder:text-[var(--app-text-secondary)] hover:border-[var(--app-border)] hover:bg-[var(--app-surface)] focus:border-[var(--app-accent)] focus:bg-[var(--app-surface)] focus:ring-4 focus:ring-[var(--app-accent-soft)]"
+                            className="h-12 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] pl-11 pr-4 text-sm text-[var(--app-text)] outline-none transition placeholder:text-[var(--app-text-secondary)] hover:border-[var(--app-border)] hover:bg-[var(--app-surface)] focus:border-[var(--app-accent)] focus:bg-[var(--app-surface)] focus:ring-4 focus:ring-[var(--app-accent-soft)]"
 
-                        />
+                        />
 
-                    </div>
+                    </div>
 
 
 
-                    {/* Catalog header */}
+                    {/* Catalog header */}
 
-                    <div className="mb-3 mt-5 flex items-center justify-between gap-3">
+                    <div className="mb-3 mt-5 flex items-center justify-between gap-3">
 
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--app-text-secondary)]">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--app-text-secondary)]">
 
-                            Daftar Produk
+                            Daftar Produk
 
-                        </p>
+                        </p>
 
 
 
-                        <span className="text-xs text-[var(--app-text-secondary)]">
+                        <span className="text-xs text-[var(--app-text-secondary)]">
 
-                            {filteredProducts.length} produk
+                            {filteredProducts.length} produk
 
-                        </span>
+                        </span>
 
-                    </div>
+                    </div>
 
 
 
-                    {/* Product list */}
+                    {/* Product list */}
 
-                    <div className="max-h-[520px] space-y-2 overflow-y-auto pr-1">
+                    <div className="max-h-[520px] space-y-2 overflow-y-auto pr-1">
 
-                        {filteredProducts.length > 0 ? (
+                        {filteredProducts.length > 0 ? (
 
-                            filteredProducts.map(
+                            filteredProducts.map(
 
-                                (product) => {
+                                (product) => {
 
-                                    const selected =
+                                    const selected =
 
-                                        isProductSelected(
+                                        isProductSelected(
 
-                                            product.id
+                                            product.id
 
-                                        );
+                                        );
 
 
 
-                                    const stock =
+                                    const stock =
 
-                                        getProductStock(
+                                        getProductStock(
 
-                                            product
+                                            product
 
-                                        );
+                                        );
 
 
 
-                                    return (
+                                    return (
 
-                                        <button
+                                        <button
 
-                                            key={
+                                            key={
 
-                                                product.id
+                                                product.id
 
-                                            }
+                                            }
 
-                                            type="button"
+                                            type="button"
 
-                                            onClick={() =>
+                                            onClick={() =>
 
-                                                addProduct(
+                                                addProduct(
 
-                                                    product
+                                                    product
 
-                                                )
+                                                )
 
-                                            }
+                                            }
 
-                                            className={`group flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition ${
+                                            className={`group flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition ${
 
-                                                selected
+                                                selected
 
-                                                    ? "border-slate-900 bg-[var(--app-surface-secondary)]"
+                                                    ? "border-slate-900 bg-[var(--app-surface-secondary)]"
 
-                                                    : "border-[var(--app-border)] bg-[var(--app-surface)] hover:border-[var(--app-border)] hover:bg-[var(--app-surface-secondary)]"
+                                                    : "border-[var(--app-border)] bg-[var(--app-surface)] hover:border-[var(--app-border)] hover:bg-[var(--app-surface-secondary)]"
 
-                                            }`}
+                                            }`}
 
-                                        >
+                                        >
 
-                                            <div
+                                            <div
 
-                                                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold ${
+                        className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg overflow-hidden"
 
-                                                    selected
+                    >
 
-                                                        ? "bg-[var(--app-accent)] text-white"
+                      {getProductImage(product) ? (
 
-                                                        : "bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]"
+                        <img
+                          src={getProductImage(product)}
+                          alt={getProductName(product)}
+                          className="h-full w-full object-cover"
+                          onError={(e) => { e.currentTarget.style.display = "none"; if(e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = "flex"; }}
+                        />
 
-                                                }`}
+                      ) : null}
 
-                                            >
+                      <div
+                        className={`flex h-full w-full items-center justify-center text-sm font-bold ${
+                          getProductImage(product) ? "hidden" : ""
+                        } ${
+                          selected
+                            ? "bg-[var(--app-accent)] text-white"
+                            : "bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]"
+                        }`}
+                      >
 
-                                                {getProductName(
+                        {getProductName(product).charAt(0).toUpperCase()}
 
-                                                    product
+                      </div>
 
-                                                )
+                    </div>
 
-                                                    .charAt(
 
-                                                        0
 
-                                                    )
+                                            <div className="min-w-0 flex-1">
 
-                                                    .toUpperCase()}
+                                                <p className="truncate text-sm font-semibold text-[var(--app-text)]">
 
-                                            </div>
+                                                    {getProductName(
 
+                                                        product
 
+                                                    )}
 
-                                            <div className="min-w-0 flex-1">
+                                                </p>
 
-                                                <p className="truncate text-sm font-semibold text-[var(--app-text)]">
 
-                                                    {getProductName(
 
-                                                        product
+                                                <div className="mt-1 flex items-center gap-2">
 
-                                                    )}
+                                                    {product.description && (
 
-                                                </p>
+                                                        <p className="truncate text-xs text-[var(--app-text-secondary)]">
 
+                                                            {
 
+                                                                product.description
 
-                                                <div className="mt-1 flex items-center gap-2">
+                                                            }
 
-                                                    {product.description && (
+                                                        </p>
 
-                                                        <p className="truncate text-xs text-[var(--app-text-secondary)]">
+                                                    )}
 
-                                                            {
 
-                                                                product.description
 
-                                                            }
+                                                    {stock >
 
-                                                        </p>
+                                                        0 && (
 
-                                                    )}
+                                                        <span className="shrink-0 text-[10px] font-medium text-[var(--app-text-secondary)]">
 
+                                                            Stock{" "}
 
+                                                            {
 
-                                                    {stock >
+                                                                stock
 
-                                                        0 && (
+                                                            }
 
-                                                        <span className="shrink-0 text-[10px] font-medium text-[var(--app-text-secondary)]">
+                                                        </span>
 
-                                                            Stock{" "}
+                                                    )}
 
-                                                            {
+                                                </div>
 
-                                                                stock
+                                            </div>
 
-                                                            }
 
-                                                        </span>
 
-                                                    )}
+                                            <div className="shrink-0 text-right">
 
-                                                </div>
+                                                <p className="text-sm font-bold text-[var(--app-text)]">
 
-                                            </div>
+                                                    {formatCurrency(
 
+                                                        getProductPrice(
 
+                                                            product
 
-                                            <div className="shrink-0 text-right">
+                                                        ),
 
-                                                <p className="text-sm font-bold text-[var(--app-text)]">
+                                                        form.currency
 
-                                                    {formatCurrency(
+                                                    )}
 
-                                                        getProductPrice(
+                                                </p>
 
-                                                            product
 
-                                                        ),
 
-                                                        form.currency
+                                                <div
 
-                                                    )}
+                                                    className={`mt-1 inline-flex items-center gap-1 text-[10px] font-semibold ${
 
-                                                </p>
+                                                        selected
 
+                                                            ? "text-[var(--app-text)]"
 
+                                                            : "text-[var(--app-text-secondary)] group-hover:text-[var(--app-text)]"
 
-                                                <div
+                                                    }`}
 
-                                                    className={`mt-1 inline-flex items-center gap-1 text-[10px] font-semibold ${
+                                                >
 
-                                                        selected
+                                                    {selected ? (
 
-                                                            ? "text-[var(--app-text)]"
+                                                        <>
 
-                                                            : "text-[var(--app-text-secondary)] group-hover:text-[var(--app-text)]"
+                                                            <svg
 
-                                                    }`}
+                                                                viewBox="0 0 24 24"
 
-                                                >
+                                                                fill="none"
 
-                                                    {selected ? (
+                                                                stroke="currentColor"
 
-                                                        <>
+                                                                strokeWidth="2.2"
 
-                                                            <svg
+                                                                className="h-3.5 w-3.5"
 
-                                                                viewBox="0 0 24 24"
+                                                            >
 
-                                                                fill="none"
+                                                                <path
 
-                                                                stroke="currentColor"
+                                                                    strokeLinecap="round"
 
-                                                                strokeWidth="2.2"
+                                                                    strokeLinejoin="round"
 
-                                                                className="h-3.5 w-3.5"
+                                                                    d="m5 12.5 4.2 4.2L19 7"
 
-                                                            >
+                                                                />
 
-                                                                <path
+                                                            </svg>
 
-                                                                    strokeLinecap="round"
+                                                            Ditambahkan
 
-                                                                    strokeLinejoin="round"
+                                                        </>
 
-                                                                    d="m5 12.5 4.2 4.2L19 7"
+                                                    ) : (
 
-                                                                />
+                                                        <>
 
-                                                            </svg>
+                                                            <PlusIcon />
 
-                                                            Ditambahkan
+                                                            Tambahkan
 
-                                                        </>
+                                                        </>
 
-                                                    ) : (
+                                                    )}
 
-                                                        <>
+                                                </div>
 
-                                                            <PlusIcon />
+                                            </div>
 
-                                                            Tambahkan
+                                        </button>
 
-                                                        </>
+                                    );
 
-                                                    )}
+                                }
 
-                                                </div>
+                            )
 
-                                            </div>
+                        ) : (
 
-                                        </button>
+                            <div className="rounded-xl border border-dashed border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-5 py-10 text-center">
 
-                                    );
+                                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[var(--app-surface)] text-[var(--app-text-secondary)]">
 
-                                }
+                                    <SearchIcon />
 
-                            )
+                                </div>
 
-                        ) : (
 
-                            <div className="rounded-xl border border-dashed border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-5 py-10 text-center">
 
-                                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[var(--app-surface)] text-[var(--app-text-secondary)]">
+                                <p className="mt-3 text-sm font-semibold text-[var(--app-text)]">
 
-                                    <SearchIcon />
+                                    Produk tidak ditemukan
 
-                                </div>
+                                </p>
 
 
 
-                                <p className="mt-3 text-sm font-semibold text-[var(--app-text)]">
+                                <p className="mt-1 text-xs leading-5 text-[var(--app-text-secondary)]">
 
-                                    Produk tidak ditemukan
+                                    Coba gunakan kata kunci
 
-                                </p>
+                                    pencarian yang berbeda.
 
+                                </p>
 
+                            </div>
 
-                                <p className="mt-1 text-xs leading-5 text-[var(--app-text-secondary)]">
+                        )}
 
-                                    Coba gunakan kata kunci
+                    </div>
 
-                                    pencarian yang berbeda.
+                </div>
 
-                                </p>
+            </section>
 
-                            </div>
 
-                        )}
 
-                    </div>
+            {/* =====================================================
 
-                </div>
+                INVOICE ITEMS
 
-            </section>
+            ====================================================== */}
 
+            <section className="min-w-0 overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)]">
 
+                <div className="border-b border-[var(--app-border)] px-5 py-5 sm:px-6">
 
-            {/* =====================================================
+                    <div className="flex items-start justify-between gap-4">
 
-                INVOICE ITEMS
+                        <div className="flex items-start gap-3">
 
-            ====================================================== */}
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--app-surface-secondary)] text-[var(--app-text)]">
 
-            <section className="min-w-0 overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)]">
+                                <FileTextIcon />
 
-                <div className="border-b border-[var(--app-border)] px-5 py-5 sm:px-6">
+                            </div>
 
-                    <div className="flex items-start justify-between gap-4">
 
-                        <div className="flex items-start gap-3">
 
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--app-surface-secondary)] text-[var(--app-text)]">
+                            <div className="min-w-0">
 
-                                <FileTextIcon />
+                                <h2 className="text-base font-bold text-[var(--app-text)]">
 
-                            </div>
+                                    Invoice Items
 
+                                </h2>
 
 
-                            <div className="min-w-0">
 
-                                <h2 className="text-base font-bold text-[var(--app-text)]">
+                                <p className="mt-1 text-sm leading-5 text-[var(--app-text-secondary)]">
 
-                                    Invoice Items
+                                    Atur produk, jumlah, dan harga.
 
-                                </h2>
+                                </p>
 
+                            </div>
 
+                        </div>
 
-                                <p className="mt-1 text-sm leading-5 text-[var(--app-text-secondary)]">
 
-                                    Atur produk, jumlah, dan harga.
 
-                                </p>
+                                <div className="shrink-0 rounded-full bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)]">
 
-                            </div>
+                            {items.length}{" "}
 
-                        </div>
+                            {items.length === 1
 
+                                ? "item"
 
+                                : "items"}
 
-                        <div className="shrink-0 rounded-full bg-[var(--app-surface-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)]">
+                        </div>
 
-                            {items.length}{" "}
+                    </div>
 
-                            {items.length === 1
+                </div>
 
-                                ? "item"
 
-                                : "items"}
 
-                        </div>
+                <div className="p-5 sm:p-6">
 
-                    </div>
+                    {items.length > 0 ? (
 
-                </div>
+                        <div className="space-y-3">
 
+                            {items.map(
 
+                                (item, index) => {
 
-                <div className="p-5 sm:p-6">
+                                    const quantity =
 
-                    {items.length > 0 ? (
+                                        Number(
 
-                        <div className="space-y-3">
+                                            item.quantity ||
 
-                            {items.map(
+                                                0
 
-                                (item, index) => {
+                                        );
 
-                                    const quantity =
 
-                                        Number(
 
-                                            item.quantity ||
+                                    const price =
 
-                                                0
+                                        Number(
 
-                                        );
+                                            item.unit_price ||
 
+                                                0
 
+                                        );
 
-                                    const price =
 
-                                        Number(
 
-                                            item.unit_price ||
+                                    const amount =
 
-                                                0
+                                        quantity * price;
 
-                                        );
 
 
+                                    return (
 
-                                    const amount =
+                                        <div
 
-                                        quantity * price;
+                                            key={`${item.product_id}-${index}`}
 
+                                            className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4 transition hover:border-[var(--app-border)]"
 
+                                        >
 
-                                    return (
+                                            {/* Item header */}
+                        <div className="flex items-end gap-3">
+                          {(() => {
+                            const matchingProduct = (products || []).find(
+                              (p) => String(p.id) === String(item.product_id)
+                            );
+                            const itemImage =
+                              getProductImage(matchingProduct) ||
+                              getProductImage(item);
 
-                                        <div
+                            return (
+                              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)]">
+                                {itemImage ? (
+                                  <img
+                                    src={itemImage}
+                                    alt={item.product_name || 'Produk'}
+                                    className="h-full w-full object-cover"
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = 'none';
+                                      if (e.currentTarget.nextElementSibling) {
+                                        e.currentTarget.nextElementSibling.style.display = 'flex';
+                                      }
+                                    }}
+                                  />
+                                ) : null}
+                                <div
+                                    className={`${
+                                        itemImage ? "hidden" : "flex"
+                                    } h-full w-full items-center justify-center text-xs font-bold text-[var(--app-text-secondary)]`}
+                                    >
+                                  {String(index + 1).padStart(2, '0')}
+                                </div>
+                              </div>
+                            );
+                          })()}
 
-                                            key={`${item.product_id}-${index}`}
+                                                <div className="min-w-0 flex-1">
 
-                                            className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4 transition hover:border-[var(--app-border)]"
+                                                    <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
 
-                                        >
+                                                        Produk /
 
-                                            {/* Item header */}
+                                                        Layanan
 
-                                            <div className="flex items-start gap-3">
+                                                    </label>
 
-                                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--app-surface-secondary)] text-xs font-bold text-[var(--app-text-secondary)]">
 
-                                                    {String(
 
-                                                        index +
+                                                    <input
 
-                                                            1
+                                                        type="text"
 
-                                                    ).padStart(
+                                                        value={
 
-                                                        2,
+                                                            item.product_name ||
 
-                                                        "0"
+                                                            item.description ||
 
-                                                    )}
+                                                            ""
 
-                                                </div>
+                                                        }
 
+                                                        onChange={(
 
+                                                            event
 
-                                                <div className="min-w-0 flex-1">
+                                                        ) =>
 
-                                                    <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+                                                            updateItemName(
 
-                                                        Produk /
+                                                                index,
 
-                                                        Layanan
+                                                                event
 
-                                                    </label>
+                                                                    .target
 
+                                                                    .value
 
+                                                            )
 
-                                                    <input
+                                                        }
 
-                                                        type="text"
+                                                        className="h-10 w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-sm font-semibold text-[var(--app-text)] outline-none transition hover:bg-[var(--app-surface)] focus:border-[var(--app-accent)] focus:bg-[var(--app-surface)] focus:ring-2 focus:ring-[var(--app-accent-soft)]"
 
-                                                        value={
+                                                    />
 
-                                                            item.product_name ||
+                                                </div>
 
-                                                            item.description ||
 
-                                                            ""
 
-                                                        }
+                                                <button
 
-                                                        onChange={(
+                                                    type="button"
 
-                                                            event
+                                                    onClick={() =>
 
-                                                        ) =>
+                                                        removeItem(
 
-                                                            updateItemName(
+                                                            index
 
-                                                                index,
+                                                        )
 
-                                                                event
+                                                    }
 
-                                                                    .target
+                                                    title="Hapus item"
 
-                                                                    .value
+                                                    className="mt-5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--app-border)] text-[var(--app-text-secondary)] transition hover:border-red-200 hover:bg-red-50 hover:text-red-500"
 
-                                                            )
+                                                >
 
-                                                        }
+                                                    <TrashIcon />
 
-                                                        className="h-10 w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-sm font-semibold text-[var(--app-text)] outline-none transition hover:bg-[var(--app-surface)] focus:border-[var(--app-accent)] focus:bg-[var(--app-surface)] focus:ring-2 focus:ring-[var(--app-accent-soft)]"
+                                                </button>
 
-                                                    />
+                                            </div>
 
-                                                </div>
 
 
 
-                                                <button
+{/* Item controls - Compact Layout */}
+<div className="mt-3 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+    {/* Quantity */}
+    <div className="min-w-0">
+        <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+            Quantity
+        </label>
 
-                                                    type="button"
+        <div className="flex h-10 w-full overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
+            <button
+                type="button"
+                onClick={() => decreaseQuantity(index)}
+                disabled={quantity <= 1}
+                className="flex h-full w-10 shrink-0 items-center justify-center border-r border-[var(--app-border)] text-[var(--app-text-secondary)] transition hover:bg-[var(--app-surface-secondary)] disabled:cursor-not-allowed disabled:opacity-30"
+            >
+                <MinusIcon />
+            </button>
 
-                                                    onClick={() =>
+            <input
+                type="number"
+                min="1"
+                value={item.quantity}
+                onChange={(event) =>
+                    updateQuantity(index, event.target.value)
+                }
+                className="h-full min-w-0 w-full flex-1 bg-transparent px-1 text-center text-sm font-semibold text-[var(--app-text)] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            />
 
-                                                        removeItem(
+            <button
+                type="button"
+                onClick={() => increaseQuantity(index)}
+                className="flex h-full w-10 shrink-0 items-center justify-center border-l border-[var(--app-border)] text-[var(--app-text-secondary)] transition hover:bg-[var(--app-surface-secondary)]"
+            >
+                <PlusIcon />
+            </button>
+        </div>
+    </div>
 
-                                                            index
+    {/* Harga Satuan */}
+    <div className="min-w-0">
+        <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+            Harga Satuan
+        </label>
 
-                                                        )
+        <div className="relative flex h-10 w-full items-center overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] focus-within:border-[var(--app-accent)] focus-within:ring-2 focus-within:ring-[var(--app-accent-soft)]">
+            <span className="pointer-events-none absolute left-3 text-xs font-semibold text-[var(--app-text-secondary)]">
+                {getCurrencySymbol(form.currency)}
+            </span>
 
-                                                    }
+            <input
+                type="text"
+                inputMode="numeric"
+                value={price.toLocaleString("id-ID")}
+                onChange={(event) =>
+                    updatePrice(index, event.target.value)
+                }
+                className="h-full w-full min-w-0 bg-transparent px-9 text-center text-sm font-semibold text-[var(--app-text)] outline-none"
+            />
+        </div>
+    </div>
+</div>
 
-                                                    title="Hapus item"
+{/* Jumlah Item */}
+<div className="mt-3 flex items-center justify-between gap-3 border-t border-[var(--app-border)] pt-3">
+    <span className="text-xs font-medium text-[var(--app-text-secondary)]">
+        Jumlah
+    </span>
 
-                                                    className="mt-5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--app-border)] text-[var(--app-text-secondary)] transition hover:border-red-200 hover:bg-red-50 hover:text-red-500"
+    <span className="text-base font-bold text-[var(--app-text)]">
+        {formatCurrency(amount, form.currency)}
+    </span>
+</div>
 
-                                                >
+                                        </div>
+                                    );
+                                }
+                            )}
+                        </div>
+                    ) : (
+                        <div className="rounded-2xl border border-dashed border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-5 py-14 text-center">
+                            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--app-surface)] text-[var(--app-text-secondary)] shadow-sm">
+                                <PackageIcon />
+                            </div>
 
-                                                    <TrashIcon />
+                            <p className="mt-4 text-sm font-bold text-[var(--app-text)]">
+                                Belum ada item
+                            </p>
 
-                                                </button>
+                            <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-[var(--app-text-secondary)]">
+                                Pilih produk dari katalog di sebelah kiri
+                                untuk menambahkannya ke invoice.
+                            </p>
+                        </div>
+                    )}
 
-                                            </div>
+                    {/* Summary */}
 
+                    <div className="mt-5 border-t border-[var(--app-border)] pt-5">
 
+                        <div className="flex items-end justify-between gap-4">
 
-                                            {/* Item controls */}
+                            <div>
 
-                                            <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[0.8fr_1fr_1fr]">
+                                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--app-text-secondary)]">
 
-                                                {/* Quantity */}
+                                    Subtotal Invoice
 
-                                                <div className="min-w-0">
+                                </p>
 
-                                                    <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
 
-                                                        Quantity
 
-                                                    </label>
+                                <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
 
+                                    {items.length}{" "}
 
+                                    {items.length === 1
 
-                                                    <div className="flex h-10 items-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
+                                        ? "jenis item"
 
-                                                        <button
+                                        : "jenis item"}
 
-                                                            type="button"
+                                </p>
 
-                                                            onClick={() =>
+                            </div>
 
-                                                                decreaseQuantity(
 
-                                                                    index
 
-                                                                )
+                            <p className="text-xl font-black tracking-tight text-[var(--app-text)]">
 
-                                                            }
+                                {formatCurrency(
 
-                                                            disabled={
+                                    subtotal,
 
-                                                                quantity <=
+                                    form.currency
 
-                                                                1
+                                )}
 
-                                                            }
+                            </p>
 
-                                                            className="flex h-full w-10 items-center justify-center text-[var(--app-text-secondary)] transition hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text)] disabled:cursor-not-allowed disabled:opacity-30"
+                        </div>
 
-                                                        >
+                    </div>
 
-                                                            <MinusIcon />
+                </div>
 
-                                                        </button>
+            </section>
 
+        </div>
 
-
-                                                        <input
-
-                                                            type="number"
-
-                                                            min="1"
-
-                                                            value={
-
-                                                                item.quantity
-
-                                                            }
-
-                                                            onChange={(
-
-                                                                event
-
-                                                            ) =>
-
-                                                                updateQuantity(
-
-                                                                    index,
-
-                                                                    event
-
-                                                                        .target
-
-                                                                        .value
-
-                                                                )
-
-                                                            }
-
-                                                            className="
-
-                                                                h-full
-
-                                                                min-w-0
-
-                                                                flex-1
-
-                                                                border-x
-
-                                                                border-[var(--app-border)]
-
-                                                                bg-transparent
-
-                                                                px-2
-
-                                                                text-center
-
-                                                                text-sm
-
-                                                                font-bold
-
-                                                                text-[var(--app-text)]
-
-                                                                outline-none
-
-                                                            "
-
-                                                        />
-
-
-
-                                                        <button
-
-                                                            type="button"
-
-                                                            onClick={() =>
-
-                                                                increaseQuantity(
-
-                                                                    index
-
-                                                                )
-
-                                                            }
-
-                                                            className="flex h-full w-10 items-center justify-center text-[var(--app-text-secondary)] transition hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text)]"
-
-                                                        >
-
-                                                            <PlusIcon />
-
-                                                        </button>
-
-                                                    </div>
-
-                                                </div>
-
-
-
-                                                {/* Unit price */}
-
-                                                <div className="min-w-0">
-
-                                                    <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
-
-                                                        Harga Satuan
-
-                                                    </label>
-
-
-
-                                                    <div className="flex h-10 items-center overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] focus-within:border-[var(--app-accent)] focus-within:ring-2 focus-within:ring-[var(--app-accent-soft)]">
-
-                                                        <span className="flex h-full items-center border-r border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 text-xs font-semibold text-[var(--app-text-secondary)]">
-
-                                                            {getCurrencySymbol(form.currency)}
-
-                                                        </span>
-
-
-
-                                                        <input
-
-                                                            type="text"
-
-                                                            inputMode="numeric"
-
-                                                            value={
-
-                                                                price.toLocaleString(
-
-                                                                    "id-ID"
-
-                                                                )
-
-                                                            }
-
-                                                            onChange={(
-
-                                                                event
-
-                                                            ) =>
-
-                                                                updatePrice(
-
-                                                                    index,
-
-                                                                    event
-
-                                                                        .target
-
-                                                                        .value
-
-                                                                )
-
-                                                            }
-
-                                                            className="
-
-                                                                h-full
-
-                                                                min-w-0
-
-                                                                flex-1
-
-                                                                bg-transparent
-
-                                                                px-3
-
-                                                                text-center
-
-                                                                text-sm
-
-                                                                font-semibold
-
-                                                                text-[var(--app-text)]
-
-                                                                outline-none
-
-                                                            "
-
-                                                        />
-
-                                                    </div>
-
-                                                </div>
-
-
-
-                                                {/* Amount */}
-
-                                                <div className="min-w-0 overflow-hidden">
-
-                                                    <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
-
-                                                            Jumlah
-
-                                                        </label>
-
-
-
-                                                    <div
-
-                                                        className="
-
-                                                            flex
-
-                                                            h-10
-
-                                                            w-full
-
-                                                            min-w-0
-
-                                                            items-center
-
-                                                            justify-center
-
-                                                            overflow-hidden
-
-                                                            rounded-lg
-
-                                                            bg-[var(--app-accent)]
-
-                                                            px-3
-
-                                                            text-sm
-
-                                                            font-bold
-
-                                                            text-white
-
-                                                        "
-
-                                                    >
-
-                                                        <span className="truncate">
-
-                                                            {formatCurrency(
-
-                                                                amount,
-
-                                                                form.currency
-
-                                                            )}
-
-                                                        </span>
-
-                                                    </div>
-
-                                                </div>
-
-                                            </div>
-
-                                        </div>
-
-                                    );
-
-                                }
-
-                            )}
-
-                        </div>
-
-                    ) : (
-
-                        <div className="rounded-2xl border border-dashed border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-5 py-14 text-center">
-
-                            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--app-surface)] text-[var(--app-text-secondary)] shadow-sm">
-
-                                <PackageIcon />
-
-                            </div>
-
-
-
-                            <p className="mt-4 text-sm font-bold text-[var(--app-text)]">
-
-                                Belum ada item
-
-                            </p>
-
-
-
-                            <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-[var(--app-text-secondary)]">
-
-                                Pilih produk dari katalog di sebelah
-
-                                kiri untuk menambahkannya ke invoice.
-
-                            </p>
-
-                        </div>
-
-                    )}
-
-
-
-                    {/* Summary */}
-
-                    <div className="mt-5 border-t border-[var(--app-border)] pt-5">
-
-                        <div className="flex items-end justify-between gap-4">
-
-                            <div>
-
-                                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--app-text-secondary)]">
-
-                                    Subtotal Invoice
-
-                                </p>
-
-
-
-                                <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
-
-                                    {items.length}{" "}
-
-                                    {items.length === 1
-
-                                        ? "jenis item"
-
-                                        : "jenis item"}
-
-                                </p>
-
-                            </div>
-
-
-
-                            <p className="text-xl font-black tracking-tight text-[var(--app-text)]">
-
-                                {formatCurrency(
-
-                                    subtotal,
-
-                                    form.currency
-
-                                )}
-
-                            </p>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </section>
-
-        </div>
-
-    );
+    );
 
 }

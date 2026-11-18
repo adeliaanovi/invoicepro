@@ -1246,6 +1246,50 @@ export default function CustomerStep({
 
                     </div>
 
+
+                    {/* Automatic Payment Reminder */}
+                    <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4 transition">
+                        <div className="flex items-center justify-between gap-4">
+                            <div>
+                                <label
+                                    htmlFor="auto-reminder-toggle"
+                                    className="block text-sm font-semibold text-[var(--app-text)] cursor-pointer"
+                                >
+                                    Automatic Payment Reminder
+                                </label>
+                                <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
+                                    Kirim pengingat pembayaran otomatis via email sebelum dan sesudah jatuh tempo (H-3, H-1, Hari H, H+3, H+7).
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                id="auto-reminder-toggle"
+                                role="switch"
+                                aria-checked={form.auto_reminder ?? true}
+                                onClick={() =>
+                                    updateField(
+                                        "auto_reminder",
+                                        !(form.auto_reminder ?? true)
+                                    )
+                                }
+                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] focus:ring-offset-2 ${
+                                    (form.auto_reminder ?? true)
+                                        ? "bg-blue-600"
+                                        : "bg-slate-300"
+                                }`}
+                            >
+                                <span
+                                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                        (form.auto_reminder ?? true)
+                                            ? "translate-x-5"
+                                            : "translate-x-0"
+                                    }`}
+                                />
+                            </button>
+                        </div>
+                    </div>
+
                     {/* Currency */}
 
                     <div>

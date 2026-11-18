@@ -37,3 +37,16 @@ Thumbs.db
 # PHPUnit cache
 .phpunit.result.cache
 **/.phpunit.result.cache
+
+# Database backups - never commit
+/backups/
+
+# Laravel public storage junction and uploaded files
+/public/storage/
+
+# Laravel generated uploaded files
+/storage/app/public/
+
+# Temporary backup files
+*.backup*
+*.bak

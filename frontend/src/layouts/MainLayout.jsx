@@ -1,4 +1,3 @@
-
 import { Outlet } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import { useAuth } from "../context/AuthContext";
@@ -19,9 +18,9 @@ export default function MainLayout() {
         >
             <Sidebar user={user} />
 
-            {/* Area konten utama, tetap memberi ruang untuk sidebar */}
+            {/* Area konten utama menyesuaikan sidebar w-44 */}
             <main
-                className="min-h-screen pl-[272px] transition-all duration-200"
+                className="min-h-screen pl-[208px] transition-all duration-200"
                 style={{
                     background: "var(--app-bg)",
                     color: "var(--app-text)",

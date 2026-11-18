@@ -25,10 +25,16 @@ class TemplateController extends Controller
     }
 
     /**
-     * Membuat template baru.
+     * Membuat template baru (Khusus Admin).
      */
     public function store(Request $request): JsonResponse
     {
+        abort_unless(
+            $request->user()?->isAdmin(),
+            403,
+            'Akses ditolak. Khusus Admin.'
+        );
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'max:255', 'unique:templates,slug'],
@@ -66,12 +72,18 @@ class TemplateController extends Controller
     }
 
     /**
-     * Mengubah template.
+     * Mengubah template (Khusus Admin).
      */
     public function update(
         Request $request,
         Template $template
     ): JsonResponse {
+        abort_unless(
+            $request->user()?->isAdmin(),
+            403,
+            'Akses ditolak. Khusus Admin.'
+        );
+
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'slug' => [
@@ -98,10 +110,18 @@ class TemplateController extends Controller
     }
 
     /**
-     * Menghapus template.
+     * Menghapus template (Khusus Admin).
      */
-    public function destroy(Template $template): JsonResponse
-    {
+    public function destroy(
+        Request $request,
+        Template $template
+    ): JsonResponse {
+        abort_unless(
+            $request->user()?->isAdmin(),
+            403,
+            'Akses ditolak. Khusus Admin.'
+        );
+
         $template->delete();
 
         return response()->json([

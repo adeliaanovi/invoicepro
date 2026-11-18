@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
 {
@@ -15,7 +16,10 @@ class Product extends Model
         'price',
         'stock',
         'unit',
+        'image_url',
     ];
+
+    protected $appends = ['image_full_url'];
 
     protected function casts(): array
     {
@@ -23,6 +27,26 @@ class Product extends Model
             'price' => 'decimal:2',
             'stock' => 'integer',
         ];
+    }
+
+    /**
+     * Mengembalikan URL lengkap gambar produk.
+     * Jika image_url adalah path relatif (dari storage), kembalikan full URL.
+     * Jika sudah full URL (http/https), kembalikan langsung.
+     */
+    public function getImageFullUrlAttribute(): ?string
+    {
+        if (!$this->image_url) {
+            return null;
+        }
+
+        // Sudah full URL
+        if (str_starts_with($this->image_url, 'http://') || str_starts_with($this->image_url, 'https://')) {
+            return $this->image_url;
+        }
+
+        // Path di storage/app/public
+        return Storage::disk('public')->url($this->image_url);
     }
 
     public function user(): BelongsTo

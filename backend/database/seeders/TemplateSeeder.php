@@ -26,8 +26,8 @@ class TemplateSeeder extends Seeder
                 // Nanti kamu yang membuat component Svelte-nya.
                 'component_name' => "Template{$number}",
 
-                // Contoh: 01-03 Free, sisanya Premium.
-                'is_premium' => $i > 3,
+                // Template 01-02 Free, 03-30 Premium (maksimal 2 template gratis).
+                'is_premium' => $i > 2,
 
                 'is_active' => true,
             ];

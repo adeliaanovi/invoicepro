@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Invoice;
 use App\Models\RecurringPayment;
+use App\Models\Subscription;
 use App\Services\RecurringInvoiceEmailService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
@@ -105,6 +106,45 @@ class ProcessRecurringInvoices extends Command
 
                             return 'skipped';
                         }
+
+                        /*
+|--------------------------------------------------------------------------
+| PRO SUBSCRIPTION CHECK
+|--------------------------------------------------------------------------
+| Recurring hanya berjalan jika pemilik invoice memiliki
+| subscription Pro yang masih aktif.
+*/
+
+$hasActivePro = Subscription::query()
+    ->where('user_id', $source->user_id)
+    ->where('status', 'active')
+    ->where('starts_at', '<=', now())
+    ->where(function ($query) {
+        $query->whereNull('ends_at')
+            ->orWhere('ends_at', '>', now());
+    })
+    ->whereHas('plan', function ($query) {
+        $query->where('slug', 'pro')
+            ->where('is_active', true);
+    })
+    ->exists();
+
+if (!$hasActivePro) {
+    $this->advancePastMissedPeriods(
+        $schedule,
+        $today
+    );
+
+    Log::info(
+        'Recurring skipped because Pro subscription is inactive.',
+        [
+            'recurring_payment_id' => $schedule->id,
+            'user_id' => $source->user_id,
+        ]
+    );
+
+    return 'skipped';
+}
 
                         $issueDate = $schedule->next_payment_date->copy();
 
@@ -223,7 +263,7 @@ class ProcessRecurringInvoices extends Command
                                 'unit' => $item->unit,
                                 'unit_price' => $item->unit_price,
                                 'discount' => $item->discount,
-                                'subtotal' => $item->subtotal,
+                                'subtotal' => ($item->subtotal && (float) $item->subtotal > 0) ? $item->subtotal : ((float) $item->quantity * (float) $item->unit_price),
                             ]);
                         }
 
@@ -335,6 +375,39 @@ class ProcessRecurringInvoices extends Command
             ? self::FAILURE
             : self::SUCCESS;
     }
+
+    /**
+ * Lewati seluruh periode yang terlewat ketika Pro tidak aktif.
+ * Tidak membuat invoice susulan.
+ */
+private function advancePastMissedPeriods(
+    RecurringPayment $schedule,
+    Carbon $today
+): void {
+    $nextDate = $schedule->next_payment_date->copy();
+
+    while ($nextDate->lte($today)) {
+        $nextDate = $this->nextDate(
+            $nextDate,
+            $schedule->interval
+        );
+    }
+
+    if (
+        $schedule->end_date &&
+        $nextDate->gt($schedule->end_date)
+    ) {
+        $schedule->update([
+            'status' => 'completed',
+        ]);
+
+        return;
+    }
+
+    $schedule->update([
+        'next_payment_date' => $nextDate->toDateString(),
+    ]);
+}
 
     /**
      * Majukan tepat satu periode.

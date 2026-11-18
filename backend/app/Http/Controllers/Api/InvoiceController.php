@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Template;
 use App\Services\PlanLimitService;
+use App\Services\InvoicePaymentLinkService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ class InvoiceController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $invoices = $request->user()
+        $query = $request->user()
             ->invoices()
             ->with([
                 'customer',
@@ -32,9 +33,17 @@ class InvoiceController extends Controller
                 'items.product',
                 'payments',
                 'recurringPayment',
-            ])
-            ->latest()
-            ->get();
+            ]);
+
+        if ($request->filled('status') && $request->input('status') !== 'all') {
+            $query->where('status', $request->input('status'));
+        }
+
+        if ($request->filled('payment_status') && $request->input('payment_status') !== 'all') {
+            $query->where('payment_status', $request->input('payment_status'));
+        }
+
+        $invoices = $query->latest()->get();
 
         return response()->json([
             'invoices' => $invoices,
@@ -76,6 +85,16 @@ class InvoiceController extends Controller
                 'nullable',
                 'date',
                 'after_or_equal:issue_date',
+            ],
+
+            'auto_reminder' => [
+                'nullable',
+                'boolean',
+            ],
+
+            'automatic_payment_reminder' => [
+                'nullable',
+                'boolean',
             ],
 
             'discount' => [
@@ -222,6 +241,30 @@ class InvoiceController extends Controller
             'max_invoices',
             $user->invoices()->count()
         );
+
+        /*
+|--------------------------------------------------------------------------
+| RECURRING INVOICE ACCESS — PRO ONLY
+|--------------------------------------------------------------------------
+*/
+
+if (($validated['payment_type'] ?? 'one_time') === 'recurring') {
+
+    $subscription = $planLimitService
+        ->getActiveSubscription($user);
+
+    if (
+        !$subscription ||
+        !$subscription->plan ||
+        $subscription->plan->slug !== 'pro'
+    ) {
+        return response()->json([
+            'message' => 'Recurring invoices are only available on the Pro plan.',
+            'plan' => $subscription?->plan?->name ?? 'None',
+            'feature' => 'recurring_invoice',
+        ], 403);
+    }
+}
 
         /*
         |--------------------------------------------------------------------------
@@ -400,7 +443,8 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
         $invoice = DB::transaction(function () use (
             $validated,
             $user,
-            $companyProfile
+            $companyProfile,
+            $request
         ) {
 
             $paymentType = $validated['payment_type'];
@@ -485,6 +529,13 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
 
                 'due_date' =>
                     $validated['due_date'] ?? null,
+
+                'auto_reminder' =>
+                    $request->has('auto_reminder')
+                        ? $request->boolean('auto_reminder')
+                        : ($request->has('automatic_payment_reminder')
+                            ? $request->boolean('automatic_payment_reminder')
+                            : true),
 
                 'subtotal' => 0,
 
@@ -794,20 +845,217 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
      */
     public function update(
         Request $request,
-        Invoice $invoice
+        Invoice $invoice,
+        PlanLimitService $planLimitService
     ): JsonResponse {
-
         $this->authorizeInvoice(
             $request,
             $invoice
         );
 
+        $validated = $request->validate([
+            'due_date' => [
+                'nullable',
+                'date',
+            ],
+            'auto_reminder' => [
+                'nullable',
+                'boolean',
+            ],
+            'automatic_payment_reminder' => [
+                'nullable',
+                'boolean',
+            ],
+            'notes' => [
+                'nullable',
+                'string',
+            ],
+            'terms' => [
+                'nullable',
+                'string',
+            ],
+            'status' => [
+                'nullable',
+                'string',
+                'in:draft,sent,paid,overdue,cancelled',
+            ],
+            'discount' => [
+                'nullable',
+                'numeric',
+                'min:0',
+            ],
+            'tax' => [
+                'nullable',
+                'numeric',
+                'min:0',
+            ],
+            'currency' => [
+                'nullable',
+                'string',
+                'size:3',
+            ],
+            'template_id' => [
+                'nullable',
+                'integer',
+                'exists:templates,id',
+            ],
+            'template_config' => [
+                'nullable',
+                'array',
+            ],
+            'items' => [
+                'nullable',
+                'array',
+            ],
+            'items.*.product_id' => [
+                'nullable',
+                'integer',
+            ],
+            'items.*.product_name' => [
+                'required_with:items',
+                'string',
+                'max:255',
+            ],
+            'items.*.description' => [
+                'nullable',
+                'string',
+            ],
+            'items.*.quantity' => [
+                'required_with:items',
+                'numeric',
+                'gt:0',
+            ],
+            'items.*.unit' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+            'items.*.unit_price' => [
+                'required_with:items',
+                'numeric',
+                'min:0',
+            ],
+        ]);
+
+        $updates = [];
+
+        if ($request->has('due_date')) {
+            $updates['due_date'] = $validated['due_date'];
+        }
+
+        if ($request->has('auto_reminder')) {
+            $updates['auto_reminder'] = $request->boolean('auto_reminder');
+        } elseif ($request->has('automatic_payment_reminder')) {
+            $updates['auto_reminder'] = $request->boolean('automatic_payment_reminder');
+        }
+
+        if ($request->has('notes')) {
+            $updates['notes'] = $validated['notes'];
+        }
+        if ($request->has('terms')) {
+            $updates['terms'] = $validated['terms'];
+        }
+        if ($request->has('status')) {
+            $updates['status'] = $validated['status'];
+        }
+        if ($request->has('discount')) {
+            $updates['discount'] = $validated['discount'];
+        }
+        if ($request->has('tax')) {
+            $updates['tax'] = $validated['tax'];
+        }
+        if ($request->has('currency')) {
+            $updates['currency'] = $validated['currency'];
+        }
+        if ($request->has('template_id')) {
+            if (!empty($validated['template_id'])) {
+                $template = Template::where('id', $validated['template_id'])
+                    ->where(function ($query) {
+                        $query->where('is_active', true)
+                            ->orWhereNull('is_active');
+                    })
+                    ->first();
+
+                if (!$template) {
+                    throw ValidationException::withMessages([
+                        'template_id' => [
+                            'The selected template is not available.',
+                        ],
+                    ]);
+                }
+
+                if ($template->is_premium) {
+                    $subscription = $planLimitService
+                        ->getActiveSubscription($request->user());
+
+                    if (
+                        !$subscription ||
+                        !$subscription->plan ||
+                        $subscription->plan->slug !== 'pro'
+                    ) {
+                        return response()->json([
+                            'message' =>
+                                'Premium templates are only available on the Pro plan.',
+                            'plan' =>
+                                $subscription?->plan?->name ?? 'None',
+                        ], 403);
+                    }
+                }
+
+                $updates['template_id'] = $validated['template_id'];
+            } else {
+                $updates['template_id'] = null;
+            }
+        }
+        if ($request->has('template_config')) {
+            $updates['template_config'] = $validated['template_config'];
+        }
+
+        DB::transaction(function () use ($invoice, $request, &$updates) {
+            if ($request->has('items') && is_array($request->input('items'))) {
+                $subtotal = 0;
+                $itemsData = [];
+                foreach ($request->input('items') as $item) {
+                    $qty = (float) ($item['quantity'] ?? 1);
+                    $unitPrice = (float) ($item['unit_price'] ?? 0);
+                    $itemTotal = round($qty * $unitPrice, 2);
+                    $subtotal += $itemTotal;
+                    $itemsData[] = [
+                        'product_id' => $item['product_id'] ?? null,
+                        'product_name' => $item['product_name'] ?? 'Item',
+                        'description' => $item['description'] ?? null,
+                        'quantity' => $qty,
+                        'unit' => $item['unit'] ?? null,
+                        'unit_price' => $unitPrice,
+                        'total' => $itemTotal,
+                    ];
+                }
+                $invoice->items()->delete();
+                $invoice->items()->createMany($itemsData);
+
+                $discount = (float) ($updates['discount'] ?? $invoice->discount ?? 0);
+                $tax = (float) ($updates['tax'] ?? $invoice->tax ?? 0);
+                $total = max(0, $subtotal - $discount + $tax);
+
+                $updates['subtotal'] = $subtotal;
+                $updates['total'] = $total;
+            }
+
+            if (!empty($updates)) {
+                $invoice->update($updates);
+            }
+        });
+
         return response()->json([
-
-            'message' =>
-                'Invoice cannot be edited after it has been created.',
-
-        ], 405);
+            'message' => 'Invoice updated successfully.',
+            'invoice' => $invoice->fresh()->load([
+                'customer',
+                'template',
+                'items.product',
+                'payments',
+                'recurringPayment',
+            ]),
+        ]);
     }
 
     /**
@@ -890,7 +1138,8 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
      */
     public function send(
         Request $request,
-        Invoice $invoice
+        Invoice $invoice,
+        InvoicePaymentLinkService $paymentLinks
     ): JsonResponse {
         $this->authorizeInvoice(
             $request,
@@ -919,6 +1168,7 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
         }
 
         $recipientEmail = trim($customer->email);
+
         $attemptedAt = now();
 
         try {
@@ -933,8 +1183,9 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 'error_category' => null,
             ]);
 
-            // Hanya perbarui status menjadi 'sent' jika invoice berstatus 'draft' dan belum lunas
-            if ($invoice->status === 'draft' && $invoice->payment_status !== 'paid') {
+            // Perbarui Document Status ke 'sent' hanya jika masih 'draft'.
+            // Payment Status tidak mempengaruhi Document Status.
+            if ($invoice->status === 'draft') {
                 $invoice->update([
                     'status' => 'sent',
                 ]);
@@ -997,5 +1248,88 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
             $request->user()->id,
             404
         );
+    }
+
+    /**
+     * Ekspor daftar invoice ke file CSV.
+     * Fitur eksklusif paket Pro.
+     */
+    public function export(
+        Request $request,
+        PlanLimitService $planLimitService
+    ) {
+        $user = $request->user();
+
+        if (!$user->isAdmin()) {
+            $subscription = $planLimitService->getActiveSubscription($user);
+            $isPro = false;
+            if ($subscription && $subscription->plan) {
+                $features = $subscription->plan->features;
+                if (is_string($features)) {
+                    $features = json_decode($features, true) ?? [];
+                }
+                $isPro = is_array($features)
+                    && (($features['import_export'] ?? false) === true
+                        || ($features['all_templates'] ?? false) === true
+                        || in_array('all', $features, true)
+                        || $subscription->plan->slug === 'pro');
+            }
+
+            if (!$isPro) {
+                return response()->json([
+                    'message' => 'Ekspor data invoice ke CSV hanya tersedia untuk pengguna paket Pro.',
+                    'feature' => 'import_export',
+                ], 403);
+            }
+        }
+
+        $invoices = $user->invoices()
+            ->with('customer')
+            ->latest()
+            ->get();
+
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="invoices-' . date('Y-m-d') . '.csv"',
+            'Pragma' => 'no-cache',
+            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires' => '0',
+        ];
+
+        $callback = function () use ($invoices) {
+            $handle = fopen('php://output', 'w');
+            fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
+            fputcsv($handle, [
+                'Invoice Number',
+                'Customer Name',
+                'Customer Email',
+                'Issue Date',
+                'Due Date',
+                'Currency',
+                'Total',
+                'Amount Paid',
+                'Payment Status',
+                'Document Status',
+            ]);
+
+            foreach ($invoices as $inv) {
+                fputcsv($handle, [
+                    $inv->invoice_number,
+                    $inv->customer?->name ?: $inv->customer?->company_name ?: '-',
+                    $inv->customer?->email ?: '-',
+                    $inv->issue_date,
+                    $inv->due_date ?: '-',
+                    $inv->currency ?: 'IDR',
+                    (float) $inv->total,
+                    (float) ($inv->amount_paid ?? 0),
+                    $inv->payment_status ?: 'unpaid',
+                    $inv->status ?: 'draft',
+                ]);
+            }
+
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
     }
 }

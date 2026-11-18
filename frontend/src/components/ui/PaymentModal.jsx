@@ -4,13 +4,21 @@ export default function PaymentModal({
     loading,
     onConfirm,
     onCancel,
+    onClose,
 }) {
     if (!open || !plan) {
         return null;
     }
 
+    const handleClose = onCancel || onClose;
+
     return (
         <div
+            onClick={() => {
+                if (!loading && handleClose) {
+                    handleClose();
+                }
+            }}
             className="
                 fixed
                 inset-0
@@ -24,7 +32,9 @@ export default function PaymentModal({
             "
         >
             <div
+                onClick={(e) => e.stopPropagation()}
                 className="
+                    relative
                     w-full
                     max-w-md
                     rounded-2xl
@@ -33,128 +43,82 @@ export default function PaymentModal({
                     shadow-xl
                 "
             >
-
                 {/* HEADER */}
-                <h2
-                    className="
-                        text-lg
-                        font-bold
-                        text-[#17335E]
-                    "
-                >
-                    Upgrade to {plan.name}
-                </h2>
+                <div className="flex items-start justify-between">
+                    <div>
+                        <h2 className="text-lg font-bold text-[#17335E]">
+                            Upgrade to {plan.name}
+                        </h2>
+                        <p className="mt-2 text-sm leading-6 text-slate-500">
+                            Selesaikan pembayaran untuk mengaktifkan paket {plan.name}.
+                        </p>
+                    </div>
 
-                <p
-                    className="
-                        mt-2
-                        text-sm
-                        leading-6
-                        text-slate-500
-                    "
-                >
-                    Selesaikan pembayaran untuk
-                    mengaktifkan paket {plan.name}.
-                </p>
-
+                    <button
+                        type="button"
+                        onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (!loading && handleClose) {
+                                handleClose();
+                            }
+                        }}
+                        disabled={loading}
+                        className="
+                            -mr-2
+                            -mt-2
+                            rounded-lg
+                            p-2
+                            text-slate-400
+                            transition
+                            hover:bg-slate-100
+                            hover:text-slate-600
+                            disabled:cursor-not-allowed
+                        "
+                        aria-label="Tutup modal"
+                    >
+                        <span className="text-xl leading-none">&times;</span>
+                    </button>
+                </div>
 
                 {/* PRICE */}
-                <div
-                    className="
-                        mt-5
-                        rounded-xl
-                        bg-slate-50
-                        p-4
-                    "
-                >
-                    <p
-                        className="
-                            text-xs
-                            text-slate-400
-                        "
-                    >
-                        Total pembayaran
+                <div className="mt-5 rounded-xl bg-slate-50 p-4">
+                    <p className="text-xs text-slate-400">Total pembayaran</p>
+                    <p className="mt-1 text-2xl font-bold text-[#17335E]">
+                        Rp {Number(plan.price).toLocaleString("id-ID")}
                     </p>
-
-                    <p
-                        className="
-                            mt-1
-                            text-2xl
-                            font-bold
-                            text-[#17335E]
-                        "
-                    >
-                        Rp
-                        {Number(plan.price)
-                            .toLocaleString("id-ID")}
-                    </p>
-
                     {plan.billing_cycle && (
-                        <p
-                            className="
-                                mt-1
-                                text-xs
-                                text-slate-400
-                            "
-                        >
-                            / {plan.billing_cycle}
+                        <p className="mt-1 text-xs text-slate-400">
+                            / {plan.billing_cycle === "monthly" ? "bulan" : plan.billing_cycle}
                         </p>
                     )}
                 </div>
 
-
                 {/* PAYMENT INFO */}
-                <div
-                    className="
-                        mt-5
-                        rounded-xl
-                        border
-                        border-slate-200
-                        p-4
-                    "
-                >
-                    <p
-                        className="
-                            text-sm
-                            font-semibold
-                            text-slate-700
-                        "
-                    >
+                <div className="mt-5 rounded-xl border border-slate-200 p-4">
+                    <p className="text-sm font-semibold text-slate-700">
                         Metode Pembayaran
                     </p>
-
-                    <p
-                        className="
-                            mt-2
-                            text-sm
-                            leading-6
-                            text-slate-500
-                        "
-                    >
-                        Pembayaran akan diproses melalui
-                        Midtrans. Setelah menekan
+                    <p className="mt-2 text-sm leading-6 text-slate-500">
+                        Pembayaran akan diproses melalui Midtrans. Setelah menekan{" "}
                         <span className="font-semibold text-slate-700">
-                            {" "}Bayar Sekarang
+                            Bayar Sekarang
                         </span>
-                        , kamu akan diarahkan ke halaman
-                        pembayaran untuk memilih metode
-                        pembayaran yang tersedia.
+                        , Anda akan diarahkan ke halaman pembayaran aman Midtrans untuk memilih metode yang diinginkan.
                     </p>
                 </div>
 
-
                 {/* ACTION */}
-                <div
-                    className="
-                        mt-6
-                        flex
-                        justify-end
-                        gap-3
-                    "
-                >
+                <div className="mt-6 flex justify-end gap-3">
                     <button
                         type="button"
-                        onClick={onCancel}
+                        onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (!loading && handleClose) {
+                                handleClose();
+                            }
+                        }}
                         disabled={loading}
                         className="
                             rounded-full
@@ -176,7 +140,13 @@ export default function PaymentModal({
 
                     <button
                         type="button"
-                        onClick={onConfirm}
+                        onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (!loading && onConfirm) {
+                                onConfirm();
+                            }
+                        }}
                         disabled={loading}
                         className="
                             rounded-full
@@ -192,12 +162,9 @@ export default function PaymentModal({
                             disabled:opacity-60
                         "
                     >
-                        {loading
-                            ? "Processing..."
-                            : "Bayar Sekarang"}
+                        {loading ? "Processing..." : "Bayar Sekarang"}
                     </button>
                 </div>
-
             </div>
         </div>
     );

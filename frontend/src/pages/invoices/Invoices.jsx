@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+ import {
+    startTransition,
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+} from "react";
 
 import ConfirmModal from "../../components/ConfirmModal";
 
@@ -8,15 +14,16 @@ import {
     Link,
     useLocation,
     useNavigate,
+    useSearchParams,
 } from "react-router-dom";
 
 
 
 import {
 
-    getInvoices,
+    getInvoices,
 
-    deleteInvoice,
+    deleteInvoice,
 
 } from "../../api/invoices";
 
@@ -24,21 +31,22 @@ import {
 
 import AlertModal from "../../components/ui/AlertModal";
 
+import { API_BASE_URL } from "../../api/axios";
 
 
 const STATUS_OPTIONS = [
 
-    "all",
+    "all",
 
-    "draft",
+    "draft",
 
-    "sent",
+    "sent",
 
-    "paid",
+    "paid",
 
-    "overdue",
+    "overdue",
 
-    "cancelled",
+    "cancelled",
 
 ];
 
@@ -46,17 +54,40 @@ const STATUS_OPTIONS = [
 
 
 
+
+const PAYMENT_STATUS_OPTIONS = [
+    "all",
+    "unpaid",
+    "partially_paid",
+    "paid",
+    "pending",
+    "overdue",
+    "failed",
+    "expired",
+];
+
+const PAYMENT_STATUS_LABELS = {
+    all: "All Payment Status",
+    unpaid: "Unpaid",
+    partially_paid: "Partially Paid",
+    paid: "Paid",
+    pending: "Pending",
+    overdue: "Overdue",
+    failed: "Failed",
+    expired: "Expired",
+};
+
 const STATUS_STYLES = {
 
-    draft: "bg-slate-100 text-slate-600 dark:text-slate-300",
+    draft: "bg-slate-100 text-slate-600 dark:text-slate-300",
 
-    sent: "bg-blue-50 text-blue-700",
+    sent: "bg-blue-50 text-blue-700",
 
-    paid: "bg-emerald-50 text-emerald-700",
+    paid: "bg-emerald-50 text-emerald-700",
 
-    overdue: "bg-red-50 text-red-700",
+    overdue: "bg-red-50 text-red-700",
 
-    cancelled: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:text-slate-500",
+    cancelled: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:text-slate-500",
 
 };
 
@@ -66,17 +97,17 @@ const STATUS_STYLES = {
 
 const STATUS_LABELS = {
 
-    all: "All Status",
+    all: "All Status",
 
-    draft: "Draft",
+    draft: "Draft",
 
-    sent: "Sent",
+    sent: "Sent",
 
-    paid: "Paid",
+    paid: "Paid",
 
-    overdue: "Overdue",
+    overdue: "Overdue",
 
-    cancelled: "Cancelled",
+    cancelled: "Cancelled",
 
 };
 
@@ -86,39 +117,97 @@ const STATUS_LABELS = {
 
 export default function Invoices() {
 
-    const [invoices, setInvoices] = useState([]);
+    const [invoices, setInvoices] = useState([]);
 
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(true);
 
-    const [loadError, setLoadError] = useState("");
+    const [loadError, setLoadError] = useState("");
 
     const location = useLocation();
     const navigate = useNavigate();
 
 
-    const [search, setSearch] = useState("");
+    const [search, setSearch] = useState("");
 
-    const [statusFilter, setStatusFilter] =
+    const [statusFilter, setStatusFilter] =
 
-        useState("all");
+        useState("all");
+
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [paymentStatusFilter, setPaymentStatusFilter] = useState(() => {
+        const fromUrl = searchParams.get("payment_status");
+        return fromUrl && PAYMENT_STATUS_OPTIONS.includes(fromUrl) ? fromUrl : "all";
+    });
+    const [exporting, setExporting] = useState(false);
+
+    useEffect(() => {
+        const fromUrl = searchParams.get("payment_status");
+        if (fromUrl && PAYMENT_STATUS_OPTIONS.includes(fromUrl)) {
+            setPaymentStatusFilter(fromUrl);
+        } else if (!fromUrl) {
+            setPaymentStatusFilter("all");
+        }
+    }, [searchParams]);
+
+    const handleExportCsv = async () => {
+        try {
+            setExporting(true);
+            const token = localStorage.getItem("token");
+           
+            const response = await fetch(`${API_BASE_URL}/invoices/export`, {
+                headers: {
+                    Authorization: "Bearer " + token,
+                },
+            });
+            if (response.status === 403) {
+                showAlert({
+                    type: "error",
+                    title: "Fitur Pro",
+                    message: "Ekspor data invoice ke CSV hanya tersedia untuk pengguna paket Pro.",
+                });
+                return;
+            }
+            if (!response.ok) {
+                throw new Error("Gagal mengekspor data invoice.");
+            }
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "invoices-" + new Date().toISOString().slice(0, 10) + ".csv";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+        } catch (e) {
+            showAlert({
+                type: "error",
+                title: "Gagal Mengunduh",
+                message: e.message || "Gagal mengunduh file CSV.",
+            });
+        } finally {
+            setExporting(false);
+        }
+    };
 
 
 
-    const [deletingId, setDeletingId] =
 
-        useState(null);
+    const [deletingId, setDeletingId] =
 
-
-
-    const [deleteTarget, setDeleteTarget] =
-
-        useState(null);
+        useState(null);
 
 
 
-    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [deleteTarget, setDeleteTarget] =
 
-    // Toast notification Invoice
+        useState(null);
+
+
+
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+    // Toast notification Invoice
     const [toast, setToast] = useState({
         open: false,
         type: "success",
@@ -151,14 +240,18 @@ useEffect(() => {
     const isRecurring =
         location.state.invoiceType === "recurring";
 
-    showToast(
-        "Invoice Berhasil Dibuat",
-        isRecurring
-            ? "Recurring invoice berhasil dibuat dan ditambahkan ke daftar."
-            : "Invoice baru berhasil dibuat dan ditambahkan ke daftar."
-    );
+    startTransition(() => {
+        setToast((prev) => ({
+            open: true,
+            type: "success",
+            title: "Invoice Berhasil Dibuat",
+            message: isRecurring
+                ? "Recurring invoice berhasil dibuat dan ditambahkan ke daftar."
+                : "Invoice baru berhasil dibuat dan ditambahkan ke daftar.",
+            id: prev.id + 1,
+        }));
+    });
 
-    // Bersihkan state setelah toast ditampilkan
     navigate(location.pathname, {
         replace: true,
         state: null,
@@ -166,275 +259,272 @@ useEffect(() => {
 }, [location.state, location.pathname, navigate]);
 
 
-    const [modalMessage, setModalMessage] = useState("");
 
-    const [modalTitle, setModalTitle] = useState("");
 
 
 
-    const [alert, setAlert] = useState({
+    const [alert, setAlert] = useState({
 
-        open: false,
+        open: false,
 
-        type: "error",
+        type: "error",
 
-        title: "",
+        title: "",
 
-        message: "",
+        message: "",
 
-        confirmText: "OK",
+        confirmText: "OK",
 
-    });
+    });
 
 
 
 
 
-    /*
+    /*
 
-    |--------------------------------------------------------------------------
+    |--------------------------------------------------------------------------
 
-    | Load invoices
+    | Load invoices
 
-    |--------------------------------------------------------------------------
+    |--------------------------------------------------------------------------
 
-    */
+    */
 
-    useEffect(() => {
 
-        loadInvoices();
 
-    }, []);
 
+const loadInvoices = useCallback(async () => {
+    try {
+        setLoading(true);
+        setLoadError("");
 
+        const data = await getInvoices();
 
+        const invoiceList =
+            data?.invoices ??
+            data ??
+            [];
 
+        setInvoices(
+            Array.isArray(invoiceList)
+                ? invoiceList
+                : []
+        );
+    } catch (error) {
+        console.error("Failed to load invoices:", error);
 
-    async function loadInvoices() {
+        setLoadError(
+            "Invoice tidak dapat dimuat. Silakan coba lagi."
+        );
 
-        try {
+        setAlert({
+            open: true,
+            type: "error",
+            title: "Gagal memuat invoice",
+            message:
+                "Data invoice tidak dapat dimuat. Silakan coba lagi.",
+            confirmText: "OK",
+        });
+    } finally {
+        setLoading(false);
+    }
+}, []);
 
-            setLoading(true);
+useEffect(() => {
+    let isMounted = true;
 
-            setLoadError("");
+    async function fetchInitialInvoices() {
+        try {
+            const data = await getInvoices();
 
+            if (!isMounted) return;
 
+            const invoiceList =
+                data?.invoices ??
+                data ??
+                [];
 
-            const data = await getInvoices();
+            setInvoices(
+                Array.isArray(invoiceList)
+                    ? invoiceList
+                    : []
+            );
+        } catch (error) {
+            if (!isMounted) return;
 
+            console.error("Failed to load invoices:", error);
 
+            setLoadError(
+                "Invoice tidak dapat dimuat. Silakan coba lagi."
+            );
 
-            const invoiceList =
+            setAlert({
+                open: true,
+                type: "error",
+                title: "Gagal memuat invoice",
+                message:
+                    "Data invoice tidak dapat dimuat. Silakan coba lagi.",
+                confirmText: "OK",
+            });
+        } finally {
+            if (isMounted) {
+                setLoading(false);
+            }
+        }
+    }
 
-                data?.invoices ??
+    fetchInitialInvoices();
 
-                data ??
+    return () => {
+        isMounted = false;
+    };
+}, []);
 
-                [];
 
 
+    /*
 
-            setInvoices(
+    |--------------------------------------------------------------------------
 
-                Array.isArray(invoiceList)
+    | Alert
 
-                    ? invoiceList
+    |--------------------------------------------------------------------------
 
-                    : []
+    */
 
-            );
 
-        } catch (error) {
 
-            console.error(
+    function showAlert({
 
-                "Failed to load invoices:",
+        type = "error",
 
-                error
+        title = "",
 
-            );
+        message = "",
 
+        confirmText = "OK",
 
+    }) {
 
-            setLoadError(
+        setAlert({
 
-                "Invoice tidak dapat dimuat. Silakan coba lagi."
+            open: true,
 
-            );
+            type,
 
+            title,
 
+            message,
 
-            showAlert({
+            confirmText,
 
-                type: "error",
+        });
 
-                title: "Gagal memuat invoice",
+    }
 
-                message:
 
-                    "Data invoice tidak dapat dimuat. Silakan coba lagi.",
 
-            });
 
-        } finally {
 
-            setLoading(false);
+    function closeAlert() {
 
-        }
+        setAlert((current) => ({
 
-    }
+            ...current,
 
+            open: false,
 
+        }));
 
+    }
 
 
-    /*
 
-    |--------------------------------------------------------------------------
 
-    | Alert
 
-    |--------------------------------------------------------------------------
+    /*
 
-    */
+    |--------------------------------------------------------------------------
 
+    | Delete
 
+    |--------------------------------------------------------------------------
 
-    function showAlert({
+    */
 
-        type = "error",
 
-        title = "",
 
-        message = "",
+    function handleDelete(invoice) {
 
-        confirmText = "OK",
+        if (!invoice?.id) {
 
-    }) {
+            return;
 
-        setAlert({
+        }
 
-            open: true,
 
-            type,
 
-            title,
+        setDeleteTarget(invoice);
 
-            message,
+        setShowDeleteConfirm(true);
 
-            confirmText,
+    }
 
-        });
 
-    }
 
 
 
+    function closeDeleteModal() {
+    if (deletingId !== null) {
+        return;
+    }
 
+    setShowDeleteConfirm(false);
+    setDeleteTarget(null);
+}
 
-    function closeAlert() {
 
-        setAlert((current) => ({
 
-            ...current,
 
-            open: false,
 
-        }));
+    async function confirmDelete() {
 
-    }
+    if (!deleteTarget?.id) {
 
+        return;
 
+    }
 
 
 
-    /*
+    const id = deleteTarget.id;
 
-    |--------------------------------------------------------------------------
 
-    | Delete
 
-    |--------------------------------------------------------------------------
+    try {
 
-    */
+        setDeletingId(id);
 
 
 
-    function handleDelete(invoice) {
+        await deleteInvoice(id);
 
-        if (!invoice?.id) {
 
-            return;
 
-        }
+        setInvoices((current) =>
 
+            current.filter(
 
+                (invoice) => invoice.id !== id
 
-        setDeleteTarget(invoice);
+            )
 
-        setShowDeleteConfirm(true);
+        );
 
-    }
 
 
-
-
-
-    function closeDeleteModal() {
-
-        if (deletingId) {
-
-            return;
-
-        }
-
-
-
-        setDeleteTarget(null);
-
-    }
-
-
-
-
-
-    async function confirmDelete() {
-
-    if (!deleteTarget?.id) {
-
-        return;
-
-    }
-
-
-
-    const id = deleteTarget.id;
-
-
-
-    try {
-
-        setDeletingId(id);
-
-
-
-        await deleteInvoice(id);
-
-
-
-        setInvoices((current) =>
-
-            current.filter(
-
-                (invoice) => invoice.id !== id
-
-            )
-
-        );
-
-
-
-         // Tutup confirmation delete
+         // Tutup confirmation delete
         setShowDeleteConfirm(false);
         setDeleteTarget(null);
 
@@ -446,49 +536,49 @@ useEffect(() => {
 
 
 
-    } catch (error) {
+    } catch (error) {
 
-        console.error(
+        console.error(
 
-            "Failed to delete invoice:",
+            "Failed to delete invoice:",
 
-            error
+            error
 
-        );
-
-
-
-        setDeleteTarget(null);
-
-         setShowDeleteConfirm(false);
+        );
 
 
 
-        const message =
+        setDeleteTarget(null);
 
-            error?.response?.data?.message ||
-
-            "Invoice gagal dihapus. Silakan coba lagi.";
+         setShowDeleteConfirm(false);
 
 
 
-        showAlert({
+        const message =
 
-            type: "error",
+            error?.response?.data?.message ||
 
-            title: "Gagal menghapus invoice",
-
-            message,
-
-        });
+            "Invoice gagal dihapus. Silakan coba lagi.";
 
 
 
-    } finally {
+        showAlert({
 
-        setDeletingId(null);
+            type: "error",
 
-    }
+            title: "Gagal menghapus invoice",
+
+            message,
+
+        });
+
+
+
+    } finally {
+
+        setDeletingId(null);
+
+    }
 
 }
 
@@ -496,229 +586,224 @@ useEffect(() => {
 
 
 
-    /*
+    /*
 
-    |--------------------------------------------------------------------------
+    |--------------------------------------------------------------------------
 
-    | Filter
+    | Filter
 
-    |--------------------------------------------------------------------------
+    |--------------------------------------------------------------------------
 
-    */
+    */
 
 
 
-    const filteredInvoices = useMemo(() => {
+    const filteredInvoices = useMemo(() => {
 
-        const keyword =
+        const keyword =
 
-            search.trim().toLowerCase();
+            search.trim().toLowerCase();
 
 
 
-        return invoices.filter((invoice) => {
+        return invoices.filter((invoice) => {
 
-            const invoiceNumber = (
+            const invoiceNumber = (
 
-                invoice?.invoice_number ?? ""
+                invoice?.invoice_number ?? ""
 
-            ).toLowerCase();
+            ).toLowerCase();
 
 
 
-            const customerName = (
+            const customerName = (
 
-                invoice?.customer?.name ?? ""
+                invoice?.customer?.name ?? ""
 
-            ).toLowerCase();
+            ).toLowerCase();
 
 
 
-            const status = (
+            const status = (
 
-                invoice?.status ?? ""
+                invoice?.status ?? ""
 
-            ).toLowerCase();
+            ).toLowerCase();
 
 
 
-            const matchesSearch =
+            const matchesSearch =
 
-                !keyword ||
+                !keyword ||
 
-                invoiceNumber.includes(
+                invoiceNumber.includes(
 
-                    keyword
+                    keyword
 
-                ) ||
+                ) ||
 
-                customerName.includes(
+                customerName.includes(
 
-                    keyword
+                    keyword
 
-                );
+                );
 
 
 
-            const matchesStatus =
+            const matchesStatus =
 
-                statusFilter === "all" ||
+                statusFilter === "all" ||
 
-                status === statusFilter;
+                status === statusFilter;
 
+            const paymentStatus = (invoice?.payment_status ?? "unpaid").toLowerCase();
 
+            const matchesPaymentStatus =
+                paymentStatusFilter === "all" ||
+                (paymentStatusFilter === "partially_paid"
+                    ? (paymentStatus === "partially_paid" || paymentStatus === "partial")
+                    : paymentStatus === paymentStatusFilter);
 
-            return (
+            return (
 
-                matchesSearch &&
+                matchesSearch &&
 
-                matchesStatus
+                matchesStatus &&
 
-            );
+                matchesPaymentStatus
 
-        });
+            );
 
-    }, [
+        });
 
-        invoices,
+    }, [
 
-        search,
+        invoices,
 
-        statusFilter,
+        search,
 
-    ]);
+        statusFilter,
 
+        paymentStatusFilter,
 
+    ]);
 
 
 
-    /*
 
-    |--------------------------------------------------------------------------
 
-    | Summary
+    /*
 
-    |--------------------------------------------------------------------------
+    |--------------------------------------------------------------------------
 
-    */
+    | Summary
 
+    |--------------------------------------------------------------------------
 
+    */
 
-    const summary = useMemo(() => {
 
-        let totalAmount = 0;
 
-        let paidAmount = 0;
 
-        let pendingAmount = 0;
+const summary = useMemo(() => {
+    let totalAmount = 0;
+    let paidAmount = 0;
+    let pendingAmount = 0;
 
+    let paidCount = 0;
+    let pendingCount = 0;
 
+    invoices.forEach((invoice) => {
+        const amount = Number(invoice?.total || 0);
 
-        let paidCount = 0;
+        const paymentStatus = String(
+            invoice?.payment_status || "unpaid"
+        ).toLowerCase();
 
-        let pendingCount = 0;
+        const documentStatus = String(
+            invoice?.status || ""
+        ).toLowerCase();
 
+        const amountPaid = Math.min(
+            amount,
+            Math.max(
+                0,
+                Number(
+                    invoice?.amount_paid ??
+                    (paymentStatus === "paid" ? amount : 0)
+                )
+            )
+        );
 
+        const balanceDue = Math.max(
+            0,
+            amount - amountPaid
+        );
 
-        invoices.forEach((invoice) => {
+        totalAmount += amount;
+        paidAmount += amountPaid;
 
-            const amount = Number(
+        if (
+            amount > 0 &&
+            balanceDue === 0
+        ) {
+            paidCount += 1;
+        }
 
-                invoice?.total || 0
+        if (
+            documentStatus !== "cancelled" &&
+            balanceDue > 0
+        ) {
+            pendingAmount += balanceDue;
+            pendingCount += 1;
+        }
+    });
 
-            );
+    return {
+        totalAmount,
+        paidAmount,
+        pendingAmount,
+        paidCount,
+        pendingCount,
+    };
+}, [invoices]);
 
 
 
-            totalAmount += amount;
 
 
 
-            if (
+    function formatCurrency(
 
-                invoice?.status === "paid"
+        value,
 
-            ) {
+        currency = "IDR"
 
-                paidAmount += amount;
+    ) {
 
-                paidCount += 1;
+        return `${currency} ${Number(
 
-            }
+            value || 0
 
+        ).toLocaleString("id-ID")}`;
 
+    }
 
-            if (
 
-                invoice?.status === "draft" ||
 
-                invoice?.status === "sent" ||
 
-                invoice?.status === "overdue"
 
-            ) {
+    /*
 
-                pendingAmount += amount;
+    |--------------------------------------------------------------------------
 
-                pendingCount += 1;
+    | Loading
 
-            }
+    |--------------------------------------------------------------------------
 
-        });
+    */
 
-
-
-        return {
-
-            totalAmount,
-
-            paidAmount,
-
-            pendingAmount,
-
-            paidCount,
-
-            pendingCount,
-
-        };
-
-    }, [invoices]);
-
-
-
-
-
-    function formatCurrency(
-
-        value,
-
-        currency = "IDR"
-
-    ) {
-
-        return `${currency} ${Number(
-
-            value || 0
-
-        ).toLocaleString("id-ID")}`;
-
-    }
-
-
-
-
-
-    /*
-
-    |--------------------------------------------------------------------------
-
-    | Loading
-
-    |--------------------------------------------------------------------------
-
-    */
-
-    if (loading) {
+    if (loading) {
     return (
         <>
             <InvoicesLoading />
@@ -735,1005 +820,404 @@ useEffect(() => {
     );
 }
 
-    /*
+    /*
 
-    |--------------------------------------------------------------------------
+    |--------------------------------------------------------------------------
 
-    | Page
+    | Page
 
-    |--------------------------------------------------------------------------
+    |--------------------------------------------------------------------------
 
-    */
+    */
 
 
 
-    return (
+    return (
 
-        <div className="invoices-page space-y-5">
+        <div className="invoices-page space-y-5">
 
 
 
-            {/* =================================================
+            {/* =================================================
 
-                HEADER
+                HEADER
 
-            ================================================= */}
+            ================================================= */}
 
 
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 
 
 
-                <div>
+                <div>
 
 
 
-                    <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+                    <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
 
-                        Invoice Management
+                        Invoice Management
 
-                    </p>
+                    </p>
 
 
 
-                    <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                    <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
 
-                        Invoices
+                        Invoices
 
-                    </h1>
+                    </h1>
 
 
 
-                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 dark:text-slate-500">
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 dark:text-slate-500">
 
-                        Track and manage your invoices.
+                        Track and manage your invoices.
 
-                    </p>
+                    </p>
 
 
 
-                </div>
+                </div>
 
 
 
 
 
-                <Link
+                <div className="flex items-center gap-2">
+                <button
+                    type="button"
+                    onClick={handleExportCsv}
+                    disabled={exporting || loading}
+                    className="
+                        inline-flex
+                        h-10
+                        shrink-0
+                        items-center
+                        justify-center
+                        gap-2
+                        rounded-xl
+                        border
+                        border-slate-200 dark:border-slate-700
+                        bg-white dark:bg-slate-800
+                        px-3.5
+                        text-sm
+                        font-semibold
+                        text-slate-700 dark:text-slate-200
+                        shadow-sm
+                        transition
+                        hover:bg-slate-50 dark:hover:bg-slate-700
+                        disabled:opacity-50
+                    "
+                >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    {exporting ? "Mengekspor..." : "Export CSV (Pro)"}
+                </button>
 
-                    to="/invoices/create"
+                <Link
 
-                    className="
+                    to="/invoices/create"
 
-                        inline-flex
+                    className="
 
-                        h-10
+                        inline-flex
 
-                        shrink-0
+                        h-10
 
-                        items-center
+                        shrink-0
 
-                        justify-center
+                        items-center
 
-                        gap-2
+                        justify-center
 
-                        rounded-xl
+                        gap-2
 
-                        bg-[var(--app-accent)]
+                        rounded-xl
 
-                        px-4
+                        bg-[var(--app-accent)]
 
-                        text-sm
+                        px-4
 
-                        font-semibold
+                        text-sm
 
-                        text-white
+                        font-semibold
 
-                        shadow-sm
+                        text-white
 
-                        transition
+                        shadow-sm
 
-                        hover:bg-[var(--app-accent-hover)]
+                        transition
 
-                    "
+                        hover:bg-[var(--app-accent-hover)]
 
-                >
+                    "
 
-                    <PlusIcon />
+                >
 
-                    Create Invoice
+                    <PlusIcon />
 
-                </Link>
+                    Create Invoice
 
+                </Link>
+            </div>
 
 
-            </div>
 
+            </div>
 
 
 
 
-            {/* =================================================
 
-                SUMMARY
+            {/* =================================================
 
-            ================================================= */}
+                SUMMARY
 
+            ================================================= */}
 
 
-            <div className="
 
-                grid
+            <div className="
 
-                overflow-hidden
+                grid
 
-                rounded-2xl
+                overflow-hidden
 
-                border
+                rounded-2xl
 
-                border-slate-200 dark:border-slate-700
+                border
 
-                bg-white dark:bg-slate-900
+                border-slate-200 dark:border-slate-700
 
-                sm:grid-cols-2
+                bg-white dark:bg-slate-900
 
-                xl:grid-cols-4
+                sm:grid-cols-2
 
-            ">
+                xl:grid-cols-4
 
+            ">
 
 
-                <SummaryCard
 
-                    title="Total Invoices"
+                <SummaryCard
 
-                    value={invoices.length}
+                    title="Total Invoices"
 
-                    description="All invoices"
+                    value={invoices.length}
 
-                    icon={<InvoiceIcon />}
+                    description="All invoices"
 
-                />
+                    icon={<InvoiceIcon />}
 
+                />
 
 
-                <SummaryCard
 
-                    title="Total Amount"
+                <SummaryCard
 
-                    value={formatCurrency(
+                    title="Total Amount"
 
-                        summary.totalAmount
+                    value={formatCurrency(
 
-                    )}
+                        summary.totalAmount
 
-                    description="Combined value"
+                    )}
 
-                    icon={<MoneyIcon />}
+                    description="Combined value"
 
-                />
+                    icon={<MoneyIcon />}
 
+                />
 
 
-                <SummaryCard
 
-                    title="Paid"
+                <SummaryCard
 
-                    value={formatCurrency(
+                    title="Paid"
 
-                        summary.paidAmount
+                    value={formatCurrency(
 
-                    )}
+                        summary.paidAmount
 
-                    description={`${summary.paidCount} paid invoice${
+                    )}
 
-                        summary.paidCount === 1
+                    description={`${summary.paidCount} paid invoice${
 
-                            ? ""
+                        summary.paidCount === 1
 
-                            : "s"
+                            ? ""
 
-                    }`}
+                            : "s"
 
-                    icon={<CheckIcon />}
+                    }`}
 
-                />
+                    icon={<CheckIcon />}
 
+                />
 
 
-                <SummaryCard
 
-                    title="Pending"
+                <SummaryCard
 
-                    value={formatCurrency(
+                    title="Pending"
 
-                        summary.pendingAmount
+                    value={formatCurrency(
 
-                    )}
+                        summary.pendingAmount
 
-                    description={`${summary.pendingCount} invoice${
+                    )}
 
-                        summary.pendingCount === 1
+                    description={`${summary.pendingCount} invoice${
 
-                            ? ""
+                        summary.pendingCount === 1
 
-                            : "s"
+                            ? ""
 
-                    } awaiting payment`}
+                            : "s"
 
-                    icon={<ClockIcon />}
+                    } awaiting payment`}
 
-                />
+                    icon={<ClockIcon />}
 
+                />
 
 
-            </div>
 
+            </div>
 
 
 
 
-            {/* =================================================
 
-                ERROR RETRY
+            {/* =================================================
 
-            ================================================= */}
+                ERROR RETRY
 
+            ================================================= */}
 
 
-            {loadError && (
 
-                <div className="
+            {loadError && (
 
-                    flex
+                <div className="
 
-                    flex-col
+                    flex
 
-                    gap-3
+                    flex-col
 
-                    rounded-2xl
+                    gap-3
 
-                    border
+                    rounded-2xl
 
-                    border-red-100
+                    border
 
-                    bg-red-50
+                    border-red-100
 
-                    p-4
+                    bg-red-50
 
-                    sm:flex-row
+                    p-4
 
-                    sm:items-center
+                    sm:flex-row
 
-                    sm:justify-between
+                    sm:items-center
 
-                ">
+                    sm:justify-between
 
+                ">
 
 
-                    <div className="flex items-center gap-3">
 
+                    <div className="flex items-center gap-3">
 
 
-                        <div className="
 
-                            flex
+                        <div className="
 
-                            h-9
+                            flex
 
-                            w-9
+                            h-9
 
-                            shrink-0
+                            w-9
 
-                            items-center
+                            shrink-0
 
-                            justify-center
+                            items-center
 
-                            rounded-xl
+                            justify-center
 
-                            bg-white dark:bg-slate-900
+                            rounded-xl
 
-                            text-red-600
+                            bg-white dark:bg-slate-900
 
-                        ">
+                            text-red-600
 
-                            <AlertIcon />
+                        ">
 
-                        </div>
+                            <AlertIcon />
 
+                        </div>
 
 
-                        <p className="text-sm font-medium text-red-700">
 
-                            {loadError}
+                        <p className="text-sm font-medium text-red-700">
 
-                        </p>
+                            {loadError}
 
+                        </p>
 
 
-                    </div>
 
+                    </div>
 
 
 
 
-                    <button
 
-                        type="button"
+                    <button
 
-                        onClick={loadInvoices}
+                        type="button"
 
-                        className="
+                        onClick={loadInvoices}
 
-                            rounded-lg
+                        className="
 
-                            border
+                            rounded-lg
 
-                            border-red-200
+                            border
 
-                            bg-white dark:bg-slate-900
+                            border-red-200
 
-                            px-3
+                            bg-white dark:bg-slate-900
 
-                            py-2
+                            px-3
 
-                            text-xs
+                            py-2
 
-                            font-semibold
+                            text-xs
 
-                            text-red-700
+                            font-semibold
 
-                            transition
+                            text-red-700
 
-                            hover:bg-red-100
+                            transition
 
-                        "
+                            hover:bg-red-100
 
-                    >
+                        "
 
-                        Try Again
+                    >
 
-                    </button>
+                        Try Again
 
+                    </button>
 
 
-                </div>
 
-            )}
-
-
-
-
-
-            {/* =================================================
-
-                INVOICE LIST
-
-            ================================================= */}
-
-
-
-            <div className="
-
-                overflow-hidden
-
-                rounded-2xl
-
-                border
-
-                border-slate-200 dark:border-slate-700
-
-                bg-white dark:bg-slate-900
-
-            ">
-
-
-
-                {/* TOOLBAR */}
-
-
-
-                <div className="
-
-                    border-b
-
-                    border-slate-100 dark:border-slate-700
-
-                    px-4
-
-                    py-4
-
-                    sm:px-5
-
-                ">
-
-
-
-                    <div className="
-
-                        flex
-
-                        flex-col
-
-                        gap-3
-
-                        lg:flex-row
-
-                        lg:items-center
-
-                        lg:justify-between
-
-                    ">
-
-
-
-                        <div>
-
-
-
-                            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-
-                                Invoice List
-
-                            </h2>
-
-
-
-                            <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
-
-                                {filteredInvoices.length} of{" "}
-
-                                {invoices.length} invoice
-
-                                {invoices.length === 1
-
-                                    ? ""
-
-                                    : "s"}
-
-                            </p>
-
-
-
-                        </div>
-
-
-
-
-
-                        <div className="
-
-                            flex
-
-                            w-full
-
-                            flex-col
-
-                            gap-2
-
-                            sm:flex-row
-
-                            lg:w-auto
-
-                        ">
-
-
-
-                            {/* SEARCH */}
-
-
-
-                            <div className="relative w-full sm:w-64">
-
-
-
-                                <div className="
-
-                                    pointer-events-none
-
-                                    absolute
-
-                                    inset-y-0
-
-                                    left-0
-
-                                    flex
-
-                                    items-center
-
-                                    pl-3
-
-                                    text-slate-400 dark:text-slate-500
-
-                                ">
-
-                                    <SearchIcon />
-
-                                </div>
-
-
-
-
-
-                                <input
-
-                                    type="text"
-
-                                    value={search}
-
-                                    onChange={(event) =>
-
-                                        setSearch(
-
-                                            event.target
-
-                                                .value
-
-                                        )
-
-                                    }
-
-                                    placeholder="Search invoice or customer..."
-
-                                    className="
-
-                                        h-10
-
-                                        w-full
-
-                                        rounded-xl
-
-                                        border
-
-                                        border-slate-200 dark:border-slate-700
-
-                                        bg-slate-50 dark:bg-slate-800
-
-                                        pl-9
-
-                                        pr-3
-
-                                        text-sm
-
-                                        text-slate-900 dark:text-slate-100
-
-                                        outline-none
-
-                                        transition
-
-                                        placeholder:text-slate-400 dark:text-slate-500
-
-                                        focus:border-slate-400
-
-                                        focus:bg-white dark:focus:bg-slate-800
-
-                                    "
-
-                                />
-
-
-
-                            </div>
-
-
-
-
-
-                            {/* STATUS */}
-
-
-
-                            <select
-
-                                value={statusFilter}
-
-                                onChange={(event) =>
-
-                                    setStatusFilter(
-
-                                        event.target.value
-
-                                    )
-
-                                }
-
-                                className="
-
-                                    h-10
-
-                                    rounded-xl
-
-                                    border
-
-                                    border-slate-200 dark:border-slate-700
-
-                                    bg-slate-50 dark:bg-slate-800
-
-                                    px-3
-
-                                    text-sm
-
-                                    font-medium
-
-                                    text-slate-700 dark:text-slate-200
-
-                                    outline-none
-
-                                    transition
-
-                                    focus:border-slate-400
-
-                                    focus:bg-white dark:focus:bg-slate-800
-
-                                "
-
-                            >
-
-
-
-                                {STATUS_OPTIONS.map(
-
-                                    (status) => (
-
-                                        <option
-
-                                            key={status}
-
-                                            value={status}
-
-                                        >
-
-                                            {STATUS_LABELS[
-
-                                                status
-
-                                            ]}
-
-                                        </option>
-
-                                    )
-
-                                )}
-
-
-
-                            </select>
-
-
-
-                        </div>
-
-
-
-                    </div>
-
-
-
-                </div>
-
-
-
-
-
-                {/* =================================================
-
-                    EMPTY
-
-                ================================================= */}
-
-
-
-                {filteredInvoices.length === 0 ? (
-
-                    <EmptyState
-
-                        hasFilter={
-
-                            Boolean(
-
-                                search.trim()
-
-                            ) ||
-
-                            statusFilter !==
-
-                                "all"
-
-                        }
-
-                        onCreate={() =>
-
-                           window.location.assign(
-
-                                "/invoices/create"
-
-                            )
-
-                        }
-
-                        onClear={() => {
-
-                            setSearch("");
-
-                            setStatusFilter(
-
-                                "all"
-
-                            );
-
-                        }}
-
-                    />
-
-                ) : (
-
-                    <>
-
-                        {/* DESKTOP */}
-
-
-
-                        <div className="hidden overflow-x-auto md:block">
-
-
-
-                            <table className="w-full">
-
-
-
-                                <thead>
-
-                                    <tr className="
-
-                                        border-b
-
-                                        border-slate-100 dark:border-slate-700
-
-                                        bg-slate-50 dark:bg-slate-800/80 dark:bg-slate-800
-
-                                    ">
-
-
-
-                                        <th className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-
-                                            Invoice
-
-                                        </th>
-
-
-
-                                        <th className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-
-                                            Customer
-
-                                        </th>
-
-
-
-                                        <th className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-
-                                            Date
-
-                                        </th>
-
-
-
-                                        <th className="px-5 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-
-                                            Total
-
-                                        </th>
-
-
-
-                                        <th className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-
-                                            Status
-
-                                        </th>
-
-
-
-                                        <th className="px-5 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-
-                                            Action
-
-                                        </th>
-
-
-
-                                    </tr>
-
-                                </thead>
-
-
-
-
-
-                                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-
-
-
-                                    {filteredInvoices.map(
-
-                                        (invoice) => (
-
-                                            <InvoiceRow
-
-                                                key={
-
-                                                    invoice.id
-
-                                                }
-
-                                                invoice={
-
-                                                    invoice
-
-                                                }
-
-                                                formatCurrency={
-
-                                                    formatCurrency
-
-                                                }
-
-                                                deletingId={
-
-                                                    deletingId
-
-                                                }
-
-                                                onDelete={
-
-                                                    handleDelete
-
-                                                }
-
-                                            />
-
-                                        )
-
-                                    )}
-
-
-
-                                </tbody>
-
-
-
-                            </table>
-
-
-
-                        </div>
-
-
-
-
-
-                        {/* MOBILE */}
-
-
-
-                        <div className="divide-y divide-slate-100 dark:divide-slate-700 md:hidden">
-
-
-
-                            {filteredInvoices.map(
-
-                                (invoice) => (
-
-                                    <MobileInvoice
-
-                                        key={
-
-                                            invoice.id
-
-                                        }
-
-                                        invoice={
-
-                                            invoice
-
-                                        }
-
-                                        formatCurrency={
-
-                                            formatCurrency
-
-                                        }
-
-                                        deletingId={
-
-                                            deletingId
-
-                                        }
-
-                                        onDelete={
-
-                                            handleDelete
-
-                                        }
-
-                                    />
-
-                                )
-
-                            )}
-
-
-
-                        </div>
-
-                    </>
-
-                )}
-
-
-
-            </div>
-
-
-
-
-
-           {/* =================================================
-
-                DELETE CONFIRMATION MODAL
-
-            \================================================= */}
-
-
-
-            {showDeleteConfirm && (
-
-                <ConfirmModal
-
-                    open={showDeleteConfirm}
-
-                    type="delete"
-
-                    title="Hapus Invoice?"
-
-                    message={
-
-                        <>
-
-                            Apakah Anda yakin ingin menghapus invoice ini?
-
-                            <br />
-
-                            Data invoice yang dihapus tidak dapat dikembalikan.
-
-                        </>
-
-                    }
-
-                    confirmText="Ya"
-
-                    cancelText="Batal"
-
-                    loading={deletingId !== null}
-
-                    loadingText="Deleting..."
-
-                    onConfirm={confirmDelete}
-
-                    onCancel={() => {
-
-                        if (deletingId === null) {
-
-                            setShowDeleteConfirm(false);
-
-                            setDeleteTarget(null);
-
-                        }
-
-                    }}
-
-                />
+                </div>
 
             )}
 
@@ -1741,43 +1225,713 @@ useEffect(() => {
 
 
 
-            {/* =================================================
+            {/* =================================================
 
-                GENERAL ALERT
+                INVOICE LIST
 
-            ================================================= */}
+            ================================================= */}
 
 
 
-            <AlertModal
+            <div className="
 
-                open={alert.open}
+                overflow-hidden
 
-                type={alert.type}
+                rounded-2xl
 
-                title={alert.title}
+                border
 
-                message={alert.message}
+                border-slate-200 dark:border-slate-700
 
-                confirmText={
+                bg-white dark:bg-slate-900
 
-                    alert.confirmText
+            ">
 
-                }
 
-                onConfirm={
 
-                    closeAlert
+                {/* TOOLBAR */}
 
-                }
 
-                onCancel={
 
-                    closeAlert
+                <div className="
 
-                }
+                    border-b
 
-            />
+                    border-slate-100 dark:border-slate-700
+
+                    px-4
+
+                    py-4
+
+                    sm:px-5
+
+                ">
+
+
+
+                    <div className="
+
+                        flex
+
+                        flex-col
+
+                        gap-3
+
+                        lg:flex-row
+
+                        lg:items-center
+
+                        lg:justify-between
+
+                    ">
+
+
+
+                        <div>
+
+
+
+                            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+
+                                Invoice List
+
+                            </h2>
+
+
+
+                            <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+
+                                {filteredInvoices.length} of{" "}
+
+                                {invoices.length} invoice
+
+                                {invoices.length === 1
+
+                                    ? ""
+
+                                    : "s"}
+
+                            </p>
+
+
+
+                        </div>
+
+
+
+
+
+                        <div className="
+
+                            flex
+
+                            w-full
+
+                            flex-col
+
+                            gap-2
+
+                            sm:flex-row
+
+                            lg:w-auto
+
+                        ">
+
+
+
+                            {/* SEARCH */}
+
+
+
+                            <div className="relative w-full sm:w-64">
+
+
+
+                                <div className="
+
+                                    pointer-events-none
+
+                                    absolute
+
+                                    inset-y-0
+
+                                    left-0
+
+                                    flex
+
+                                    items-center
+
+                                    pl-3
+
+                                    text-slate-400 dark:text-slate-500
+
+                                ">
+
+                                    <SearchIcon />
+
+                                </div>
+
+
+
+
+
+                                <input
+
+                                    type="text"
+
+                                    value={search}
+
+                                    onChange={(event) =>
+
+                                        setSearch(
+
+                                            event.target
+
+                                                .value
+
+                                        )
+
+                                    }
+
+                                    placeholder="Search invoice or customer..."
+
+                                    className="
+
+                                        h-10
+
+                                        w-full
+
+                                        rounded-xl
+
+                                        border
+
+                                        border-slate-200 dark:border-slate-700
+
+                                        bg-slate-50 dark:bg-slate-800
+
+                                        pl-9
+
+                                        pr-3
+
+                                        text-sm
+
+                                        text-slate-900 dark:text-slate-100
+
+                                        outline-none
+
+                                        transition
+
+                                        placeholder:text-slate-400 dark:text-slate-500
+
+                                        focus:border-slate-400
+
+                                        focus:bg-white dark:focus:bg-slate-800
+
+                                    "
+
+                                />
+
+
+
+                            </div>
+
+
+
+
+
+                            {/* STATUS */}
+
+
+
+                            <select
+
+                                value={statusFilter}
+
+                                onChange={(event) =>
+
+                                    setStatusFilter(
+
+                                        event.target.value
+
+                                    )
+
+                                }
+
+                                className="
+
+                                    h-10
+
+                                    rounded-xl
+
+                                    border
+
+                                    border-slate-200 dark:border-slate-700
+
+                                    bg-slate-50 dark:bg-slate-800
+
+                                    px-3
+
+                                    text-sm
+
+                                    font-medium
+
+                                    text-slate-700 dark:text-slate-200
+
+                                    outline-none
+
+                                    transition
+
+                                    focus:border-slate-400
+
+                                    focus:bg-white dark:focus:bg-slate-800
+
+                                "
+
+                            >
+
+
+
+                                {STATUS_OPTIONS.map(
+
+                                    (status) => (
+
+                                        <option
+
+                                            key={status}
+
+                                            value={status}
+
+                                        >
+
+                                            {STATUS_LABELS[
+
+                                                status
+
+                                            ]}
+
+                                        </option>
+
+                                    )
+
+                                )}
+
+
+
+                            </select>
+
+                            {/* PAYMENT STATUS */}
+
+                            <select
+                                value={paymentStatusFilter}
+                                onChange={(event) => {
+                                    const val = event.target.value;
+                                    setPaymentStatusFilter(val);
+                                    const next = new URLSearchParams(searchParams);
+                                    if (val === "all") {
+                                        next.delete("payment_status");
+                                    } else {
+                                        next.set("payment_status", val);
+                                    }
+                                    setSearchParams(next, { replace: true });
+                                }}
+                                className="
+                                    h-10
+                                    rounded-xl
+                                    border
+                                    border-slate-200 dark:border-slate-700
+                                    bg-slate-50 dark:bg-slate-800
+                                    px-3
+                                    text-sm
+                                    font-medium
+                                    text-slate-700 dark:text-slate-200
+                                    outline-none
+                                    transition
+                                    focus:border-slate-400
+                                    focus:bg-white dark:focus:bg-slate-800
+                                "
+                            >
+                                {PAYMENT_STATUS_OPTIONS.map((status) => (
+                                    <option key={status} value={status}>
+                                        {PAYMENT_STATUS_LABELS[status]}
+                                    </option>
+                                ))}
+                            </select>
+
+
+
+                        </div>
+
+
+
+                    </div>
+
+
+
+                </div>
+
+
+
+
+
+                {/* =================================================
+
+                    EMPTY
+
+                ================================================= */}
+
+
+
+                {filteredInvoices.length === 0 ? (
+
+                    <EmptyState
+
+                        hasFilter={
+
+                            Boolean(
+
+                                search.trim()
+
+                            ) ||
+
+                            statusFilter !== "all" || paymentStatusFilter !== "all"
+
+                        }
+
+                        onCreate={() =>
+
+                           window.location.assign(
+
+                                "/invoices/create"
+
+                            )
+
+                        }
+
+                        onClear={() => {
+
+                            setSearch("");
+
+                            setStatusFilter("all");
+                            setPaymentStatusFilter("all");
+                            const next = new URLSearchParams(searchParams);
+                            next.delete("payment_status");
+                            setSearchParams(next, { replace: true });
+
+                        }}
+
+                    />
+
+                ) : (
+
+                    <>
+
+                        {/* DESKTOP */}
+
+
+
+                        <div className="hidden overflow-x-auto md:block">
+
+
+
+                            <table className="w-full">
+
+
+
+                                <thead>
+
+                                    <tr className="
+
+                                        border-b
+
+                                        border-slate-100 dark:border-slate-700
+
+                                        bg-slate-50 dark:bg-slate-800/80 dark:bg-slate-800
+
+                                    ">
+
+
+
+                                        <th className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+
+                                            Invoice
+
+                                        </th>
+
+
+
+                                        <th className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+
+                                            Customer
+
+                                        </th>
+
+
+
+                                        <th className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+
+                                            Date
+
+                                        </th>
+
+
+
+                                        <th className="px-5 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+
+                                            Total
+
+                                        </th>
+
+
+
+                                        <th className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+
+                                            Doc Status
+
+                                        </th>
+
+
+
+                                        <th className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+
+                                            Payment
+
+                                        </th>
+
+
+
+                                        <th className="px-5 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+
+                                            Action
+
+                                        </th>
+
+
+
+                                    </tr>
+
+                                </thead>
+
+
+
+
+
+                                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+
+
+
+                                    {filteredInvoices.map(
+
+                                        (invoice) => (
+
+                                            <InvoiceRow
+
+                                                key={
+
+                                                    invoice.id
+
+                                                }
+
+                                                invoice={
+
+                                                    invoice
+
+                                                }
+
+                                                formatCurrency={
+
+                                                    formatCurrency
+
+                                                }
+
+                                                deletingId={
+
+                                                    deletingId
+
+                                                }
+
+                                                onDelete={
+
+                                                    handleDelete
+
+                                                }
+
+                                            />
+
+                                        )
+
+                                    )}
+
+
+
+                                </tbody>
+
+
+
+                            </table>
+
+
+
+                        </div>
+
+
+
+
+
+                        {/* MOBILE */}
+
+
+
+                        <div className="divide-y divide-slate-100 dark:divide-slate-700 md:hidden">
+
+
+
+                            {filteredInvoices.map(
+
+                                (invoice) => (
+
+                                    <MobileInvoice
+
+                                        key={
+
+                                            invoice.id
+
+                                        }
+
+                                        invoice={
+
+                                            invoice
+
+                                        }
+
+                                        formatCurrency={
+
+                                            formatCurrency
+
+                                        }
+
+                                        deletingId={
+
+                                            deletingId
+
+                                        }
+
+                                        onDelete={
+
+                                            handleDelete
+
+                                        }
+
+                                    />
+
+                                )
+
+                            )}
+
+
+
+                        </div>
+
+                    </>
+
+                )}
+
+
+
+            </div>
+
+
+
+
+
+           {/* =================================================
+
+                DELETE CONFIRMATION MODAL
+
+            \================================================= */}
+
+
+
+            {showDeleteConfirm && (
+
+                <ConfirmModal
+
+                    open={showDeleteConfirm}
+
+                    type="delete"
+
+                    title="Hapus Invoice?"
+
+                    message={
+
+                        <>
+
+                            Apakah Anda yakin ingin menghapus invoice ini?
+
+                            <br />
+
+                            Data invoice yang dihapus tidak dapat dikembalikan.
+
+                        </>
+
+                    }
+
+                    confirmText="Ya"
+
+                    cancelText="Batal"
+
+                    loading={deletingId !== null}
+
+                    loadingText="Deleting..."
+
+                    onConfirm={confirmDelete}
+
+                    onCancel={closeDeleteModal}
+
+                />
+
+            )}
+
+
+
+
+
+            {/* =================================================
+
+                GENERAL ALERT
+
+            ================================================= */}
+
+
+
+            <AlertModal
+
+                open={alert.open}
+
+                type={alert.type}
+
+                title={alert.title}
+
+                message={alert.message}
+
+                confirmText={
+
+                    alert.confirmText
+
+                }
+
+                onConfirm={
+
+                    closeAlert
+
+                }
+
+                onCancel={
+
+                    closeAlert
+
+                }
+
+            />
 
             {/* TOAST NOTIFICATION INVOICE */}
             <ToastNotification
@@ -1789,9 +1943,9 @@ useEffect(() => {
                 onClose={closeToast}
             />
 
-        </div>
+        </div>
 
-    );
+    );
 
 }
 
@@ -1813,129 +1967,129 @@ useEffect(() => {
 
 function SummaryCard({
 
-    title,
+    title,
 
-    value,
+    value,
 
-    description,
+    description,
 
-    icon,
+    icon,
 
 }) {
 
-    return (
+    return (
 
-        <div className="
+        <div className="
 
-            border-b
+            border-b
 
-            border-slate-100 dark:border-slate-700
+            border-slate-100 dark:border-slate-700
 
-            p-4
+            p-4
 
-            last:border-b-0
+            last:border-b-0
 
-            sm:p-5
+            sm:p-5
 
-            sm:[&:nth-child(2)]:border-b-0
+            sm:[&:nth-child(2)]:border-b-0
 
-            xl:border-b-0
+            xl:border-b-0
 
-            xl:border-r
+            xl:border-r
 
-            xl:last:border-r-0
+            xl:last:border-r-0
 
-        ">
+        ">
 
 
 
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-3">
 
 
 
-                <div className="min-w-0">
+                <div className="min-w-0">
 
 
 
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400 dark:text-slate-500">
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400 dark:text-slate-500">
 
-                        {title}
+                        {title}
 
-                    </p>
+                    </p>
 
 
 
-                    <p className="
+                    <p className="
 
-                        mt-1.5
+                        mt-1.5
 
-                        truncate
+                        truncate
 
-                        text-lg
+                        text-lg
 
-                        font-bold
+                        font-bold
 
-                        tracking-tight
+                        tracking-tight
 
-                        text-slate-900 dark:text-slate-100
+                        text-slate-900 dark:text-slate-100
 
-                    ">
+                    ">
 
-                        {value}
+                        {value}
 
-                    </p>
+                    </p>
 
 
 
-                    <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
+                    <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
 
-                        {description}
+                        {description}
 
-                    </p>
+                    </p>
 
 
 
-                </div>
+                </div>
 
 
 
 
 
-                <div className="
+                <div className="
 
-                    flex
+                    flex
 
-                    h-9
+                    h-9
 
-                    w-9
+                    w-9
 
-                    shrink-0
+                    shrink-0
 
-                    items-center
+                    items-center
 
-                    justify-center
+                    justify-center
 
-                    rounded-xl
+                    rounded-xl
 
-                    bg-slate-50 dark:bg-slate-800
+                    bg-slate-50 dark:bg-slate-800
 
-                    text-slate-600 dark:text-slate-300
+                    text-slate-600 dark:text-slate-300
 
-                ">
+                ">
 
-                    {icon}
+                    {icon}
 
-                </div>
+                </div>
 
 
 
-            </div>
+            </div>
 
 
 
-        </div>
+        </div>
 
-    );
+    );
 
 }
 
@@ -1957,365 +2111,370 @@ function SummaryCard({
 
 function InvoiceRow({
 
-    invoice,
+    invoice,
 
-    formatCurrency,
+    formatCurrency,
 
-    deletingId,
+    deletingId,
 
-    onDelete,
+    onDelete,
 
 }) {
 
-    return (
+    return (
 
-        <tr className="transition hover:bg-slate-50 dark:bg-slate-800/70 dark:bg-slate-800/70 dark:hover:bg-slate-800/70">
+        <tr className="transition hover:bg-slate-50 dark:bg-slate-800/70 dark:bg-slate-800/70 dark:hover:bg-slate-800/70">
 
 
 
-            {/* INVOICE */}
+            {/* INVOICE */}
 
 
 
-            <td className="px-5 py-3.5">
+            <td className="px-5 py-3.5">
 
 
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3">
 
 
 
-                    <InvoiceAvatar />
+                    <InvoiceAvatar />
 
 
 
-                    <div className="min-w-0">
+                    <div className="min-w-0">
 
 
 
-                        <Link
+                        <Link
 
-                            to={`/invoices/${invoice.id}`}
+                            to={`/invoices/${invoice.id}`}
 
-                            className="
+                            className="
 
-                                block
+                                block
 
-                                truncate
+                                truncate
 
-                                text-sm
+                                text-sm
 
-                                font-semibold
+                                font-semibold
 
-                                text-slate-900 dark:text-slate-100
+                                text-slate-900 dark:text-slate-100
 
-                                transition
+                                transition
 
-                                hover:text-[var(--app-accent)]
+                                hover:text-[var(--app-accent)]
 
-                            "
+                            "
 
-                        >
+                        >
 
-                            {invoice.invoice_number ||
+                            {invoice.invoice_number ||
 
-                                "No invoice number"}
+                                "No invoice number"}
 
-                        </Link>
+                        </Link>
 
 
 
-                        <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                        <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
 
-                            {getPaymentType(
+                            {getPaymentType(
 
-                                invoice
+                                invoice
 
-                            )}
+                            )}
 
-                        </p>
+                        </p>
 
 
 
-                    </div>
+                    </div>
 
 
 
-                </div>
+                </div>
 
 
 
-            </td>
+            </td>
 
 
 
 
 
-            {/* CUSTOMER */}
+            {/* CUSTOMER */}
 
 
 
-            <td className="px-5 py-3.5">
+            <td className="px-5 py-3.5">
 
 
 
-                <p className="
+                <p className="
 
-                    max-w-48
+                    max-w-48
 
-                    truncate
+                    truncate
 
-                    text-sm
+                    text-sm
 
-                    font-medium
+                    font-medium
 
-                    text-slate-700 dark:text-slate-200
+                    text-slate-700 dark:text-slate-200
 
-                ">
+                ">
 
-                    {invoice.customer?.name ||
+                    {invoice.customer?.name ||
 
-                        "No customer"}
+                        "No customer"}
 
-                </p>
+                </p>
 
 
 
-            </td>
+            </td>
 
 
 
 
 
-            {/* DATE */}
+            {/* DATE */}
 
 
 
-            <td className="px-5 py-3.5">
+            <td className="px-5 py-3.5">
 
 
 
-                <p className="text-sm text-slate-600 dark:text-slate-300">
+                <p className="text-sm text-slate-600 dark:text-slate-300">
 
-                    {formatDate(
+                    {formatDate(
 
-                        invoice.issue_date
+                        invoice.issue_date
 
-                    )}
+                    )}
 
-                </p>
+                </p>
 
 
 
-            </td>
+            </td>
 
 
 
 
 
-            {/* TOTAL */}
+            {/* TOTAL */}
 
 
 
-            <td className="px-5 py-3.5 text-right">
+            <td className="px-5 py-3.5 text-right">
 
 
 
-                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
 
-                    {formatCurrency(
+                    {formatCurrency(
 
-                        invoice.total,
+                        invoice.total,
 
-                        invoice.currency ||
+                        invoice.currency ||
 
-                            "IDR"
+                            "IDR"
 
-                    )}
+                    )}
 
-                </p>
+                </p>
 
 
 
-            </td>
+            </td>
 
 
 
 
 
-            {/* STATUS */}
+            {/* STATUS */}
 
 
 
-            <td className="px-5 py-3.5">
+            <td className="px-5 py-3.5">
 
 
 
-                <StatusBadge
+                <StatusBadge
 
-                    status={
+                    status={
 
-                        invoice.status
+                        invoice.status
 
-                    }
+                    }
 
-                />
+                />
 
 
 
-            </td>
+            </td>
 
 
+      {/* PAYMENT STATUS */}
 
+      <td className="px-5 py-3.5">
+    <PaymentStatusBadge
+        status={invoice.payment_status ?? "unpaid"}
+    />
+</td>
 
+            {/* ACTION */}
 
-            {/* ACTION */}
 
 
+            <td className="px-5 py-3.5">
 
-            <td className="px-5 py-3.5">
 
 
+                <div className="flex justify-end gap-1.5">
 
-                <div className="flex justify-end gap-1.5">
 
 
+                    <Link
 
-                    <Link
+                        to={`/invoices/${invoice.id}`}
 
-                        to={`/invoices/${invoice.id}`}
+                        className="
 
-                        className="
+                            inline-flex
 
-                            inline-flex
+                            h-8
 
-                            h-8
+                            items-center
 
-                            items-center
+                            gap-1.5
 
-                            gap-1.5
+                            rounded-lg
 
-                            rounded-lg
+                            border
 
-                            border
+                            border-slate-200 dark:border-slate-700
 
-                            border-slate-200 dark:border-slate-700
+                            bg-white dark:bg-slate-900
 
-                            bg-white dark:bg-slate-900
+                            px-2.5
 
-                            px-2.5
+                            text-[11px]
 
-                            text-[11px]
+                            font-semibold
 
-                            font-semibold
+                            text-slate-700 dark:text-slate-200
 
-                            text-slate-700 dark:text-slate-200
+                            transition
 
-                            transition
+                            hover:bg-slate-50 dark:bg-slate-800
 
-                            hover:bg-slate-50 dark:bg-slate-800
+                        "
 
-                        "
+                    >
 
-                    >
+                        <ViewIcon />
 
-                        <ViewIcon />
+                        View
 
-                        View
+                    </Link>
 
-                    </Link>
 
 
 
 
+                    <button
 
-                    <button
+                        type="button"
 
-                        type="button"
+                        onClick={() =>
 
-                        onClick={() =>
+                            onDelete(
 
-                            onDelete(
+                                invoice
 
-                                invoice
+                            )
 
-                            )
+                        }
 
-                        }
+                        disabled={
 
-                        disabled={
+                            deletingId ===
 
-                            deletingId ===
+                            invoice.id
 
-                            invoice.id
+                        }
 
-                        }
+                        className="
 
-                        className="
+                            inline-flex
 
-                            inline-flex
+                            h-8
 
-                            h-8
+                            items-center
 
-                            items-center
+                            gap-1.5
 
-                            gap-1.5
+                            rounded-lg
 
-                            rounded-lg
+                            border
 
-                            border
+                            border-red-100
 
-                            border-red-100
+                            bg-red-50
 
-                            bg-red-50
+                            px-2.5
 
-                            px-2.5
+                            text-[11px]
 
-                            text-[11px]
+                            font-semibold
 
-                            font-semibold
+                            text-red-600
 
-                            text-red-600
+                            transition
 
-                            transition
+                            hover:bg-red-100
 
-                            hover:bg-red-100
+                            disabled:cursor-not-allowed
 
-                            disabled:cursor-not-allowed
+                            disabled:opacity-50
 
-                            disabled:opacity-50
+                        "
 
-                        "
+                    >
 
-                    >
+                        <DeleteIcon />
 
-                        <DeleteIcon />
 
 
+                        {deletingId ===
 
-                        {deletingId ===
+                        invoice.id
 
-                        invoice.id
+                            ? "Deleting..."
 
-                            ? "Deleting..."
+                            : "Delete"}
 
-                            : "Delete"}
+                    </button>
 
-                    </button>
 
 
+                </div>
 
-                </div>
 
 
+            </td>
 
-            </td>
 
 
+        </tr>
 
-        </tr>
-
-    );
+    );
 
 }
 
@@ -2337,291 +2496,291 @@ function InvoiceRow({
 
 function MobileInvoice({
 
-    invoice,
+    invoice,
 
-    formatCurrency,
+    formatCurrency,
 
-    deletingId,
+    deletingId,
 
-    onDelete,
+    onDelete,
 
 }) {
 
-    return (
+    return (
 
-        <div className="p-4">
+        <div className="p-4">
 
 
 
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-3">
 
 
 
-                <InvoiceAvatar />
+                <InvoiceAvatar />
 
 
 
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1">
 
 
 
-                    <Link
+                    <Link
 
-                        to={`/invoices/${invoice.id}`}
+                        to={`/invoices/${invoice.id}`}
 
-                        className="
+                        className="
 
-                            block
+                            block
 
-                            truncate
+                            truncate
 
-                            text-sm
+                            text-sm
 
-                            font-bold
+                            font-bold
 
-                            text-slate-900 dark:text-slate-100
+                            text-slate-900 dark:text-slate-100
 
-                            transition
+                            transition
 
-                            hover:text-[var(--app-accent)]
+                            hover:text-[var(--app-accent)]
 
-                        "
+                        "
 
-                    >
+                    >
 
-                        {invoice.invoice_number ||
+                        {invoice.invoice_number ||
 
-                            "No invoice number"}
+                            "No invoice number"}
 
-                    </Link>
+                    </Link>
 
 
 
-                    <p className="mt-0.5 truncate text-xs text-slate-400 dark:text-slate-500">
+                    <p className="mt-0.5 truncate text-xs text-slate-400 dark:text-slate-500">
 
-                        {invoice.customer?.name ||
+                        {invoice.customer?.name ||
 
-                            "No customer"}
+                            "No customer"}
 
-                    </p>
+                    </p>
 
 
 
-                </div>
+                </div>
 
 
 
 
 
-                <StatusBadge
+                <StatusBadge
 
-                    status={
+                    status={
 
-                        invoice.status
+                        invoice.status
 
-                    }
+                    }
 
-                />
+                />
 
 
 
-            </div>
+            </div>
 
 
 
 
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2">
 
 
 
-                <InfoBox
+                <InfoBox
 
-                    label="Date"
+                    label="Date"
 
-                    value={formatDate(
+                    value={formatDate(
 
-                        invoice.issue_date
+                        invoice.issue_date
 
-                    )}
+                    )}
 
-                />
+                />
 
 
 
-                <InfoBox
+                <InfoBox
 
-                    label="Total"
+                    label="Total"
 
-                    value={formatCurrency(
+                    value={formatCurrency(
 
-                        invoice.total,
+                        invoice.total,
 
-                        invoice.currency ||
+                        invoice.currency ||
 
-                            "IDR"
+                            "IDR"
 
-                    )}
+                    )}
 
-                />
+                />
 
 
 
-            </div>
+            </div>
 
 
 
 
 
-            <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">
+            <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">
 
-                {getPaymentType(
+                {getPaymentType(
 
-                    invoice
+                    invoice
 
-                )}
+                )}
 
-            </p>
+            </p>
 
 
 
 
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2">
 
 
 
-                <Link
+                <Link
 
-                    to={`/invoices/${invoice.id}`}
+                    to={`/invoices/${invoice.id}`}
 
-                    className="
+                    className="
 
-                        flex
+                        flex
 
-                        items-center
+                        items-center
 
-                        justify-center
+                        justify-center
 
-                        gap-1.5
+                        gap-1.5
 
-                        rounded-lg
+                        rounded-lg
 
-                        border
+                        border
 
-                        border-slate-200 dark:border-slate-700
+                        border-slate-200 dark:border-slate-700
 
-                        bg-white dark:bg-slate-900
+                        bg-white dark:bg-slate-900
 
-                        px-3
+                        px-3
 
-                        py-2.5
+                        py-2.5
 
-                        text-xs
+                        text-xs
 
-                        font-semibold
+                        font-semibold
 
-                        text-slate-700 dark:text-slate-200
+                        text-slate-700 dark:text-slate-200
 
-                        transition
+                        transition
 
-                        hover:bg-slate-50 dark:bg-slate-800
+                        hover:bg-slate-50 dark:bg-slate-800
 
-                    "
+                    "
 
-                >
+                >
 
-                    <ViewIcon />
+                    <ViewIcon />
 
-                    View Invoice
+                    View Invoice
 
-                </Link>
+                </Link>
 
 
 
 
 
-                <button
+                <button
 
-                    type="button"
+                    type="button"
 
-                    onClick={() =>
+                    onClick={() =>
 
-                        onDelete(
+                        onDelete(
 
-                            invoice
+                            invoice
 
-                        )
+                        )
 
-                    }
+                    }
 
-                    disabled={
+                    disabled={
 
-                        deletingId ===
+                        deletingId ===
 
-                        invoice.id
+                        invoice.id
 
-                    }
+                    }
 
-                    className="
+                    className="
 
-                        flex
+                        flex
 
-                        items-center
+                        items-center
 
-                        justify-center
+                        justify-center
 
-                        gap-1.5
+                        gap-1.5
 
-                        rounded-lg
+                        rounded-lg
 
-                        bg-red-50
+                        bg-red-50
 
-                        px-3
+                        px-3
 
-                        py-2.5
+                        py-2.5
 
-                        text-xs
+                        text-xs
 
-                        font-semibold
+                        font-semibold
 
-                        text-red-600
+                        text-red-600
 
-                        transition
+                        transition
 
-                        hover:bg-red-100
+                        hover:bg-red-100
 
-                        disabled:cursor-not-allowed
+                        disabled:cursor-not-allowed
 
-                        disabled:opacity-50
+                        disabled:opacity-50
 
-                    "
+                    "
 
-                >
+                >
 
-                    <DeleteIcon />
+                    <DeleteIcon />
 
 
 
-                    {deletingId ===
+                    {deletingId ===
 
-                    invoice.id
+                    invoice.id
 
-                        ? "Deleting..."
+                        ? "Deleting..."
 
-                        : "Delete"}
+                        : "Delete"}
 
-                </button>
+                </button>
 
 
 
-            </div>
+            </div>
 
 
 
-        </div>
+        </div>
 
-    );
+    );
 
 }
 
@@ -2643,61 +2802,61 @@ function MobileInvoice({
 
 function InfoBox({
 
-    label,
+    label,
 
-    value,
+    value,
 
 }) {
 
-    return (
+    return (
 
-        <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-3">
-
-
-
-            <p className="
-
-                text-[10px]
-
-                font-bold
-
-                uppercase
-
-                tracking-wide
-
-                text-slate-400 dark:text-slate-500
-
-            ">
-
-                {label}
-
-            </p>
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-3">
 
 
 
-            <p className="
+            <p className="
 
-                mt-1
+                text-[10px]
 
-                truncate
+                font-bold
 
-                text-sm
+                uppercase
 
-                font-semibold
+                tracking-wide
 
-                text-slate-700 dark:text-slate-200
+                text-slate-400 dark:text-slate-500
 
-            ">
+            ">
 
-                {value}
+                {label}
 
-            </p>
+            </p>
 
 
 
-        </div>
+            <p className="
 
-    );
+                mt-1
+
+                truncate
+
+                text-sm
+
+                font-semibold
+
+                text-slate-700 dark:text-slate-200
+
+            ">
+
+                {value}
+
+            </p>
+
+
+
+        </div>
+
+    );
 
 }
 
@@ -2717,93 +2876,115 @@ function InfoBox({
 
 
 
+
+
+function PaymentStatusBadge({ status }) {
+    const s = (status || "unpaid").toLowerCase();
+    const map = {
+        paid:           { label: "Paid",           cls: "bg-emerald-50 text-emerald-700" },
+        partially_paid: { label: "Partial",        cls: "bg-amber-50 text-amber-700" },
+        unpaid:         { label: "Unpaid",         cls: "bg-red-50 text-red-600" },
+        pending:        { label: "Pending",        cls: "bg-blue-50 text-blue-600" },
+        overdue:        { label: "Overdue",        cls: "bg-red-100 text-red-700" },
+        failed:         { label: "Failed",         cls: "bg-slate-100 text-slate-500" },
+        expired:        { label: "Expired",        cls: "bg-slate-100 text-slate-400" },
+    };
+    const { label, cls } = map[s] || map.unpaid;
+    return (
+        <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold ${cls}`}>
+            {label}
+        </span>
+    );
+}
+
+
 function StatusBadge({
 
-    status,
+    status,
 
 }) {
 
-    const normalized =
+    const normalized =
 
-        status?.toLowerCase() ||
+        status?.toLowerCase() ||
 
-        "draft";
-
-
-
-    const className =
-
-        STATUS_STYLES[
-
-            normalized
-
-        ] ||
-
-        STATUS_STYLES.draft;
+        "draft";
 
 
 
-    const label =
+    const className =
 
-        STATUS_LABELS[
+        STATUS_STYLES[
 
-            normalized
+            normalized
 
-        ] ||
+        ] ||
 
-        normalized;
-
-
-
-    return (
-
-        <span
-
-            className={`
-
-                inline-flex
-
-                items-center
-
-                gap-1.5
-
-                rounded-full
-
-                px-2.5
-
-                py-1
-
-                text-[10px]
-
-                font-bold
-
-                ${className}
-
-            `}
-
-        >
-
-            <span className="
-
-                h-1.5
-
-                w-1.5
-
-                rounded-full
-
-                bg-current
-
-                opacity-70
-
-            " />
+        STATUS_STYLES.draft;
 
 
 
-            {label}
+    const label =
 
-        </span>
+        STATUS_LABELS[
 
-    );
+            normalized
+
+        ] ||
+
+        normalized;
+
+
+
+    return (
+
+        <span
+
+            className={`
+
+                inline-flex
+
+                items-center
+
+                gap-1.5
+
+                rounded-full
+
+                px-2.5
+
+                py-1
+
+                text-[10px]
+
+                font-bold
+
+                ${className}
+
+            `}
+
+        >
+
+            <span className="
+
+                h-1.5
+
+                w-1.5
+
+                rounded-full
+
+                bg-current
+
+                opacity-70
+
+            " />
+
+
+
+            {label}
+
+        </span>
+
+    );
 
 }
 
@@ -2825,195 +3006,195 @@ function StatusBadge({
 
 function EmptyState({
 
-    hasFilter,
+    hasFilter,
 
-    onCreate,
+    onCreate,
 
-    onClear,
+    onClear,
 
 }) {
 
-    return (
+    return (
 
-        <div className="px-5 py-14 text-center">
+        <div className="px-5 py-14 text-center">
 
 
 
-            <div className="
+            <div className="
 
-                mx-auto
+                mx-auto
 
-                flex
+                flex
 
-                h-12
+                h-12
 
-                w-12
+                w-12
 
-                items-center
+                items-center
 
-                justify-center
+                justify-center
 
-                rounded-2xl
+                rounded-2xl
 
-                bg-slate-50 dark:bg-slate-800
+                bg-slate-50 dark:bg-slate-800
 
-                text-slate-400 dark:text-slate-500
+                text-slate-400 dark:text-slate-500
 
-            ">
+            ">
 
-                {hasFilter ? (
+                {hasFilter ? (
 
-                    <SearchIcon />
+                    <SearchIcon />
 
-                ) : (
+                ) : (
 
-                    <InvoiceIcon />
+                    <InvoiceIcon />
 
-                )}
+                )}
 
-            </div>
+            </div>
 
 
 
 
 
-            <h3 className="mt-3 text-sm font-bold text-slate-900 dark:text-slate-100">
+            <h3 className="mt-3 text-sm font-bold text-slate-900 dark:text-slate-100">
 
-                {hasFilter
+                {hasFilter
 
-                    ? "No invoices found"
+                    ? "No invoices found"
 
-                    : "No invoices yet"}
+                    : "No invoices yet"}
 
-            </h3>
+            </h3>
 
 
 
 
 
-            <p className="
+            <p className="
 
-                mx-auto
+                mx-auto
 
-                mt-1.5
+                mt-1.5
 
-                max-w-sm
+                max-w-sm
 
-                text-xs
+                text-xs
 
-                leading-5
+                leading-5
 
-                text-slate-400 dark:text-slate-500
+                text-slate-400 dark:text-slate-500
 
-            ">
+            ">
 
-                {hasFilter
+                {hasFilter
 
-                    ? "Try changing your search or status filter."
+                    ? "Try changing your search or status filter."
 
-                    : "Create your first invoice to start tracking your billing."}
+                    : "Create your first invoice to start tracking your billing."}
 
-            </p>
+            </p>
 
 
 
 
 
-            {hasFilter ? (
+            {hasFilter ? (
 
-                <button
+                <button
 
-                    type="button"
+                    type="button"
 
-                    onClick={onClear}
+                    onClick={onClear}
 
-                    className="
+                    className="
 
-                        mt-4
+                        mt-4
 
-                        rounded-lg
+                        rounded-lg
 
-                        border
+                        border
 
-                        border-slate-200 dark:border-slate-700
+                        border-slate-200 dark:border-slate-700
 
-                        bg-white dark:bg-slate-900
+                        bg-white dark:bg-slate-900
 
-                        px-3.5
+                        px-3.5
 
-                        py-2
+                        py-2
 
-                        text-xs
+                        text-xs
 
-                        font-semibold
+                        font-semibold
 
-                        text-slate-700 dark:text-slate-200
+                        text-slate-700 dark:text-slate-200
 
-                        transition
+                        transition
 
-                        hover:bg-slate-50 dark:bg-slate-800
+                        hover:bg-slate-50 dark:bg-slate-800
 
-                    "
+                    "
 
-                >
+                >
 
-                    Clear Filters
+                    Clear Filters
 
-                </button>
+                </button>
 
-            ) : (
+            ) : (
 
-                <button
+                <button
 
-                    type="button"
+                    type="button"
 
-                    onClick={onCreate}
+                    onClick={onCreate}
 
-                    className="
+                    className="
 
-                        mt-4
+                        mt-4
 
-                        inline-flex
+                        inline-flex
 
-                        items-center
+                        items-center
 
-                        gap-2
+                        gap-2
 
-                        rounded-lg
+                        rounded-lg
 
-                        bg-[var(--app-accent)]
+                        bg-[var(--app-accent)]
 
-                        px-3.5
+                        px-3.5
 
-                        py-2
+                        py-2
 
-                        text-xs
+                        text-xs
 
-                        font-semibold
+                        font-semibold
 
-                        text-white
+                        text-white
 
-                        transition
+                        transition
 
-                        hover:bg-[var(--app-accent-hover)]
+                        hover:bg-[var(--app-accent-hover)]
 
-                    "
+                    "
 
-                >
+                >
 
-                    <PlusIcon />
+                    <PlusIcon />
 
-                    Create Invoice
+                    Create Invoice
 
-                </button>
+                </button>
 
-            )}
+            )}
 
 
 
-        </div>
+        </div>
 
-    );
+    );
 
 }
 
@@ -3035,151 +3216,151 @@ function EmptyState({
 
 function InvoicesLoading() {
 
-    return (
+    return (
 
-        <div className="space-y-5">
+        <div className="space-y-5">
 
 
 
-            <div className="flex items-end justify-between">
+            <div className="flex items-end justify-between">
 
 
 
-                <div className="space-y-2">
+                <div className="space-y-2">
 
 
 
-                    <div className="
+                    <div className="
 
-                        h-3
+                        h-3
 
-                        w-36
+                        w-36
 
-                        animate-pulse
+                        animate-pulse
 
-                        rounded
+                        rounded
 
-                        bg-slate-200
+                        bg-slate-200
 
-                    " />
+                    " />
 
 
 
-                    <div className="
+                    <div className="
 
-                        h-8
+                        h-8
 
-                        w-44
+                        w-44
 
-                        animate-pulse
+                        animate-pulse
 
-                        rounded-lg
+                        rounded-lg
 
-                        bg-slate-200
+                        bg-slate-200
 
-                    " />
+                    " />
 
 
 
-                    <div className="
+                    <div className="
 
-                        h-3
+                        h-3
 
-                        w-64
+                        w-64
 
-                        animate-pulse
+                        animate-pulse
 
-                        rounded
+                        rounded
 
-                        bg-slate-200
+                        bg-slate-200
 
-                    " />
+                    " />
 
 
 
-                </div>
+                </div>
 
 
 
 
 
-                <div className="
+                <div className="
 
-                    h-10
+                    h-10
 
-                    w-36
+                    w-36
 
-                    animate-pulse
+                    animate-pulse
 
-                    rounded-xl
+                    rounded-xl
 
-                    bg-slate-200
+                    bg-slate-200
 
-                " />
+                " />
 
 
 
-            </div>
+            </div>
 
 
 
 
 
-            <div className="
+            <div className="
 
-                grid
+                grid
 
-                overflow-hidden
+                overflow-hidden
 
-                rounded-2xl
+                rounded-2xl
 
-                border
+                border
 
-                border-slate-200 dark:border-slate-700
+                border-slate-200 dark:border-slate-700
 
-                bg-white dark:bg-slate-900
+                bg-white dark:bg-slate-900
 
-                sm:grid-cols-2
+                sm:grid-cols-2
 
-                xl:grid-cols-4
+                xl:grid-cols-4
 
-            ">
+            ">
 
-                <LoadingCard />
+                <LoadingCard />
 
-                <LoadingCard />
+                <LoadingCard />
 
-                <LoadingCard />
+                <LoadingCard />
 
-                <LoadingCard />
+                <LoadingCard />
 
-            </div>
+            </div>
 
 
 
 
 
-            <div className="
+            <div className="
 
-                h-80
+                h-80
 
-                animate-pulse
+                animate-pulse
 
-                rounded-2xl
+                rounded-2xl
 
-                border
+                border
 
-                border-slate-200 dark:border-slate-700
+                border-slate-200 dark:border-slate-700
 
-                bg-white dark:bg-slate-900
+                bg-white dark:bg-slate-900
 
-            " />
+            " />
 
 
 
-        </div>
+        </div>
 
-    );
+    );
 
 }
 
@@ -3189,73 +3370,73 @@ function InvoicesLoading() {
 
 function LoadingCard() {
 
-    return (
+    return (
 
-        <div className="
+        <div className="
 
-            h-28
+            h-28
 
-            border-b
+            border-b
 
-            border-slate-100 dark:border-slate-700
+            border-slate-100 dark:border-slate-700
 
-            p-5
+            p-5
 
-        ">
+        ">
 
-            <div className="
+            <div className="
 
-                h-3
+                h-3
 
-                w-24
+                w-24
 
-                animate-pulse
+                animate-pulse
 
-                rounded
+                rounded
 
-                bg-slate-200
+                bg-slate-200
 
-            " />
-
-
-
-            <div className="
-
-                mt-3
-
-                h-5
-
-                w-32
-
-                animate-pulse
-
-                rounded
-
-                bg-slate-200
-
-            " />
+            " />
 
 
 
-            <div className="
+            <div className="
 
-                mt-2
+                mt-3
 
-                h-2.5
+                h-5
 
-                w-20
+                w-32
 
-                animate-pulse
+                animate-pulse
 
-                rounded
+                rounded
 
-                bg-slate-200
+                bg-slate-200
 
-            " />
+            " />
 
-        </div>
 
-    );
+
+            <div className="
+
+                mt-2
+
+                h-2.5
+
+                w-20
+
+                animate-pulse
+
+                rounded
+
+                bg-slate-200
+
+            " />
+
+        </div>
+
+    );
 
 }
 
@@ -3277,41 +3458,41 @@ function LoadingCard() {
 
 function formatDate(value) {
 
-    if (!value) {
+    if (!value) {
 
-        return "—";
+        return "—";
 
-    }
-
-
-
-    const date = new Date(value);
+    }
 
 
 
-    if (Number.isNaN(date.getTime())) {
-
-        return "—";
-
-    }
+    const date = new Date(value);
 
 
 
-    return date.toLocaleDateString(
+    if (Number.isNaN(date.getTime())) {
 
-        "id-ID",
+        return "—";
 
-        {
+    }
 
-            day: "2-digit",
 
-            month: "short",
 
-            year: "numeric",
+    return date.toLocaleDateString(
 
-        }
+        "id-ID",
 
-    );
+        {
+
+            day: "2-digit",
+
+            month: "short",
+
+            year: "numeric",
+
+        }
+
+    );
 
 }
 
@@ -3321,13 +3502,13 @@ function formatDate(value) {
 
 function getPaymentType(invoice) {
 
-    return invoice?.payment_type ===
+    return invoice?.payment_type ===
 
-        "recurring"
+        "recurring"
 
-        ? "Recurring"
+        ? "Recurring"
 
-        : "One Time";
+        : "One Time";
 
 }
 
@@ -3349,35 +3530,35 @@ function getPaymentType(invoice) {
 
 function InvoiceAvatar() {
 
-    return (
+    return (
 
-        <div className="
+        <div className="
 
-            flex
+            flex
 
-            h-9
+            h-9
 
-            w-9
+            w-9
 
-            shrink-0
+            shrink-0
 
-            items-center
+            items-center
 
-            justify-center
+            justify-center
 
-            rounded-xl
+            rounded-xl
 
-            bg-[var(--app-accent)]
+            bg-[var(--app-accent)]
 
-            text-white
+            text-white
 
-        ">
+        ">
 
-            <InvoiceIcon />
+            <InvoiceIcon />
 
-        </div>
+        </div>
 
-    );
+    );
 
 }
 
@@ -3399,35 +3580,35 @@ function InvoiceAvatar() {
 
 function PlusIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            width="15"
+            width="15"
 
-            height="15"
+            height="15"
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="2"
+            strokeWidth="2"
 
-            strokeLinecap="round"
+            strokeLinecap="round"
 
-            strokeLinejoin="round"
+            strokeLinejoin="round"
 
-        >
+        >
 
-            <path d="M12 5v14" />
+            <path d="M12 5v14" />
 
-            <path d="M5 12h14" />
+            <path d="M5 12h14" />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -3437,39 +3618,39 @@ function PlusIcon() {
 
 function InvoiceIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            width="17"
+            width="17"
 
-            height="17"
+            height="17"
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="1.8"
+            strokeWidth="1.8"
 
-            strokeLinecap="round"
+            strokeLinecap="round"
 
-            strokeLinejoin="round"
+            strokeLinejoin="round"
 
-        >
+        >
 
-            <path d="M6 3h12v18H6z" />
+            <path d="M6 3h12v18H6z" />
 
-            <path d="M9 7h6" />
+            <path d="M9 7h6" />
 
-            <path d="M9 11h6" />
+            <path d="M9 11h6" />
 
-            <path d="M9 15h4" />
+            <path d="M9 15h4" />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -3479,63 +3660,63 @@ function InvoiceIcon() {
 
 function MoneyIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            width="17"
+            width="17"
 
-            height="17"
+            height="17"
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="1.8"
+            strokeWidth="1.8"
 
-            strokeLinecap="round"
+            strokeLinecap="round"
 
-            strokeLinejoin="round"
+            strokeLinejoin="round"
 
-        >
+        >
 
-            <rect
+            <rect
 
-                x="3"
+                x="3"
 
-                y="6"
+                y="6"
 
-                width="18"
+                width="18"
 
-                height="12"
+                height="12"
 
-                rx="2"
+                rx="2"
 
-            />
-
-
-
-            <circle
-
-                cx="12"
-
-                cy="12"
-
-                r="3"
-
-            />
+            />
 
 
 
-            <path d="M7 9h.01" />
+            <circle
 
-            <path d="M17 15h.01" />
+                cx="12"
 
-        </svg>
+                cy="12"
 
-    );
+                r="3"
+
+            />
+
+
+
+            <path d="M7 9h.01" />
+
+            <path d="M17 15h.01" />
+
+        </svg>
+
+    );
 
 }
 
@@ -3545,45 +3726,45 @@ function MoneyIcon() {
 
 function CheckIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            width="17"
+            width="17"
 
-            height="17"
+            height="17"
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="1.8"
+            strokeWidth="1.8"
 
-            strokeLinecap="round"
+            strokeLinecap="round"
 
-            strokeLinejoin="round"
+            strokeLinejoin="round"
 
-        >
+        >
 
-            <circle
+            <circle
 
-                cx="12"
+                cx="12"
 
-                cy="12"
+                cy="12"
 
-                r="8"
+                r="8"
 
-            />
+            />
 
 
 
-            <path d="m8.5 12 2.3 2.3 4.7-5" />
+            <path d="m8.5 12 2.3 2.3 4.7-5" />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -3593,45 +3774,45 @@ function CheckIcon() {
 
 function ClockIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            width="17"
+            width="17"
 
-            height="17"
+            height="17"
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="1.8"
+            strokeWidth="1.8"
 
-            strokeLinecap="round"
+            strokeLinecap="round"
 
-            strokeLinejoin="round"
+            strokeLinejoin="round"
 
-        >
+        >
 
-            <circle
+            <circle
 
-                cx="12"
+                cx="12"
 
-                cy="12"
+                cy="12"
 
-                r="8"
+                r="8"
 
-            />
+            />
 
 
 
-            <path d="M12 8v4l2.5 2" />
+            <path d="M12 8v4l2.5 2" />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -3641,45 +3822,45 @@ function ClockIcon() {
 
 function SearchIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            width="16"
+            width="16"
 
-            height="16"
+            height="16"
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="1.8"
+            strokeWidth="1.8"
 
-            strokeLinecap="round"
+            strokeLinecap="round"
 
-            strokeLinejoin="round"
+            strokeLinejoin="round"
 
-        >
+        >
 
-            <circle
+            <circle
 
-                cx="11"
+                cx="11"
 
-                cy="11"
+                cy="11"
 
-                r="6.5"
+                r="6.5"
 
-            />
+            />
 
 
 
-            <path d="M16 16l4 4" />
+            <path d="M16 16l4 4" />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -3689,45 +3870,45 @@ function SearchIcon() {
 
 function ViewIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            width="13"
+            width="13"
 
-            height="13"
+            height="13"
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="1.8"
+            strokeWidth="1.8"
 
-            strokeLinecap="round"
+            strokeLinecap="round"
 
-            strokeLinejoin="round"
+            strokeLinejoin="round"
 
-        >
+        >
 
-            <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" />
+            <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" />
 
 
 
-            <circle
+            <circle
 
-                cx="12"
+                cx="12"
 
-                cy="12"
+                cy="12"
 
-                r="2.5"
+                r="2.5"
 
-            />
+            />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -3737,41 +3918,41 @@ function ViewIcon() {
 
 function DeleteIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            width="13"
+            width="13"
 
-            height="13"
+            height="13"
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="1.8"
+            strokeWidth="1.8"
 
-            strokeLinecap="round"
+            strokeLinecap="round"
 
-            strokeLinejoin="round"
+            strokeLinejoin="round"
 
-        >
+        >
 
-            <path d="M3 6h18" />
+            <path d="M3 6h18" />
 
-            <path d="M8 6V4h8v2" />
+            <path d="M8 6V4h8v2" />
 
-            <path d="M19 6l-1 15H6L5 6" />
+            <path d="M19 6l-1 15H6L5 6" />
 
-            <path d="M10 11v6" />
+            <path d="M10 11v6" />
 
-            <path d="M14 11v6" />
+            <path d="M14 11v6" />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }
 
@@ -3781,36 +3962,36 @@ function DeleteIcon() {
 
 function AlertIcon() {
 
-    return (
+    return (
 
-        <svg
+        <svg
 
-            width="17"
+            width="17"
 
-            height="17"
+            height="17"
 
-            viewBox="0 0 24 24"
+            viewBox="0 0 24 24"
 
-            fill="none"
+            fill="none"
 
-            stroke="currentColor"
+            stroke="currentColor"
 
-            strokeWidth="1.8"
+            strokeWidth="1.8"
 
-            strokeLinecap="round"
+            strokeLinecap="round"
 
-            strokeLinejoin="round"
+            strokeLinejoin="round"
 
-        >
+        >
 
-            <path d="M12 4v9" />
+            <path d="M12 4v9" />
 
-            <path d="M12 17.5v.5" />
+            <path d="M12 17.5v.5" />
 
-            <path d="M10.3 3.5 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.5a2 2 0 0 0-3.4 0Z" />
+            <path d="M10.3 3.5 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.5a2 2 0 0 0-3.4 0Z" />
 
-        </svg>
+        </svg>
 
-    );
+    );
 
 }

@@ -1,12 +1,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
+import UpgradeModal from "../../components/UpgradeModal";
 
 import {
   TEMPLATES,
   CATEGORIES,
-  DEFAULT_CONFIG,
   InvoiceTemplatePreview,
+  buildTemplateConfig,
 } from "../../components/invoice/TemplateStep";
 
 export default function Templates() {
@@ -15,6 +17,13 @@ export default function Templates() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [selectedTemplate, setSelectedTemplate] = useState(null);
+  const { user } = useAuth();
+  const isProUser = Boolean(
+    user?.role === "admin" ||
+    user?.subscription?.plan?.slug === "pro" ||
+    user?.subscription?.plan?.features?.all_templates
+  );
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   const filteredTemplates = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -33,21 +42,16 @@ export default function Templates() {
   }, [search, category]);
 
   function getPreviewConfig(template) {
-    return {
-      ...DEFAULT_CONFIG,
-      template_id: template.id,
-      template_name: template.name,
-      template_category: template.category,
-      template_type: template.type,
-      header_color: template.primary,
-      accent_color: template.accent,
-      text_color: template.primary,
-      table_color: template.accent,
-    };
+    return buildTemplateConfig(template);
   }
 
   function useTemplate() {
     if (!selectedTemplate) return;
+
+    if (selectedTemplate.id > 2 && !isProUser) {
+      setShowUpgradeModal(true);
+      return;
+    }
 
     navigate("/invoices/create", {
       state: {
@@ -201,6 +205,12 @@ export default function Templates() {
                   </div>
                 </div>
 
+                <span className={`absolute top-3 left-3 z-10 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white shadow-xs ${
+                  template.id > 2 ? "bg-amber-500" : "bg-emerald-600"
+                }`}>
+                  {template.id > 2 ? "PRO" : "FREE"}
+                </span>
+
                 <span className="templates-number">
                   {String(template.id).padStart(2, "0")}
                 </span>
@@ -348,6 +358,12 @@ export default function Templates() {
           </section>
         </div>
       )}
+      <UpgradeModal
+        open={showUpgradeModal}
+        onClose={() => setShowUpgradeModal(false)}
+        feature="templates"
+        limit={2}
+      />
     </div>
   );
 }

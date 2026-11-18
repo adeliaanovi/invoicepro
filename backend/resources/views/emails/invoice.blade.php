@@ -117,6 +117,13 @@
                     </tr>
                 </table>
 
+                @if (!empty($isOneDayDeadline))
+                    <div style="background-color: #fffbeb; border: 1px solid #fef3c7; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 13px; color: #92400e; line-height: 1.5;">
+                        <strong style="color: #b45309; display: block; margin-bottom: 2px;">Perhatian: Batas Waktu Pembayaran 1 Hari</strong>
+                        Batas waktu pembayaran untuk invoice ini adalah <strong>1 hari</strong> (Jatuh tempo: <strong>{{ $formattedDueDate ?? ($invoice->due_date ? \Carbon\Carbon::parse($invoice->due_date)->translatedFormat('d F Y') : '-') }}</strong>). Mohon segera menyelesaikan pembayaran Anda sebelum tanggal jatuh tempo.
+                    </div>
+                @endif
+
                 <!-- Meta Details (Billed To & Invoice Info) -->
                 <table cellpadding="0" cellspacing="0" border="0" class="info-table">
                     <tr>
@@ -135,7 +142,7 @@
                             <div style="font-size: 13px; line-height: 1.6;">
                                 <span style="color: #64748b;">No. Invoice:</span> <strong style="color: #0f172a;">#{{ $invoice->invoice_number }}</strong><br>
                                 <span style="color: #64748b;">Tgl Terbit:</span> <span style="color: #334155;">{{ $invoice->issue_date ? \Carbon\Carbon::parse($invoice->issue_date)->translatedFormat('d M Y') : '-' }}</span><br>
-                                <span style="color: #64748b;">Jatuh Tempo:</span> <span style="color: #334155;">{{ $invoice->due_date ? \Carbon\Carbon::parse($invoice->due_date)->translatedFormat('d M Y') : '-' }}</span>
+                                <span style="color: #64748b;">Jatuh Tempo:</span> <strong style="color: {{ !empty($isOneDayDeadline) ? '#dc2626' : '#334155' }};">{{ $formattedDueDate ?? ($invoice->due_date ? \Carbon\Carbon::parse($invoice->due_date)->translatedFormat('d M Y') : '-') }}</strong>@if (!empty($isOneDayDeadline)) <span style="display: inline-block; background-color: #fee2e2; color: #991b1b; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-left: 4px;">1 Hari</span>@endif
                             </div>
                         </td>
                     </tr>
@@ -208,16 +215,6 @@
                     </tr>
                 </table>
 
-                <!-- CTA Bayar Midtrans jika ada -->
-                @if (!empty($paymentUrl))
-                    <div style="text-align: center; margin-top: 28px; padding: 18px; background-color: #eff6ff; border-radius: 8px; border: 1px dashed #93c5fd;">
-                        <p style="margin: 0 0 6px 0; font-size: 14px; font-weight: 600; color: #1e40af;">Pembayaran Online Otomatis</p>
-                        <p style="margin: 0 0 12px 0; font-size: 13px; color: #3b82f6;">Klik tombol di bawah ini untuk membayar via Midtrans (Transfer Bank, QRIS, Kartu Kredit, atau e-Wallet):</p>
-                        <a href="{{ $paymentUrl }}" target="_blank" rel="noopener noreferrer" class="pay-button">
-                            Bayar Sekarang ({{ $formattedTotal }}) &rarr;
-                        </a>
-                    </div>
-                @endif
 
                 <!-- Rekening Bank jika tersedia -->
                 @if (!empty($bankDetails) && !empty($bankDetails['bank_account_number']))
@@ -243,6 +240,37 @@
                                 </tr>
                             @endif
                         </table>
+                    </div>
+                @endif
+
+                <!-- Tombol Pembayaran Invoice -->
+                @if (!empty($paymentUrl))
+                    <div style="text-align: center; margin-top: 24px; margin-bottom: 20px;">
+
+                        <a href="{{ $paymentUrl }}"
+                        target="_blank"
+                        style="
+                                display: inline-block;
+                                background-color: #2563eb;
+                                color: #ffffff;
+                                text-decoration: none;
+                                padding: 14px 28px;
+                                border-radius: 8px;
+                                font-size: 14px;
+                                font-weight: 700;
+                        ">
+                            Bayar Invoice Sekarang
+                        </a>
+
+                        <p style="
+                            font-size: 12px;
+                            color: #64748b;
+                            margin-top: 12px;
+                        ">
+                            Klik tombol di atas untuk melihat status pembayaran
+                            dan mengunggah bukti transfer Anda.
+                        </p>
+
                     </div>
                 @endif
 

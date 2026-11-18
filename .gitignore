@@ -19,3 +19,14 @@
 .DS_Store
 Thumbs.db
 /node_modules/
+
+# Database backups
+/backups/
+
+# Laravel uploaded files and storage junction
+/backend/public/storage/
+/backend/storage/app/public/
+
+# Temporary backup files
+*.backup*
+*.bak

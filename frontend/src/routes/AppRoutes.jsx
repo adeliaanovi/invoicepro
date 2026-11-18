@@ -37,6 +37,10 @@ import AdminPayments from "../pages/AdminPayments";
 import AdminPlans from "../pages/AdminPlans";
 import AdminSubscriptions from "../pages/AdminSubscriptions";
 
+//customer pages
+import PaymentFinish from "../pages/PaymentFinish";
+import PaymentHistory from "../pages/PaymentHistory";
+
 export default function AppRoutes() {
   return (
     <BrowserRouter>
@@ -106,6 +110,11 @@ export default function AppRoutes() {
           />
         </Route>
 
+        <Route
+          path="/payment/finish"
+          element={<PaymentFinish />}
+      />
+
         {/* USER PROTECTED ROUTES */}
         <Route
           element={
@@ -117,6 +126,11 @@ export default function AppRoutes() {
           <Route
             path="/dashboard"
             element={<Dashboard />}
+          />
+
+          <Route
+            path="/payments"
+            element={<PaymentHistory />}
           />
 
           <Route
@@ -136,6 +150,11 @@ export default function AppRoutes() {
 
           <Route
             path="/invoices/create"
+            element={<CreateInvoice />}
+          />
+
+          <Route
+            path="/invoices/:id/edit"
             element={<CreateInvoice />}
           />
 

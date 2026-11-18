@@ -15,6 +15,8 @@ export default function Dashboard() {
     total_customers: 0,
     total_products: 0,
     revenue: 0,
+    outstanding_amount: 0,
+    outstanding_count: 0,
     recent_invoices: [],
   });
 
@@ -33,6 +35,8 @@ export default function Dashboard() {
         total_customers: stats.total_customers || 0,
         total_products: stats.total_products || 0,
         revenue: stats.revenue || 0,
+        outstanding_amount: stats.outstanding_amount || 0,
+        outstanding_count: stats.outstanding_count || 0,
         recent_invoices: data.recent_invoices || [],
       });
     } catch (error) {
@@ -88,7 +92,7 @@ export default function Dashboard() {
       </section>
 
       {/* STATISTICS */}
-      <section className="dashboard-stat-grid grid grid-cols-2 overflow-hidden rounded-xl border sm:grid-cols-4">
+      <section className="dashboard-stat-grid grid grid-cols-2 overflow-hidden rounded-xl border sm:grid-cols-3 lg:grid-cols-5">
         <StatCard
           icon={<InvoiceIcon />}
           label="Invoices"
@@ -96,6 +100,24 @@ export default function Dashboard() {
           description="Total created"
           accent="primary"
           onClick={() => navigate("/invoices")}
+        />
+
+        <StatCard
+          icon={<ClockIcon />}
+          label="Outstanding"
+          value={formatRupiah(dashboard.outstanding_amount)}
+          description={dashboard.outstanding_count + " unpaid / partial"}
+          accent="warning"
+          onClick={() => navigate("/invoices?payment_status=unpaid")}
+        />
+
+        <StatCard
+          icon={<RevenueIcon />}
+          label="Payments received"
+          value={formatRupiah(dashboard.revenue)}
+          description="Confirmed manual + online"
+          accent="revenue"
+          onClick={() => navigate("/payments")}
         />
 
         <StatCard
@@ -114,14 +136,6 @@ export default function Dashboard() {
           description="Products & services"
           accent="neutral"
           onClick={() => navigate("/products")}
-        />
-
-        <StatCard
-          icon={<RevenueIcon />}
-          label="Revenue"
-          value={formatRupiah(dashboard.revenue)}
-          description="From paid invoices"
-          accent="revenue"
         />
       </section>
 
@@ -198,6 +212,14 @@ function StatCard({
       description: "dashboard-muted",
     },
 
+    warning: {
+      wrapper: "dashboard-stat-neutral",
+      iconWrap: "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400",
+      label: "dashboard-muted",
+      value: "text-rose-600 dark:text-rose-400",
+      description: "dashboard-muted",
+    },
+
     neutral: {
       wrapper: "dashboard-stat-neutral",
       iconWrap: "dashboard-accent-icon",
@@ -235,14 +257,14 @@ function StatCard({
         </p>
 
         <p
-          className={`mt-0.5 truncate text-base font-semibold tracking-tight ${style.value}`}
+          className={`mt-0.5 whitespace-nowrap text-sm font-semibold tracking-tight sm:text-base ${style.value}`}
         >
           {value}
         </p>
       </div>
 
       <p
-        className={`hidden text-[9px] xl:block ${style.description}`}
+        className={`hidden max-w-[42%] truncate text-[9px] 2xl:block ${style.description}`}
       >
         {description}
       </p>
@@ -383,6 +405,24 @@ function ChevronIcon() {
       strokeLinejoin="round"
     >
       <path d="M9 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
     </svg>
   );
 }

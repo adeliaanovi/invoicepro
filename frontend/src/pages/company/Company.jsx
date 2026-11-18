@@ -4,6 +4,7 @@ import {
     createCompanyProfile,
     updateCompanyProfile,
     uploadCompanyLogo,
+    deleteCompanyLogo,
     uploadCompanySignature,
     getCompanySignatureImage,
     deleteCompanyProfile,
@@ -460,6 +461,35 @@ useEffect(() => {
         } finally { setUploadingLogo(false); }
     };
 
+    const handleRemoveLogo = async () => {
+        if (pendingLogo) {
+            setPendingLogo(null);
+            setForm((prev) => ({ ...prev, logo_url: "" }));
+            setLogoError(false);
+            showToast("Logo Dibatalkan", "Pilihan logo baru telah dibatalkan.");
+            return;
+        }
+
+        if (!form.logo_url) return;
+
+        setUploadingLogo(true);
+        try {
+            await deleteCompanyLogo();
+            setForm((prev) => ({ ...prev, logo_url: "" }));
+            setLogoError(false);
+            showToast("Logo Berhasil Dihapus", "Logo perusahaan berhasil dihapus.");
+        } catch (error) {
+            setAlert({
+                open: true,
+                type: "error",
+                title: "Gagal menghapus logo",
+                message: error.response?.data?.message || "Terjadi kesalahan saat menghapus logo.",
+            });
+        } finally {
+            setUploadingLogo(false);
+        }
+    };
+
     const handleSignatureFile = async (file) => {
     if (!file) return;
 
@@ -670,6 +700,16 @@ useEffect(() => {
                             <p className="mt-1.5 w-20 text-center text-[11px] text-slate-400">
                                 PNG/JPG, max 2MB
                             </p>
+                            {form.logo_url && (
+                                <button
+                                    type="button"
+                                    onClick={handleRemoveLogo}
+                                    disabled={uploadingLogo}
+                                    className="mt-1 block w-20 text-center text-[11px] font-medium text-red-500 hover:text-red-700 disabled:opacity-50"
+                                >
+                                    Hapus
+                                </button>
+                            )}
                         </div>
                         <div className="grid flex-1 grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
                             <Field

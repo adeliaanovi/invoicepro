@@ -21,6 +21,82 @@ use Illuminate\Validation\ValidationException;
 class AuthController extends Controller
 {
     /**
+     * Memastikan user memiliki subscription aktif.
+     * Jika belum ada, otomatis buatkan subscription paket Free secara idempotent di dalam transaction.
+     */
+    private function ensureActiveSubscription(User $user): Subscription
+    {
+        $existing = Subscription::where('user_id', $user->id)
+            ->where('status', 'active')
+            ->where(function ($query) {
+                $query->whereNull('ends_at')
+                    ->orWhere('ends_at', '>', now());
+            })
+            ->lockForUpdate()
+            ->latest()
+            ->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
+        $freePlan = Plan::where('slug', 'free')
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        return Subscription::create([
+            'user_id' => $user->id,
+            'plan_id' => $freePlan->id,
+            'status' => 'active',
+            'starts_at' => now(),
+            'ends_at' => null,
+        ]);
+    }
+
+    /**
+     * Mengambil data user beserta subscription aktif.
+     */
+    private function userWithSubscription(User $user): array
+    {
+        $subscription = $user->subscriptions()
+            ->where('status', 'active')
+            ->where(function ($query) {
+                $query->whereNull('ends_at')
+                    ->orWhere('ends_at', '>', now());
+            })
+            ->with('plan')
+            ->latest()
+            ->first();
+
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+            'avatar' => $user->avatar,
+
+            'subscription' => $subscription ? [
+                'status' => $subscription->status,
+                'starts_at' => $subscription->starts_at,
+                'ends_at' => $subscription->ends_at,
+
+                'plan' => $subscription->plan ? [
+                    'id' => $subscription->plan->id,
+                    'name' => $subscription->plan->name,
+                    'slug' => $subscription->plan->slug,
+                    'price' => $subscription->plan->price,
+                    'billing_cycle' => $subscription->plan->billing_cycle,
+                    'max_invoices' => $subscription->plan->max_invoices,
+                    'max_products' => $subscription->plan->max_products,
+                    'max_customers' => $subscription->plan->max_customers,
+                    'template_limit' => $subscription->plan->template_limit,
+                    'features' => $subscription->plan->features,
+                ] : null,
+            ] : null,
+        ];
+    }
+
+    /**
      * Register user baru.
      */
     public function register(Request $request): JsonResponse
@@ -38,17 +114,7 @@ class AuthController extends Controller
                 'password' => $validated['password'],
             ]);
 
-            $freePlan = Plan::where('slug', 'free')
-                ->where('is_active', true)
-                ->firstOrFail();
-
-            Subscription::create([
-                'user_id' => $user->id,
-                'plan_id' => $freePlan->id,
-                'status' => 'active',
-                'starts_at' => now(),
-                'ends_at' => null,
-            ]);
+            $this->ensureActiveSubscription($user);
 
             return $user;
         });
@@ -57,7 +123,7 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Registration successful.',
-            'user' => $user,
+            'user' => $this->userWithSubscription($user),
             'token' => $token,
         ], 201);
     }
@@ -80,14 +146,18 @@ class AuthController extends Controller
             ]);
         }
 
-        // Hapus token lama agar tidak menumpuk.
+        // Pastikan user memiliki subscription aktif secara atomic
+        DB::transaction(function () use ($user) {
+            $this->ensureActiveSubscription($user);
+        });
+
         $user->tokens()->delete();
 
         $token = $user->createToken('auth-token')->plainTextToken;
 
         return response()->json([
             'message' => 'Login successful.',
-            'user' => $user,
+            'user' => $this->userWithSubscription($user),
             'token' => $token,
         ]);
     }
@@ -110,7 +180,9 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         return response()->json([
-            'user' => $request->user(),
+            'user' => $this->userWithSubscription(
+                $request->user()
+            ),
         ]);
     }
 
@@ -218,6 +290,8 @@ class AuthController extends Controller
                 $hasGoogleIdColumn = Schema::hasColumn('users', 'google_id');
                 $hasAvatarColumn = Schema::hasColumn('users', 'avatar');
 
+                $targetUser = null;
+
                 // 1. Cek berdasarkan google_id
                 if ($googleId && $hasGoogleIdColumn) {
                     $existingByGoogle = User::where('google_id', $googleId)->first();
@@ -231,65 +305,57 @@ class AuthController extends Controller
                         }
 
                         $existingByGoogle->update($updates);
-                        return $existingByGoogle;
+                        $targetUser = $existingByGoogle;
                     }
                 }
 
                 // 2. Cek berdasarkan email
-                $existingByEmail = User::where('email', $email)->first();
-                if ($existingByEmail) {
-                    $updates = [];
+                if (!$targetUser) {
+                    $existingByEmail = User::where('email', $email)->first();
+                    if ($existingByEmail) {
+                        $updates = [];
+
+                        if ($hasGoogleIdColumn) {
+                            $updates['google_id'] = $googleId ?: $existingByEmail->google_id;
+                        }
+
+                        if ($hasAvatarColumn) {
+                            $updates['avatar'] = $avatar ?: $existingByEmail->avatar;
+                        }
+
+                        if ($updates) {
+                            $existingByEmail->update($updates);
+                        }
+
+                        $targetUser = $existingByEmail;
+                    }
+                }
+
+                // 3. User baru jika belum ditemukan
+                if (!$targetUser) {
+                    $newUserData = [
+                        'name' => $name,
+                        'email' => $email,
+                        'password' => Hash::make(Str::random(32)),
+                        'role' => 'user',
+                        'email_verified_at' => now(),
+                    ];
 
                     if ($hasGoogleIdColumn) {
-                        $updates['google_id'] = $googleId ?: $existingByEmail->google_id;
+                        $newUserData['google_id'] = $googleId;
                     }
 
                     if ($hasAvatarColumn) {
-                        $updates['avatar'] = $avatar ?: $existingByEmail->avatar;
+                        $newUserData['avatar'] = $avatar;
                     }
 
-                    if ($updates) {
-                        $existingByEmail->update($updates);
-                    }
-
-                    return $existingByEmail;
+                    $targetUser = User::create($newUserData);
                 }
 
-                // 3. User baru: buat random hashed password sesuai instruksi
-                $newUserData = [
-                    'name' => $name,
-                    'email' => $email,
-                    'password' => Hash::make(Str::random(32)),
-                    'role' => 'user',
-                    'email_verified_at' => now(),
-                ];
+                // Pastikan user memiliki subscription aktif secara atomic
+                $this->ensureActiveSubscription($targetUser);
 
-                if ($hasGoogleIdColumn) {
-                    $newUserData['google_id'] = $googleId;
-                }
-
-                if ($hasAvatarColumn) {
-                    $newUserData['avatar'] = $avatar;
-                }
-
-                $newUser = User::create($newUserData);
-
-                // Berikan Free Plan default
-                $freePlan = Plan::where('slug', 'free')
-                    ->where('is_active', true)
-                    ->first();
-
-                if ($freePlan) {
-                    Subscription::create([
-                        'user_id' => $newUser->id,
-                        'plan_id' => $freePlan->id,
-                        'status' => 'active',
-                        'starts_at' => now(),
-                        'ends_at' => null,
-                    ]);
-                }
-
-                return $newUser;
+                return $targetUser;
             });
 
             // Hapus token lama agar tidak menumpuk
@@ -299,13 +365,9 @@ class AuthController extends Controller
             $token = $user->createToken('auth-token')->plainTextToken;
 
             // Data user untuk frontend
-            $payload = urlencode(json_encode([
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'role' => $user->role,
-                'avatar' => $user->avatar,
-            ]));
+            $payload = urlencode(json_encode(
+                $this->userWithSubscription($user)
+            ));
 
             return redirect()->away("{$frontendUrl}/auth/google/callback?token={$token}&user={$payload}");
 
