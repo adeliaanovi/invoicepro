@@ -7,4 +7,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  preview: {
+    allowedHosts: ['frontend-production-1960b0f0.up.railway.app'],
+  },
 })
