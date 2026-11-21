@@ -74,9 +74,16 @@ class DashboardController extends Controller
             ->latest()
             ->first();
 
-        // Lima invoice terbaru
+                // Lima invoice terbaru dengan data minimal untuk Dashboard
         $recentInvoices = $user->invoices()
-            ->with('customer')
+            ->select([
+                'id',
+                'customer_id',
+                'invoice_number',
+                'total',
+                'status',
+            ])
+            ->with('customer:id,name')
             ->latest()
             ->limit(5)
             ->get();
