@@ -34,6 +34,8 @@ class MidtransService
         Config::$isProduction = config('midtrans.is_production');
         Config::$isSanitized  = true;
         Config::$is3ds        = true;
+
+        Config::$overrideNotifUrl = config('midtrans.notification_url');
     }
 
     public function createTransaction(
