@@ -34,3 +34,11 @@ Schedule::command('app:send-payment-reminders')
     ->onFailure(function () {
         Log::error('[Scheduler] app:send-payment-reminders failed.');
     });
+// Reconcile pending Midtrans subscription payments every 5 minutes.
+Schedule::command('app:reconcile-midtrans-subscriptions --limit=50')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/scheduler-midtrans.log'))
+    ->onFailure(function () {
+        Log::error('[Scheduler] Midtrans subscription reconciliation failed.');
+    });

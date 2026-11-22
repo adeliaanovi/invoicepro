@@ -228,7 +228,13 @@ if ($isSuccess && $paymentWasSuccessful && $resourceAlreadyProcessed) {
     return 'already_settled';
 }
             if ($isSuccess) {
-                $paidAt = $lockedPayment->paid_at ?? now();
+               $settlementTime = $notification->settlement_time
+    ?? $notification->transaction_time
+    ?? null;
+
+$paidAt = $settlementTime
+    ? \Carbon\Carbon::parse($settlementTime, 'Asia/Jakarta')->utc()
+    : ($lockedPayment->paid_at ?? now());
 
                 $lockedPayment->update([
                     'status' => 'settlement',
