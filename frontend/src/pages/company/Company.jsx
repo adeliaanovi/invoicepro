@@ -601,7 +601,7 @@ useEffect(() => {
         );
     }
     return (
-        <div className="mx-auto max-w-3xl px-4 py-10 md:px-8">
+       <div className="products-page space-y-6">
             {/* PAGE HEADER */}
             <div className="mb-6">
                 <p className="text-sm font-medium text-slate-500">

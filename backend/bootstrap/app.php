@@ -16,12 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
     ->withMiddleware(function (Middleware $middleware) {
 
-    // Pastikan CORS berjalan untuk request dari frontend Railway.
-    $middleware->prepend(
-        \Illuminate\Http\Middleware\HandleCors::class
-    );
-
-    $middleware->redirectGuestsTo(function () {
+        $middleware->redirectGuestsTo(function () {
         return null;
     });
 

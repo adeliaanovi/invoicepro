@@ -274,7 +274,7 @@ export default function Subscription() {
                             <p className="mt-1 text-sm text-slate-500">
                                 {formatPrice(currentPlan.price)}
                                 {currentPlan.billing_cycle ? ` / ${currentPlan.billing_cycle === "monthly" ? "bulan" : currentPlan.billing_cycle}` : ""}
-                                {activeSub?.starts_at ? ` â€¢ Aktif sejak ${new Date(activeSub.starts_at).toLocaleDateString("id-ID", { year: "numeric", month: "long", day: "numeric" })}` : ""}
+                                {activeSub?.starts_at ? ` · Aktif sejak ${new Date(activeSub.starts_at).toLocaleDateString("id-ID", { year: "numeric", month: "long", day: "numeric" })}` : ""}
                             </p>
                         </div>
 
