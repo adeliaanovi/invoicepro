@@ -100,8 +100,10 @@ class OnlineInvoicePaymentService
                 ->whereIn('status', ['settlement', 'capture'])
                 ->sum('amount');
 
-            $remaining = max(0, round((float) $lockedInvoice->total - $totalPaid, 2));
-
+                       $remaining = max(
+                0,
+                (int) round((float) $lockedInvoice->total - $totalPaid)
+            );
             if ($remaining <= 0) {
                 throw ValidationException::withMessages([
                     'invoice' => ['Invoice sudah lunas.'],

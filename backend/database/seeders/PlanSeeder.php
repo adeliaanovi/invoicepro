@@ -47,6 +47,7 @@ class PlanSeeder extends Seeder
                     'pdf_export' => true,
                     'all_templates' => true,
                     'financial_report' => true,
+                    'online_payment' => true,
                 ],
                 'is_active' => true,
             ]

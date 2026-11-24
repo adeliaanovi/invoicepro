@@ -151,7 +151,6 @@ class AuthController extends Controller
             $this->ensureActiveSubscription($user);
         });
 
-        $user->tokens()->delete();
 
         $token = $user->createToken('auth-token')->plainTextToken;
 
@@ -357,9 +356,6 @@ class AuthController extends Controller
 
                 return $targetUser;
             });
-
-            // Hapus token lama agar tidak menumpuk
-            $user->tokens()->delete();
 
             // Buat token Sanctum baru
             $token = $user->createToken('auth-token')->plainTextToken;

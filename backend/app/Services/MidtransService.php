@@ -77,6 +77,14 @@ class MidtransService
                 ? $finishUrl . '&status=error'
                 : $frontendUrl . '/payment/finish?status=error&order_id=' . urlencode($orderId))
             : $frontendUrl . '/subscription?status=error&order_id=' . urlencode($orderId);
+        // IDR tidak menggunakan pecahan sen.
+        $amount = (int) round($amount);
+
+        if ($amount <= 0) {
+            throw new \InvalidArgumentException(
+                'Nominal transaksi harus lebih besar dari nol.'
+            );
+        }
 
         $params = [
             'transaction_details' => [
