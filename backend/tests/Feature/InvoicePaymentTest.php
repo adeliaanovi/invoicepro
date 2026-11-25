@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\InvoiceReminder;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
@@ -64,6 +65,11 @@ class InvoicePaymentTest extends TestCase
         Sanctum::actingAs($this->user);
 
         $invoice = $this->createInvoice(['total' => 500000, 'status' => 'sent']);
+        $this->assertGreaterThan(
+    0,
+    $invoice->reminders()->where('status', 'pending')->count(),
+    'Invoice harus memiliki reminder pending sebelum pelunasan.'
+);
 
         $response = $this->postJson("/api/invoices/{$invoice->id}/payments/manual", [
             'amount'         => 500000,
@@ -84,13 +90,21 @@ class InvoicePaymentTest extends TestCase
         // Document Status HARUS TETAP 'sent' - TIDAK berubah menjadi 'paid'
         $this->assertEquals('sent', $invoice->status);
         $this->assertEquals(0, $invoice->balance_due);
+
     }
 
     public function test_manual_payment_partial_document_status_stays_sent(): void
     {
         Sanctum::actingAs($this->user);
 
-        $invoice = $this->createInvoice(['total' => 1000000, 'status' => 'sent']);
+       $invoice = $this->createInvoice(['total' => 1000000, 'status' => 'sent']);
+
+$pendingReminderCount = $invoice->reminders()
+    ->where('status', 'pending')
+    ->count();
+
+$this->assertGreaterThan(0, $pendingReminderCount);
+        // Buat reminder pending untuk menguji bahwa cicilan tidak membatalkannya.
 
         $response = $this->postJson("/api/invoices/{$invoice->id}/payments/manual", [
             'amount'         => 400000,
@@ -106,6 +120,11 @@ class InvoicePaymentTest extends TestCase
         // Document Status tetap 'sent'
         $this->assertEquals('sent', $invoice->status);
         $this->assertEquals(600000, $invoice->balance_due);
+       $this->assertSame(
+    $pendingReminderCount,
+    $invoice->reminders()->where('status', 'pending')->count(),
+    'Semua reminder pending harus tetap ada setelah pembayaran parsial.'
+);
     }
 
     public function test_multiple_partial_payments_until_fully_paid_document_stays_sent(): void

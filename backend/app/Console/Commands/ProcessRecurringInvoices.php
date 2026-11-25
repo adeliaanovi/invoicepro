@@ -145,21 +145,67 @@ if (!$hasActivePro) {
 
     return 'skipped';
 }
+                // Lewati periode yang sudah lewat, tetapi tetap proses jika jatuh tempo hari ini.
+                $nextPaymentDate = $schedule->next_payment_date->copy();
 
-                        $issueDate = $schedule->next_payment_date->copy();
+                if ($nextPaymentDate->lt($today)) {
+                    $anchorDate = $schedule->start_date->copy();
 
-                        // Jangan membuat invoice melewati end_date.
-                        if (
-                            $schedule->end_date &&
-                            $issueDate->gt($schedule->end_date)
-                        ) {
-                            $schedule->update([
-                                'status' => 'completed',
-                            ]);
+                    $periodNumber = $this->getNextPeriodNumber(
+                        $anchorDate,
+                        $nextPaymentDate,
+                        $schedule->interval
+                    );
 
-                            return 'skipped';
-                        }
+                    $nextPaymentDate = $this->nextDate(
+                        $anchorDate,
+                        $schedule->interval,
+                        $periodNumber
+                    );
 
+                    while ($nextPaymentDate->lt($today)) {
+                        $periodNumber++;
+
+                        $nextPaymentDate = $this->nextDate(
+                            $anchorDate,
+                            $schedule->interval,
+                            $periodNumber
+                        );
+                    }
+
+                    if (
+                        $schedule->end_date &&
+                        $nextPaymentDate->gt($schedule->end_date)
+                    ) {
+                        $schedule->update([
+                            'status' => 'completed',
+                        ]);
+
+                        return 'skipped';
+                    }
+
+                    $schedule->update([
+                        'next_payment_date' => $nextPaymentDate->toDateString(),
+                    ]);
+                }
+                // Jangan membuat invoice jika jadwal berikutnya masih di masa depan.
+                if ($schedule->next_payment_date->gt($today)) {
+                    return 'skipped';
+                }
+
+                $issueDate = $schedule->next_payment_date->copy();
+
+                // Jangan membuat invoice melewati end_date.
+                if (
+                    $schedule->end_date &&
+                    $issueDate->gt($schedule->end_date)
+                ) {
+                    $schedule->update([
+                        'status' => 'completed',
+                    ]);
+
+                    return 'skipped';
+                }
                         /*
                          * Idempotensi: satu invoice per jadwal dan periode.
                          * Jika sudah ada, jangan membuat invoice kedua.
@@ -171,12 +217,11 @@ if (!$hasActivePro) {
                                 $issueDate->toDateString()
                             )
                             ->exists();
-
                         if ($existingInvoice) {
-                            $this->advanceSchedule(
-                                $schedule,
-                                $issueDate
-                            );
+                           $this->advanceSchedule(
+                            $schedule,
+                            $issueDate
+                        );
 
                             Log::warning(
                                 'Recurring period already has an invoice.',
@@ -376,7 +421,7 @@ if (!$hasActivePro) {
             : self::SUCCESS;
     }
 
-    /**
+  /**
  * Lewati seluruh periode yang terlewat ketika Pro tidak aktif.
  * Tidak membuat invoice susulan.
  */
@@ -384,12 +429,29 @@ private function advancePastMissedPeriods(
     RecurringPayment $schedule,
     Carbon $today
 ): void {
-    $nextDate = $schedule->next_payment_date->copy();
+    $anchorDate = $schedule->start_date->copy();
+    $currentDate = $schedule->next_payment_date->copy();
 
+    $periodNumber = $this->getNextPeriodNumber(
+        $anchorDate,
+        $currentDate,
+        $schedule->interval
+    );
+
+    $nextDate = $this->nextDate(
+        $anchorDate,
+        $schedule->interval,
+        $periodNumber
+    );
+
+    // Pro tidak aktif: lewati tanggal hari ini dan semua tanggal sebelumnya.
     while ($nextDate->lte($today)) {
+        $periodNumber++;
+
         $nextDate = $this->nextDate(
-            $nextDate,
-            $schedule->interval
+            $anchorDate,
+            $schedule->interval,
+            $periodNumber
         );
     }
 
@@ -408,30 +470,38 @@ private function advancePastMissedPeriods(
         'next_payment_date' => $nextDate->toDateString(),
     ]);
 }
-
     /**
-     * Majukan tepat satu periode.
-     */
-    private function advanceSchedule(
-        RecurringPayment $schedule,
-        Carbon $issueDate
-    ): void {
-        $nextDate = $this->nextDate(
-            $issueDate,
-            $schedule->interval
-        );
+ * Majukan jadwal ke periode berikutnya berdasarkan start_date.
+ */
+private function advanceSchedule(
+    RecurringPayment $schedule,
+    Carbon $issueDate
+): void {
+    $anchorDate = $schedule->start_date->copy();
 
-        $schedule->update([
-            'next_payment_date' => $nextDate->toDateString(),
+    $periodNumber = $this->getNextPeriodNumber(
+        $anchorDate,
+        $issueDate,
+        $schedule->interval
+    ) + 1;
 
-            'status' => (
-                $schedule->end_date &&
-                $nextDate->gt($schedule->end_date)
-            )
-                ? 'completed'
-                : 'active',
-        ]);
-    }
+    $nextDate = $this->nextDate(
+        $anchorDate,
+        $schedule->interval,
+        $periodNumber
+    );
+
+    $schedule->update([
+        'next_payment_date' => $nextDate->toDateString(),
+
+        'status' => (
+            $schedule->end_date &&
+            $nextDate->gt($schedule->end_date)
+        )
+            ? 'completed'
+            : 'active',
+    ]);
+}
 
     /**
      * Menghasilkan nomor invoice unik dalam lingkup user.
@@ -460,23 +530,92 @@ private function advancePastMissedPeriods(
         return $number;
     }
 
-    /**
-     * Menghitung periode selanjutnya tanpa overflow tanggal.
-     */
-    private function nextDate(
-        Carbon $date,
-        string $interval
-    ): Carbon {
-        $next = $date->copy();
-
-        return match ($interval) {
-            'weekly' => $next->addWeek(),
-            'monthly' => $next->addMonthNoOverflow(),
-            'yearly' => $next->addYearNoOverflow(),
-
-            default => throw new RuntimeException(
-                "Unsupported recurring interval: {$interval}"
-            ),
-        };
+   /**
+ * Menghitung tanggal berdasarkan start_date sebagai anchor.
+ *
+ * Contoh bulanan:
+ * 31 Jan -> 28 Feb -> 31 Mar -> 30 Apr -> 31 Mei.
+ */
+private function nextDate(
+    Carbon $date,
+    string $interval,
+    int $periodNumber
+): Carbon {
+    if ($periodNumber < 0) {
+        throw new RuntimeException(
+            'Recurring period number cannot be negative.'
+        );
     }
+
+    return match ($interval) {
+        'weekly' => $date->copy()->addWeeks($periodNumber),
+
+        'monthly' => (function () use ($date, $periodNumber) {
+            $target = $date->copy()
+                ->startOfMonth()
+                ->addMonthsNoOverflow($periodNumber);
+
+            $day = min(
+                $date->day,
+                $target->daysInMonth
+            );
+
+            return $target->day($day);
+        })(),
+
+        'yearly' => (function () use ($date, $periodNumber) {
+            $target = $date->copy()
+                ->startOfYear()
+                ->addYears($periodNumber)
+                ->month($date->month)
+                ->startOfMonth();
+
+            $day = min(
+                $date->day,
+                $target->daysInMonth
+            );
+
+            return $target->day($day);
+        })(),
+
+        default => throw new RuntimeException(
+            "Unsupported recurring interval: {$interval}"
+        ),
+    };
+}
+
+/**
+ * Menentukan nomor periode berdasarkan tanggal anchor.
+ */
+private function getNextPeriodNumber(
+    Carbon $anchorDate,
+    Carbon $currentDate,
+    string $interval
+): int {
+    if ($currentDate->lt($anchorDate)) {
+        return 0;
+    }
+
+    return match ($interval) {
+        'weekly' => intdiv(
+            (int) $anchorDate->diffInDays($currentDate),
+            7
+        ),
+
+        'monthly' => max(
+            0,
+            (($currentDate->year - $anchorDate->year) * 12)
+                + ($currentDate->month - $anchorDate->month)
+        ),
+
+        'yearly' => max(
+            0,
+            $currentDate->year - $anchorDate->year
+        ),
+
+        default => throw new RuntimeException(
+            "Unsupported recurring interval: {$interval}"
+        ),
+    };
+}
 }

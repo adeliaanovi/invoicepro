@@ -26,8 +26,6 @@ class SendPaymentReminders extends Command
         $invoiceId = $this->option('invoice') ? (int) $this->option('invoice') : null;
 
         if ($this->option('dry-run')) {
-            $service->ensureRemindersScheduled();
-
             $query = InvoiceReminder::query()
                 ->where('status', InvoiceReminder::STATUS_PENDING)
                 ->where('scheduled_at', '<=', now());

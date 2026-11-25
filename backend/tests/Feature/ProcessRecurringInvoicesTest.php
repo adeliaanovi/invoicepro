@@ -104,19 +104,20 @@ class ProcessRecurringInvoicesTest extends TestCase
     }
 
     protected function createSchedule(
-        string $interval = 'monthly',
-        string $nextPaymentDate = '2025-02-01',
-        ?string $endDate = null
-    ): RecurringPayment {
-        return RecurringPayment::create([
-            'invoice_id'        => $this->sourceInvoice->id,
-            'interval'          => $interval,
-            'start_date'        => '2025-01-01',
-            'end_date'          => $endDate,
-            'next_payment_date' => $nextPaymentDate,
-            'status'            => 'active',
-        ]);
-    }
+    string $interval = 'monthly',
+    string $nextPaymentDate = '2025-02-01',
+    ?string $endDate = null,
+    ?string $startDate = null
+): RecurringPayment {
+    return RecurringPayment::create([
+        'invoice_id'        => $this->sourceInvoice->id,
+        'interval'          => $interval,
+        'start_date'        => $startDate ?? $nextPaymentDate,
+        'end_date'          => $endDate,
+        'next_payment_date' => $nextPaymentDate,
+        'status'            => 'active',
+    ]);
+}
 
     protected function assertScheduleDate(
         int $scheduleId,
@@ -308,28 +309,119 @@ class ProcessRecurringInvoicesTest extends TestCase
         $this->assertNull($generated->due_date);
     }
 
-    public function test_processes_only_one_overdue_period_per_execution(): void
+    public function test_cancelling_source_invoice_deactivates_recurring_schedule(): void
+    {
+        $schedule = $this->createSchedule();
+
+        $this->sourceInvoice->update([
+            'status' => 'cancelled',
+        ]);
+
+        $this->assertDatabaseHas('recurring_payments', [
+            'id' => $schedule->id,
+            'status' => 'inactive',
+        ]);
+
+        $this->mockRecurringEmailService();
+
+        $this->artisan('app:process-recurring-invoices')
+            ->assertExitCode(0);
+
+        // Invoice sumber tetap satu, tidak ada invoice recurring baru.
+        $this->assertDatabaseCount('invoices', 1);
+    }
+
+    public function test_cancelling_generated_invoice_does_not_deactivate_recurring_schedule(): void
     {
         $this->mockRecurringEmailService();
 
-        $schedule = $this->createSchedule(
-            'monthly',
-            '2024-12-01'
-        );
+        $schedule = $this->createSchedule();
 
         $this->artisan('app:process-recurring-invoices')
             ->assertExitCode(0);
 
-        $this->assertDatabaseCount('invoices', 2);
-        $this->assertScheduleDate($schedule->id, '2025-01-01');
+        $generated = Invoice::query()
+            ->where('recurring_payment_id', $schedule->id)
+            ->firstOrFail();
 
-        $this->artisan('app:process-recurring-invoices')
-            ->assertExitCode(0);
+        $generated->update([
+            'status' => 'cancelled',
+        ]);
 
-        $this->assertDatabaseCount('invoices', 3);
-        $this->assertScheduleDate($schedule->id, '2025-02-01');
+        $this->assertDatabaseHas('recurring_payments', [
+            'id' => $schedule->id,
+            'status' => 'active',
+        ]);
     }
+public function test_missed_periods_are_skipped_without_backdated_invoices(): void
+{
+    $this->mockRecurringEmailService();
 
+    $schedule = $this->createSchedule(
+        'monthly',
+        '2024-12-01',
+        null,
+        '2024-01-01'
+    );
+
+    $this->artisan('app:process-recurring-invoices')
+        ->assertExitCode(0);
+
+    $this->assertDatabaseCount('invoices', 2);
+
+    $generated = Invoice::query()
+        ->where('recurring_payment_id', $schedule->id)
+        ->firstOrFail();
+
+    $this->assertSame(
+        '2025-02-01',
+        $generated->issue_date->toDateString()
+    );
+
+    $this->assertScheduleDate($schedule->id, '2025-03-01');
+
+    // Eksekusi kedua tidak boleh membuat invoice duplikat.
+    $this->artisan('app:process-recurring-invoices')
+        ->assertExitCode(0);
+
+    $this->assertDatabaseCount('invoices', 2);
+    $this->assertScheduleDate($schedule->id, '2025-03-01');
+}
+public function test_missed_weekly_periods_are_skipped_until_today(): void
+{
+    $this->mockRecurringEmailService();
+
+    // Simulasi tanggal sekarang: 1 Februari 2025.
+    Carbon::setTestNow(Carbon::parse('2025-02-01 10:00:00'));
+
+    // Anchor 4 Januari, tetapi jadwal berikutnya sudah tertinggal.
+    $schedule = $this->createSchedule(
+        'weekly',
+        '2025-01-18',
+        null,
+        '2025-01-04'
+    );
+
+    $this->artisan('app:process-recurring-invoices')
+        ->assertExitCode(0);
+
+    // Hanya invoice untuk 1 Februari yang dibuat.
+    $this->assertDatabaseCount('invoices', 2);
+
+    $generated = Invoice::query()
+        ->where('recurring_payment_id', $schedule->id)
+        ->firstOrFail();
+
+    $this->assertSame(
+        '2025-02-01',
+        $generated->issue_date->toDateString()
+    );
+
+    $this->assertScheduleDate(
+        $schedule->id,
+        '2025-02-08'
+    );
+}
     public function test_weekly_schedule_advances_by_one_week(): void
     {
         $this->mockRecurringEmailService();
@@ -359,7 +451,64 @@ class ProcessRecurringInvoicesTest extends TestCase
 
         $this->assertScheduleDate($schedule->id, '2025-02-28');
     }
+public function test_monthly_schedule_preserves_end_of_month_anchor(): void
+{
+    $this->mockRecurringEmailService();
 
+    Carbon::setTestNow(Carbon::parse('2025-01-31 10:00:00'));
+
+    $schedule = $this->createSchedule('monthly', '2025-01-31');
+
+    $this->artisan('app:process-recurring-invoices')
+        ->assertExitCode(0);
+
+    $this->assertScheduleDate($schedule->id, '2025-02-28');
+
+    Carbon::setTestNow(Carbon::parse('2025-02-28 10:00:00'));
+
+    $this->artisan('app:process-recurring-invoices')
+        ->assertExitCode(0);
+
+    $this->assertScheduleDate($schedule->id, '2025-03-31');
+
+    $this->assertDatabaseCount('invoices', 3);
+}
+public function test_yearly_schedule_preserves_leap_day_anchor(): void
+{
+   $this->mockRecurringEmailService();
+
+// Pastikan Pro aktif sepanjang periode pengujian.
+Subscription::where('user_id', $this->testUser->id)
+    ->update([
+        'starts_at' => '2023-01-01',
+        'ends_at' => '2030-12-31',
+    ]);
+
+Carbon::setTestNow(Carbon::parse('2024-02-29 10:00:00'));
+
+    $schedule = $this->createSchedule('yearly', '2024-02-29');
+
+    $this->artisan('app:process-recurring-invoices')
+        ->assertExitCode(0);
+
+    $this->assertScheduleDate($schedule->id, '2025-02-28');
+
+    Carbon::setTestNow(Carbon::parse('2025-02-28 10:00:00'));
+
+    $this->artisan('app:process-recurring-invoices')
+        ->assertExitCode(0);
+
+    $this->assertScheduleDate($schedule->id, '2026-02-28');
+
+    Carbon::setTestNow(Carbon::parse('2028-02-29 10:00:00'));
+
+    $this->artisan('app:process-recurring-invoices')
+        ->assertExitCode(0);
+
+    $this->assertScheduleDate($schedule->id, '2029-02-28');
+
+    $this->assertDatabaseCount('invoices', 4);
+}
     public function test_yearly_schedule_advances_by_one_year(): void
     {
         $this->mockRecurringEmailService();
@@ -569,12 +718,12 @@ class ProcessRecurringInvoicesTest extends TestCase
         $schedule1 = $this->createSchedule('monthly', '2025-02-01');
 
         $schedule2 = RecurringPayment::create([
-            'invoice_id'        => $sourceInvoice2->id,
-            'interval'          => 'monthly',
-            'start_date'        => '2025-01-01',
-            'next_payment_date' => '2025-02-01',
-            'status'            => 'active',
-        ]);
+        'invoice_id'        => $sourceInvoice2->id,
+        'interval'          => 'monthly',
+        'start_date'        => '2025-02-01',
+        'next_payment_date' => '2025-02-01',
+        'status'            => 'active',
+    ]);
 
         $this->artisan('app:process-recurring-invoices')
             ->assertExitCode(0);

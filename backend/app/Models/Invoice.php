@@ -65,6 +65,17 @@ class Invoice extends Model
     {
         static::saved(function (Invoice $invoice) {
             try {
+                // Hentikan recurring schedule jika invoice sumber dibatalkan.
+                if (
+                    $invoice->wasChanged('status') &&
+                    $invoice->status === 'cancelled'
+                ) {
+                    $invoice->recurringPayment()
+                        ->where('status', 'active')
+                        ->update([
+                            'status' => 'inactive',
+                        ]);
+                }
                 /** @var InvoiceReminderService $service */
                 $service = app(InvoiceReminderService::class);
 
