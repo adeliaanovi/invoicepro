@@ -41,6 +41,8 @@ import AdminSubscriptions from "../pages/AdminSubscriptions";
 import PaymentFinish from "../pages/PaymentFinish";
 import PaymentHistory from "../pages/PaymentHistory";
 
+import RecurringPayments from "../pages/RecurringPayments";
+
 export default function AppRoutes() {
   return (
     <BrowserRouter>
@@ -161,6 +163,11 @@ export default function AppRoutes() {
           <Route
             path="/invoices/:id"
             element={<InvoiceDetail />}
+          />
+
+          <Route
+            path="/recurring"
+            element={<RecurringPayments />}
           />
 
           <Route

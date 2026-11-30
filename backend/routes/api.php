@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AdminPlanController;
 use App\Http\Controllers\Api\CompanyProfileController;
+use App\Http\Controllers\Api\RecurringPaymentController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\InvoiceController;
@@ -149,6 +150,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [
         AuthController::class,
         'logout'
+    ]);
+
+        Route::get('/recurring-payments', [
+        RecurringPaymentController::class,
+        'index',
+    ]);
+
+    Route::post('/recurring-payments/{recurringPayment}/cancel', [
+        RecurringPaymentController::class,
+        'cancel',
     ]);
 
     /*

@@ -8,6 +8,7 @@ const mainMenu = [
   { label: "customers", path: "/customers" },
   { label: "products", path: "/products" },
   { label: "invoices", path: "/invoices" },
+  { label: "Recurring Invoices", path: "/recurring" },
   { label: "paymentHistory", path: "/payments" },
 ];
 

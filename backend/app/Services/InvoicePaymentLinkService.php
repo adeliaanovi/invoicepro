@@ -104,8 +104,7 @@ class InvoicePaymentLinkService
                 'transaction_id' => $orderId,
             ]);
 
-            $lockedInvoice->update([
-                'payment_type' => 'one_time',
+           $lockedInvoice->update([
                 'payment_gateway' => 'midtrans',
                 'payment_status' => $paid > 0
                     ? 'partially_paid'

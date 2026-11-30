@@ -74,16 +74,13 @@ class ManualInvoicePaymentLinkService
                 'status' => 'pending',
                 'notes' => 'Tautan pembayaran transfer bank manual.',
             ]);
-
             $lockedInvoice->update([
                 'amount_paid' => $paid,
-                'payment_type' => 'one_time',
                 'payment_gateway' => 'manual',
                 'payment_status' => $paid > 0
                     ? 'partially_paid'
                     : 'pending',
             ]);
-
             return $payment->fresh();
         }, 3);
     }

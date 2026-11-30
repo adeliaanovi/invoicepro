@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\MidtransService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
@@ -100,6 +101,26 @@ class InvoiceOnlinePaymentTest extends TestCase
         $p = Payment::where('invoice_id', $invoice->id)->first();
         $this->assertEquals('manual', $p->gateway);
     }
+    public function test_manual_payment_link_preserves_recurring_payment_type(): void
+{
+    Sanctum::actingAs($this->user);
+
+    $invoice = $this->createInvoice([
+        'total' => 500000,
+        'payment_type' => 'recurring',
+    ]);
+
+    $this->postJson("/api/invoices/{$invoice->id}/payment-link/manual")
+        ->assertStatus(201);
+
+    $invoice->refresh();
+
+    $this->assertEquals(
+        'recurring',
+        $invoice->payment_type,
+        'Membuat manual payment link tidak boleh mengubah tipe invoice recurring.'
+    );
+}
     public function test_manual_link_reused_if_pending(): void
     {
         Sanctum::actingAs($this->user);
@@ -122,6 +143,36 @@ class InvoiceOnlinePaymentTest extends TestCase
         $this->activateFreeSub(); Sanctum::actingAs($this->user);
         $this->postJson("/api/invoices/{$this->createInvoice()->id}/payment-link/online")->assertStatus(403);
     }
+    public function test_online_payment_link_preserves_recurring_payment_type(): void
+{
+    $this->activateProSub();
+    Sanctum::actingAs($this->user);
+
+    $this->mock(MidtransService::class, function ($mock) {
+        $mock->shouldReceive('createTransaction')
+            ->once()
+            ->andReturn((object) [
+                'redirect_url' => 'https://example.test/payment',
+                'token' => 'mock-snap-token',
+            ]);
+    });
+
+    $invoice = $this->createInvoice([
+        'total' => 500000,
+        'payment_type' => 'recurring',
+    ]);
+
+    $this->postJson("/api/invoices/{$invoice->id}/payment-link/online")
+        ->assertStatus(201);
+
+    $invoice->refresh();
+
+    $this->assertEquals(
+        'recurring',
+        $invoice->payment_type,
+        'Membuat online payment link tidak boleh mengubah tipe invoice recurring.'
+    );
+}
 
     // 4-Public page
     public function test_public_page_returns_invoice_data(): void

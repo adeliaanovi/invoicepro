@@ -109,15 +109,13 @@ public function store(
 
         // Jangan mengubah Document Status.
         // Jika belum ada pembayaran sebelumnya, tandai pending.
-        if ($currentPaid <= 0) {
+       if ($currentPaid <= 0) {
             $lockedInvoice->update([
                 'payment_status' => 'pending',
-                'payment_type' => 'one_time',
                 'payment_gateway' => 'midtrans',
             ]);
         } else {
             $lockedInvoice->update([
-                'payment_type' => 'one_time',
                 'payment_gateway' => 'midtrans',
             ]);
         }

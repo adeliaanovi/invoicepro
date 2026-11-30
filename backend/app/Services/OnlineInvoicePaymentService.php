@@ -167,11 +167,9 @@ class OnlineInvoicePaymentService
 
             // Perbarui status invoice (payment_status saja, bukan document status)
             $lockedInvoice->update([
-                'payment_type'    => 'one_time',
                 'payment_gateway' => 'midtrans',
-                'payment_status'  => $totalPaid > 0 ? 'partially_paid' : 'pending',
+                'payment_status' => $totalPaid > 0 ? 'partially_paid' : 'pending',
             ]);
-
             return [
                 'existing'       => false,
                 'payment'        => $payment->fresh(),
