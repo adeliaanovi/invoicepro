@@ -39,6 +39,7 @@ class Invoice extends Model
         'recurring_period_date',
     ];
 
+
     protected $appends = [
         'balance_due',
         'automatic_payment_reminder',
@@ -188,4 +189,8 @@ class Invoice extends Model
     {
         return $this->hasMany(InvoiceReminder::class);
     }
+    public function taxes(): HasMany
+{
+    return $this->hasMany(InvoiceTax::class);
+}
 }

@@ -31,7 +31,7 @@ const EMPTY_FORM = {
     bank_account_name: "",
     bank_account_number: "",
     default_currency: "IDR",
-    default_tax_rate: "",
+
     default_payment_terms: "Net 30 Days",
     invoice_footer: "",
 };
@@ -243,7 +243,7 @@ useEffect(() => {
                 bank_account_name: p.bank_account_name || "",
                 bank_account_number: p.bank_account_number || "",
                 default_currency: p.default_currency || "IDR",
-                default_tax_rate: p.default_tax_rate ?? "",
+
                 default_payment_terms:
                     p.default_payment_terms?.startsWith("Custom")
                         ? "Custom"
@@ -871,16 +871,7 @@ useEffect(() => {
                                 </option>
                             ))}
                         </SelectField>
-                        <Field
-                            label="Default Tax Rate (%)"
-                            type="number"
-                            min="0"
-                            max="100"
-                            step="0.01"
-                            placeholder=""
-                            value={form.default_tax_rate}
-                            onChange={handleChange("default_tax_rate")}
-                        />
+
                        <SelectField
     full
     label="Payment Terms"

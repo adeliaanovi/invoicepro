@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext.jsx";
 import { useTranslation } from "react-i18next";
 
+
 const mainMenu = [
   { label: "dashboard", path: "/dashboard" },
   { label: "customers", path: "/customers" },
@@ -10,11 +11,13 @@ const mainMenu = [
   { label: "invoices", path: "/invoices" },
   { label: "Recurring Invoices", path: "/recurring" },
   { label: "paymentHistory", path: "/payments" },
+  { label: "Reports", path: "/financial-reports" },
 ];
 
 const managementMenu = [
   { label: "templates", path: "/templates" },
   { label: "company", path: "/company" },
+  { label: "taxes", path: "/taxes" },
   { label: "subscription", path: "/subscription" },
   { label: "appearance", path: "/appearance" },
 ];

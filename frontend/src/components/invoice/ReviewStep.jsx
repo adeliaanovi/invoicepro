@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { calculateInvoiceTaxes } from "../../utils/invoiceTaxCalculation";
 import {
     InvoiceTemplatePreview,
     findTemplate,
@@ -8,6 +9,7 @@ import {
 export default function ReviewStep({
     form,
     customers = [],
+    taxTypes = [],
     onEditTemplate,
 }) {
     const selectedCustomer = useMemo(() => {
@@ -110,17 +112,31 @@ export default function ReviewStep({
         };
     }, [selectedCustomer, reviewConfig]);
 
-    const subtotal = useMemo(() => {
-        return items.reduce((total, item) => {
-            const quantity = Number(item.quantity || 0);
-            const unitPrice = Number(item.unit_price ?? item.price ?? 0);
-            return total + quantity * unitPrice;
-        }, 0);
-    }, [items]);
-
-    const discount = Number(form?.discount || 0);
-    const tax = Number(form?.tax || 0);
-    const total = Math.max(0, subtotal - discount + tax);
+const taxCalculation = useMemo(
+    () =>
+        calculateInvoiceTaxes({
+            items,
+            taxTypes,
+            invoiceTaxes: form?.taxes || [],
+            discount: form?.discount || 0,
+            issueDate: form?.issue_date || "",
+        }),
+    [
+        items,
+        taxTypes,
+        form?.taxes,
+        form?.discount,
+        form?.issue_date,
+    ]
+);
+const {
+    subtotal,
+    discount,
+    tax,
+    netTaxAdjustment,
+    total,
+    taxBreakdown,
+} = taxCalculation;
 
     const currency = form?.currency || "IDR";
     const invoiceNumber = form?.invoice_number || "DRAFT";
@@ -199,15 +215,16 @@ export default function ReviewStep({
                                     }
                                 `}</style>
                                 <InvoiceTemplatePreview
-                                    template={selectedTemplate}
-                                    config={reviewConfig}
-                                    items={items}
-                                    customer={renderCustomer}
-                                    subtotal={subtotal}
-                                    discount={discount}
-                                    tax={tax}
-                                    total={total}
-                                />
+    template={selectedTemplate}
+    config={reviewConfig}
+    items={items}
+    customer={renderCustomer}
+    subtotal={subtotal}
+    discount={discount}
+    tax={netTaxAdjustment}
+    total={total}
+    taxBreakdown={taxBreakdown}
+/>
                             </section>
                         </div>
                     </div>
@@ -286,12 +303,34 @@ export default function ReviewStep({
                                     </span>
                                 </div>
                             )}
-                            {tax > 0 && (
-                                <AmountRow
-                                    label="Pajak"
-                                    value={`+${formatCurrency(tax, currency)}`}
-                                />
-                            )}
+                           {taxBreakdown.map((entry) => {
+    let value;
+
+    if (entry.adjustment < 0) {
+        value = `-${formatCurrency(
+            Math.abs(entry.adjustment),
+            currency
+        )}`;
+    } else if (entry.adjustment > 0) {
+        value = `+${formatCurrency(
+            entry.adjustment,
+            currency
+        )}`;
+    } else {
+        value = `${formatCurrency(
+            entry.taxAmount,
+            currency
+        )} (termasuk harga)`;
+    }
+
+    return (
+        <AmountRow
+            key={entry.id}
+            label={`${entry.name} (${entry.rate}%) · ${entry.scope}`}
+            value={value}
+        />
+    );
+})}
                             <div className="my-2 border-t border-slate-100" />
                             <div className="flex items-center justify-between gap-4">
                                 <span className="text-xs font-bold text-slate-900">Total</span>

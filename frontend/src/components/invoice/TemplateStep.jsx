@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
+import { calculateInvoiceTaxes } from "../../utils/invoiceTaxCalculation";
 import UpgradeModal from "../UpgradeModal";
 
 /* =========================================================
@@ -1117,10 +1118,14 @@ function Items({ config, items = [], tone }) {
     );
 }
 
+
 function Totals({ config, items = [], tone }) {
     if (!config?.show_totals) return null;
 
     const { subtotal, discount, tax, total } = computeTotals(config, items);
+    const taxBreakdown = Array.isArray(config.taxBreakdown)
+        ? config.taxBreakdown
+        : [];
 
     const row = { display: "flex", justifyContent: "space-between", fontSize: 9 };
     const boxBg = config.accent_color;
@@ -1143,11 +1148,60 @@ function Totals({ config, items = [], tone }) {
                     </div>
                 )}
 
-                {tax > 0 && (
-                    <div style={{ ...row, marginTop: 8 }}>
-                        <span style={{ color: tone.mute }}>Pajak</span>
-                        <span style={{ color: tone.sub }}>{formatCurrency(tax)}</span>
-                    </div>
+                {taxBreakdown.length > 0 ? (
+                    taxBreakdown.map((entry) => {
+                        const isInclusive = entry.priceMode === "inclusive";
+                        const adjustment = Number(entry.adjustment || 0);
+
+                        let displayAmount;
+
+                        if (isInclusive) {
+                            displayAmount = formatCurrency(
+                                Number(entry.taxAmount || 0)
+                            ) + " (termasuk harga)";
+                        } else if (adjustment < 0) {
+                            displayAmount =
+                                "-" + formatCurrency(Math.abs(adjustment));
+                        } else {
+                            displayAmount =
+                                "+" + formatCurrency(adjustment);
+                        }
+
+                        return (
+                            <div
+                                key={entry.id}
+                                style={{ ...row, marginTop: 8, gap: 12 }}
+                            >
+                                <span style={{ color: tone.mute, minWidth: 0 }}>
+                                    {entry.name} ({entry.rate}%)
+                                    {entry.scope && (
+                                        <span style={{ display: "block", fontSize: 7 }}>
+                                            {entry.scope}
+                                        </span>
+                                    )}
+                                </span>
+
+                                <span
+                                    style={{
+                                        color: adjustment < 0 ? "#EF4444" : tone.sub,
+                                        textAlign: "right",
+                                        flexShrink: 0,
+                                    }}
+                                >
+                                    {displayAmount}
+                                </span>
+                            </div>
+                        );
+                    })
+                ) : (
+                    tax > 0 && (
+                        <div style={{ ...row, marginTop: 8 }}>
+                            <span style={{ color: tone.mute }}>Pajak</span>
+                            <span style={{ color: tone.sub }}>
+                                {formatCurrency(tax)}
+                            </span>
+                        </div>
+                    )
                 )}
 
                 <div
@@ -1173,6 +1227,7 @@ function Totals({ config, items = [], tone }) {
         </div>
     );
 }
+
 
 function Signature({ config, tone }) {
     if (!config.show_signature) return null;
@@ -1404,16 +1459,18 @@ export function InvoiceTemplatePreview({
     discount,
     tax,
     total,
-    sample = false, // true = pakai item contoh (untuk thumbnail galeri)
+    taxBreakdown,
+    sample = false,
 }) {
     const config = {
-        ...DEFAULT_CONFIG,
-        ...rawConfig,
-        subtotal: subtotal ?? rawConfig?.subtotal,
-        discount: discount ?? rawConfig?.discount,
-        tax: tax ?? rawConfig?.tax,
-        total: total ?? rawConfig?.total,
-    };
+    ...DEFAULT_CONFIG,
+    ...rawConfig,
+    subtotal: subtotal ?? rawConfig?.subtotal,
+    discount: discount ?? rawConfig?.discount,
+    tax: tax ?? rawConfig?.tax,
+    total: total ?? rawConfig?.total,
+    taxBreakdown: taxBreakdown ?? rawConfig?.taxBreakdown ?? [],
+};
 
     const list =
         Array.isArray(items) && items.length
@@ -2598,7 +2655,12 @@ const SEGMENT_ON =
 const SEGMENT_OFF =
     "border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text-secondary)]";
 
-export default function TemplateStep({ form, setForm, customer }) {
+export default function TemplateStep({
+    form,
+    setForm,
+    customer,
+    taxTypes = [],
+}) {
     const [editTab, setEditTab] = useState("branding");
     const [zoom, setZoom] = useState(100);
 
@@ -2610,6 +2672,23 @@ export default function TemplateStep({ form, setForm, customer }) {
         user?.subscription?.plan?.features?.all_templates
     );
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const templateTaxCalculation = useMemo(
+    () =>
+        calculateInvoiceTaxes({
+            items: form?.items || [],
+            taxTypes,
+            invoiceTaxes: form?.taxes || [],
+            discount: form?.discount || 0,
+            issueDate: form?.issue_date || "",
+        }),
+    [
+        form?.items,
+        taxTypes,
+        form?.taxes,
+        form?.discount,
+        form?.issue_date,
+    ]
+);
 
     const savedAssets = useMemo(
         () => readSavedTemplateAssets(userId),
@@ -2949,14 +3028,15 @@ export default function TemplateStep({ form, setForm, customer }) {
                                 >
                                     <div className="invoice-template-preview overflow-hidden bg-white">
                                         <Preview
-                                            template={selectedTemplate}
-                                            config={config}
-                                            items={form.items}
-                                            subtotal={form.subtotal}
-                                            discount={form.discount}
-                                            tax={form.tax}
-                                            total={form.total}
-                                        />
+    template={selectedTemplate}
+    config={config}
+    items={form.items}
+    subtotal={templateTaxCalculation.subtotal}
+    discount={templateTaxCalculation.discount}
+    tax={templateTaxCalculation.netTaxAdjustment}
+    total={templateTaxCalculation.total}
+    taxBreakdown={templateTaxCalculation.taxBreakdown}
+/>
                                     </div>
                                 </div>
                             </div>

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getDashboardData } from "../../api/dashboard";
@@ -59,41 +58,82 @@ export default function Dashboard() {
     return "Good evening";
   }
 
+  /* ---------------------------------------------------------
+     LOADING SKELETON
+  --------------------------------------------------------- */
   if (loading) {
+    const bone = "animate-pulse bg-slate-200 dark:bg-slate-700";
+    const card =
+      "animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800";
+
     return (
-      <div className="dashboard-page space-y-5">
-        <div className="space-y-2">
-          <div className="h-3 w-24 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
-          <div className="h-7 w-48 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+      <div className="dashboard-page space-y-6">
+        <div className="flex items-end justify-between gap-4">
+          <div className="space-y-2.5">
+            <div className={`h-3 w-28 rounded-full ${bone}`} />
+            <div className={`h-8 w-56 rounded-full ${bone}`} />
+          </div>
+          <div className={`hidden h-10 w-36 rounded-xl sm:block ${bone}`} />
         </div>
 
-        <div className="h-16 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className={`h-36 ${card}`} />
+          <div className={`h-36 ${card}`} />
+          <div className={`h-36 ${card}`} />
+        </div>
 
-        <div className="h-72 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className={`h-20 ${card}`} />
+          <div className={`h-20 ${card}`} />
+        </div>
+
+        <div className={`h-80 ${card}`} />
       </div>
     );
   }
 
   return (
-    <div className="dashboard-page space-y-5">
-      {/* HEADER */}
-      <section className="px-1">
-        <p className="dashboard-accent-text text-[10px] font-semibold uppercase tracking-[0.16em]">
-          {getGreeting()}
-        </p>
+    <div className="dashboard-page space-y-6">
+      {/* =====================================================
+          HEADER
+      ===================================================== */}
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex items-center gap-4">
+          <div className="dashboard-stat-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-base font-bold text-white shadow-lg shadow-black/10">
+            {getInitials(user?.name)}
+          </div>
 
-        <h1 className="dashboard-heading mt-1 text-2xl font-semibold tracking-tight">
-          {user?.name || "Welcome"}
-        </h1>
+          <div className="min-w-0">
+            <p className="dashboard-accent-text text-xs font-semibold tracking-wide">
+              {getGreeting()}
+            </p>
 
-        <p className="dashboard-muted mt-1 text-xs">
-          Here's what's happening with your invoices.
-        </p>
+            <h1 className="dashboard-heading mt-0.5 truncate text-2xl font-bold tracking-tight sm:text-3xl">
+              {user?.name || "Welcome"}
+            </h1>
+
+            <p className="dashboard-muted mt-0.5 text-xs">
+              Here's what's happening with your invoices.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => navigate("/invoices/create")}
+          className="theme-primary-button inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0"
+        >
+          <PlusIcon />
+          Create Invoice
+        </button>
       </section>
 
-      {/* STATISTICS */}
-      <section className="dashboard-stat-grid grid grid-cols-2 overflow-hidden rounded-xl border sm:grid-cols-3 lg:grid-cols-5">
+      {/* =====================================================
+          STATISTICS — KEY NUMBERS
+      ===================================================== */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
+          size="lg"
           icon={<InvoiceIcon />}
           label="Invoices"
           value={dashboard.total_invoices}
@@ -103,6 +143,7 @@ export default function Dashboard() {
         />
 
         <StatCard
+          size="lg"
           icon={<ClockIcon />}
           label="Outstanding"
           value={formatRupiah(dashboard.outstanding_amount)}
@@ -112,6 +153,7 @@ export default function Dashboard() {
         />
 
         <StatCard
+          size="lg"
           icon={<RevenueIcon />}
           label="Payments received"
           value={formatRupiah(dashboard.revenue)}
@@ -119,8 +161,14 @@ export default function Dashboard() {
           accent="revenue"
           onClick={() => navigate("/payments")}
         />
+      </section>
 
+      {/* =====================================================
+          STATISTICS — DIRECTORY
+      ===================================================== */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <StatCard
+          size="sm"
           icon={<CustomerIcon />}
           label="Customers"
           value={dashboard.total_customers}
@@ -130,6 +178,7 @@ export default function Dashboard() {
         />
 
         <StatCard
+          size="sm"
           icon={<ProductIcon />}
           label="Products"
           value={dashboard.total_products}
@@ -139,23 +188,31 @@ export default function Dashboard() {
         />
       </section>
 
-      {/* RECENT INVOICES */}
-      <section className="dashboard-panel overflow-hidden rounded-xl border">
-        <div className="dashboard-panel-header flex items-center justify-between border-b px-5 py-3.5 sm:px-6">
-          <div>
-            <p className="dashboard-muted text-[9px] font-semibold uppercase tracking-[0.16em]">
-              Activity
-            </p>
+      {/* =====================================================
+          RECENT INVOICES
+      ===================================================== */}
+      <section className="dashboard-panel overflow-hidden rounded-2xl border shadow-sm">
+        <div className="dashboard-panel-header flex items-center justify-between gap-3 border-b px-5 py-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <span className="dashboard-accent-icon flex h-9 w-9 items-center justify-center rounded-xl">
+              <InvoiceIcon />
+            </span>
 
-            <h2 className="dashboard-heading mt-0.5 text-base font-semibold tracking-tight">
-              Recent invoices
-            </h2>
+            <div>
+              <h2 className="dashboard-heading text-base font-bold tracking-tight">
+                Recent invoices
+              </h2>
+
+              <p className="dashboard-muted text-[11px]">
+                Your latest billing activity
+              </p>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={() => navigate("/invoices")}
-            className="dashboard-accent-text inline-flex items-center gap-1 text-xs font-semibold transition-opacity hover:opacity-60"
+            className="dashboard-accent-text inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ring-current/20 transition-all duration-200 hover:ring-current/50"
           >
             View all
             <ChevronIcon />
@@ -163,7 +220,7 @@ export default function Dashboard() {
         </div>
 
         {dashboard.recent_invoices.length > 0 ? (
-          <div className="divide-y divide-slate-200 dark:divide-slate-700">
+          <div className="divide-y divide-slate-200/70 dark:divide-slate-700/70">
             {dashboard.recent_invoices.map((invoice) => (
               <InvoiceRow
                 key={invoice.id}
@@ -174,13 +231,27 @@ export default function Dashboard() {
             ))}
           </div>
         ) : (
-          <EmptyInvoices
-            onCreate={() => navigate("/invoices/create")}
-          />
+          <EmptyInvoices onCreate={() => navigate("/invoices/create")} />
         )}
       </section>
     </div>
   );
+}
+
+/* =========================================================
+   HELPERS
+========================================================= */
+
+function getInitials(name) {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+
+  return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
 /* =========================================================
@@ -193,43 +264,53 @@ function StatCard({
   value,
   description,
   accent = "neutral",
+  size = "lg",
   onClick,
 }) {
   const styles = {
     primary: {
-      wrapper: "dashboard-stat-primary",
+      wrapper: "dashboard-stat-primary border-transparent shadow-lg shadow-black/10",
       iconWrap: "dashboard-stat-primary-icon",
-      label: "text-white/75",
+      label: "text-white/80",
       value: "text-white",
-      description: "text-white/60",
+      description: "text-white/65",
+      arrow: "text-white/70",
+      glow: "bg-white/10",
     },
 
     revenue: {
-      wrapper: "dashboard-stat-revenue",
+      wrapper: "dashboard-stat-revenue border-slate-200 dark:border-slate-700 shadow-sm",
       iconWrap: "dashboard-accent-icon",
       label: "dashboard-muted",
       value: "dashboard-accent-text",
       description: "dashboard-muted",
+      arrow: "dashboard-muted",
+      glow: "bg-current opacity-[0.04]",
     },
 
     warning: {
-      wrapper: "dashboard-stat-neutral",
+      wrapper: "dashboard-stat-neutral border-slate-200 dark:border-slate-700 shadow-sm",
       iconWrap: "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400",
       label: "dashboard-muted",
       value: "text-rose-600 dark:text-rose-400",
       description: "dashboard-muted",
+      arrow: "dashboard-muted",
+      glow: "bg-rose-500/5",
     },
 
     neutral: {
-      wrapper: "dashboard-stat-neutral",
+      wrapper: "dashboard-stat-neutral border-slate-200 dark:border-slate-700 shadow-sm",
       iconWrap: "dashboard-accent-icon",
       label: "dashboard-muted",
       value: "dashboard-heading",
       description: "dashboard-muted",
+      arrow: "dashboard-muted",
+      glow: "bg-current opacity-[0.03]",
     },
   };
 
   const style = styles[accent] || styles.neutral;
+  const isLarge = size === "lg";
 
   return (
     <button
@@ -237,37 +318,89 @@ function StatCard({
       onClick={onClick}
       disabled={!onClick}
       className={[
-        "group flex min-w-0 items-center gap-2.5 border-r border-b px-4 py-3 text-left transition-colors duration-200 last:border-r-0 sm:border-b-0",
+        "group relative flex min-w-0 overflow-hidden rounded-2xl border text-left transition-all duration-200",
+        isLarge
+          ? "flex-col justify-between gap-6 p-5"
+          : "items-center gap-4 px-5 py-4",
         style.wrapper,
-        onClick ? "cursor-pointer hover:brightness-[0.97] dark:hover:brightness-110" : "cursor-default",
+        onClick
+          ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-md"
+          : "cursor-default",
       ].join(" ")}
     >
+      {/* decorative circle */}
       <span
+        aria-hidden="true"
         className={[
-          "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
-          style.iconWrap,
+          "pointer-events-none absolute rounded-full",
+          isLarge ? "-right-8 -top-8 h-32 w-32" : "-right-6 -top-6 h-20 w-20",
+          style.glow,
         ].join(" ")}
-      >
-        {icon}
-      </span>
+      />
 
-      <div className="min-w-0 flex-1">
-        <p className={`text-[10px] font-medium ${style.label}`}>
-          {label}
-        </p>
+      {isLarge ? (
+        <>
+          <div className="relative flex items-center justify-between">
+            <span
+              className={`flex h-10 w-10 items-center justify-center rounded-xl ${style.iconWrap}`}
+            >
+              {icon}
+            </span>
 
-        <p
-          className={`mt-0.5 whitespace-nowrap text-sm font-semibold tracking-tight sm:text-base ${style.value}`}
-        >
-          {value}
-        </p>
-      </div>
+            {onClick && (
+              <span
+                className={`transition-transform duration-200 group-hover:translate-x-0.5 ${style.arrow}`}
+              >
+                <ChevronIcon />
+              </span>
+            )}
+          </div>
 
-      <p
-        className={`hidden max-w-[42%] truncate text-[9px] 2xl:block ${style.description}`}
-      >
-        {description}
-      </p>
+          <div className="relative min-w-0">
+            <p className={`text-xs font-medium ${style.label}`}>{label}</p>
+
+            <p
+              className={`mt-1 truncate text-2xl font-bold tracking-tight tabular-nums ${style.value}`}
+            >
+              {value}
+            </p>
+
+            <p className={`mt-1 truncate text-[11px] ${style.description}`}>
+              {description}
+            </p>
+          </div>
+        </>
+      ) : (
+        <>
+          <span
+            className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${style.iconWrap}`}
+          >
+            {icon}
+          </span>
+
+          <div className="relative min-w-0 flex-1">
+            <p className={`text-xs font-medium ${style.label}`}>{label}</p>
+
+            <p className={`mt-0.5 text-lg font-bold tracking-tight ${style.value}`}>
+              {value}
+            </p>
+          </div>
+
+          <p
+            className={`relative hidden max-w-[40%] truncate text-[11px] sm:block ${style.description}`}
+          >
+            {description}
+          </p>
+
+          {onClick && (
+            <span
+              className={`relative transition-transform duration-200 group-hover:translate-x-0.5 ${style.arrow}`}
+            >
+              <ChevronIcon />
+            </span>
+          )}
+        </>
+      )}
     </button>
   );
 }
@@ -280,59 +413,69 @@ function InvoiceRow({ invoice, formatRupiah, onClick }) {
   const status = String(invoice.status || "draft").toLowerCase();
 
   let statusClass = "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200";
+  let dotClass = "bg-slate-400";
   let statusLabel = "Draft";
 
   if (status === "paid") {
     statusClass = "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300";
+    dotClass = "bg-emerald-500";
     statusLabel = "Paid";
   }
 
   if (status === "sent") {
     statusClass = "dashboard-status-sent";
+    dotClass = "bg-current";
     statusLabel = "Sent";
   }
 
   if (status === "pending") {
     statusClass = "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300";
+    dotClass = "bg-amber-500";
     statusLabel = "Pending";
   }
 
   if (status === "overdue") {
     statusClass = "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-300";
+    dotClass = "bg-red-500";
     statusLabel = "Overdue";
   }
+
+  const customerName = invoice.customer?.name || "No customer";
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className="dashboard-invoice-row group flex w-full items-center gap-4 px-5 py-3 text-left transition-colors duration-200 sm:px-6"
+      className="dashboard-invoice-row group flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors duration-200 sm:px-6"
     >
-      <div className="dashboard-invoice-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors duration-200">
-        <InvoiceIcon />
+      <div className="dashboard-invoice-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold transition-colors duration-200">
+        {invoice.customer?.name ? getInitials(customerName) : <InvoiceIcon />}
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="dashboard-heading truncate text-xs font-semibold">
-          {invoice.invoice_number || "Invoice"}
+        <p className="dashboard-heading truncate text-sm font-semibold">
+          {customerName}
         </p>
 
-        <p className="dashboard-muted mt-0.5 truncate text-[10px]">
-          {invoice.customer?.name || "No customer"}
+        <p className="dashboard-muted mt-0.5 truncate text-[11px]">
+          {invoice.invoice_number || "Invoice"}
         </p>
       </div>
 
-      <p className="dashboard-heading hidden text-xs font-semibold tabular-nums sm:block">
-        {formatRupiah(invoice.total)}
-      </p>
+      <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-5">
+        <p className="dashboard-heading text-sm font-bold tabular-nums">
+          {formatRupiah(invoice.total)}
+        </p>
 
-      <span
-        className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wide ${statusClass}`}
-      >
-        {statusLabel}
-      </span>
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusClass}`}
+        >
+          <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
+          {statusLabel}
+        </span>
+      </div>
 
-      <span className="dashboard-row-chevron hidden shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 sm:block">
+      <span className="dashboard-row-chevron hidden shrink-0 transition-transform duration-200 group-hover:translate-x-1 sm:block">
         <ChevronIcon />
       </span>
     </button>
@@ -345,23 +488,23 @@ function InvoiceRow({ invoice, formatRupiah, onClick }) {
 
 function EmptyInvoices({ onCreate }) {
   return (
-    <div className="px-5 py-10 text-center">
-      <div className="dashboard-empty-icon mx-auto flex h-10 w-10 items-center justify-center rounded-xl">
+    <div className="px-5 py-14 text-center">
+      <div className="dashboard-empty-icon mx-auto flex h-14 w-14 items-center justify-center rounded-2xl">
         <InvoiceIcon />
       </div>
 
-      <h3 className="dashboard-heading mt-3 text-xs font-semibold">
+      <h3 className="dashboard-heading mt-4 text-sm font-bold">
         No invoices yet
       </h3>
 
-      <p className="dashboard-muted mx-auto mt-1 max-w-xs text-[11px] leading-5">
+      <p className="dashboard-muted mx-auto mt-1 max-w-xs text-xs leading-5">
         Create your first invoice to get started.
       </p>
 
       <button
         type="button"
         onClick={onCreate}
-        className="theme-primary-button mt-4 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[11px] font-semibold transition-all duration-200"
+        className="theme-primary-button mt-5 inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
       >
         <PlusIcon />
         Create Invoice
@@ -395,8 +538,8 @@ function PlusIcon() {
 function ChevronIcon() {
   return (
     <svg
-      width="13"
-      height="13"
+      width="14"
+      height="14"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -412,8 +555,8 @@ function ChevronIcon() {
 function ClockIcon() {
   return (
     <svg
-      width="15"
-      height="15"
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -430,8 +573,8 @@ function ClockIcon() {
 function InvoiceIcon() {
   return (
     <svg
-      width="15"
-      height="15"
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -450,8 +593,8 @@ function InvoiceIcon() {
 function CustomerIcon() {
   return (
     <svg
-      width="15"
-      height="15"
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -468,8 +611,8 @@ function CustomerIcon() {
 function ProductIcon() {
   return (
     <svg
-      width="15"
-      height="15"
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -487,8 +630,8 @@ function ProductIcon() {
 function RevenueIcon() {
   return (
     <svg
-      width="15"
-      height="15"
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

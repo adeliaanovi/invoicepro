@@ -78,4 +78,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Subscription::class);
     }
+
+    public function taxTypes(): HasMany
+{
+    return $this->hasMany(TaxType::class);
+}
 }

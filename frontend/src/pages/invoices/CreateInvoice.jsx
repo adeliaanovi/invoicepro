@@ -7,7 +7,9 @@ import { getProducts } from "../../api/products";
 import { getCompanyProfile, getCompanySignatureImage } from "../../api/company";
 import {
     getInvoices,
+    getInvoice,
     createInvoice,
+    updateInvoice,
 } from "../../api/invoices";
 
 import InvoiceStepper from "../../components/invoice/InvoiceStepper";
@@ -21,7 +23,7 @@ import TemplateStep, {
 } from "../../components/invoice/TemplateStep";
 import ReviewStep from "../../components/invoice/ReviewStep";
 import ConfirmModal from "../../components/ConfirmModal";
-
+import { getTaxTypes } from "../../api/taxes";
 /*
 |--------------------------------------------------------------------------
 | Generate invoice number
@@ -84,8 +86,9 @@ const initialForm = {
     due_date: "",
     auto_reminder: true,
     discount: 0,
-    tax: 0,
-    currency: "IDR",
+tax: 0,
+taxes: [],
+currency: "IDR",
     status: "draft",
     notes: "",
     template_id: defaultTemplate.id,
@@ -156,8 +159,10 @@ function readLocalProductImages(userId) {
 
 export default function CreateInvoice() {
     const navigate = useNavigate();
-    const location = useLocation();
-    const { user } = useAuth();
+const location = useLocation();
+const { id } = useParams();
+const isEditMode = Boolean(id);
+const { user } = useAuth();
 
 
     /*
@@ -169,7 +174,7 @@ export default function CreateInvoice() {
     const [step, setStep] = useState(1);
 
     const [customers, setCustomers] = useState([]);
-
+const [taxTypes, setTaxTypes] = useState([]);
     const [products, setProducts] = useState([]);
 
     const [loadingData, setLoadingData] = useState(true);
@@ -246,34 +251,6 @@ useEffect(() => {
     };
 
     const [form, setForm] = useState(initialForm);
-    const [defaultTaxRate, setDefaultTaxRate] = useState(0);
-
-    useEffect(() => {
-        if (defaultTaxRate > 0) {
-            const subtotal = (form.items || []).reduce(
-                (sum, item) =>
-                    sum +
-                    Number(item.quantity || 0) *
-                        Number(item.unit_price || 0),
-                0
-            );
-
-            const discount = Number(form.discount || 0);
-            const taxable = Math.max(0, subtotal - discount);
-            const computedTax =
-                Math.round(
-                    taxable * (defaultTaxRate / 100) * 100
-                ) / 100;
-
-            setForm((current) => {
-                if (current.tax === computedTax) return current;
-                return {
-                    ...current,
-                    tax: computedTax,
-                };
-            });
-        }
-    }, [form.items, form.discount, defaultTaxRate]);
 
     const selectedCustomer = customers.find(
         (customer) =>
@@ -289,6 +266,7 @@ useEffect(() => {
     */
 
     useEffect(() => {
+        if (isEditMode) return;
         const selectedTemplateId =
             location.state?.templateId;
 
@@ -349,14 +327,22 @@ useEffect(() => {
         try {
             setLoadingData(true);
 
-           const [
+const [
     customerData,
     productData,
     invoiceData,
+    taxTypeData,
 ] = await Promise.all([
     getCustomers(),
     getProducts(),
     getInvoices(),
+    getTaxTypes().catch((error) => {
+        console.warn(
+            "Failed to load tax types. Continuing without tax options.",
+            error
+        );
+        return [];
+    }),
 ]);
 
 let companyData = {
@@ -403,14 +389,12 @@ if (companyData?.company_profile?.signature_url) {
                 [];
 
 
-            const rate =
-                companyData?.company_profile?.default_tax_rate !== undefined &&
-                companyData?.company_profile?.default_tax_rate !== null
-                    ? Number(companyData.company_profile.default_tax_rate)
-                    : 0;
-            setDefaultTaxRate(rate);
+
 
             setCustomers(customerList);
+            setTaxTypes(
+    Array.isArray(taxTypeData) ? taxTypeData : []
+);
 
             // Inject gambar dari localStorage (diunggah di halaman Products)
             const localImages = readLocalProductImages(user?.id);
@@ -496,6 +480,115 @@ if (companyData?.company_profile?.signature_url) {
                     current.recurring_start_date ||
                     today,
             }));
+            // Load detail invoice ketika halaman dibuka dalam mode edit.
+if (isEditMode && id) {
+    const detailResponse = await getInvoice(id);
+    const invoice = detailResponse?.invoice;
+
+    if (!invoice) {
+        throw new Error("Detail invoice tidak ditemukan.");
+    }
+
+    const templateId =
+        invoice.template_id ??
+        invoice.template_config?.template_id ??
+        defaultTemplate.id;
+
+    const selectedTemplate =
+        findTemplate(templateId) || defaultTemplate;
+
+    const invoiceItems = (invoice.items || []).map((item) => ({
+        ...item,
+
+        product_id: item.product_id ?? null,
+
+        product_name:
+            item.product_name ||
+            item.product?.name ||
+            item.description ||
+            "Item",
+
+        description:
+            item.description ||
+            item.product_name ||
+            item.product?.name ||
+            "Item",
+
+        quantity: Number(item.quantity ?? 1),
+
+        unit_price: Number(item.unit_price ?? 0),
+        taxes: (item.taxes || []).map((tax) => ({
+    tax_type_id: Number(tax.tax_type_id),
+    price_mode: tax.price_mode || "exclusive",
+})),
+    }));
+
+    const recurring =
+        invoice.recurring_payment ||
+        invoice.recurringPayment ||
+        {};
+
+    setForm((current) => ({
+        ...current,
+
+        customer_id: invoice.customer_id ?? "",
+
+        invoice_number: invoice.invoice_number ?? "",
+
+        issue_date: invoice.issue_date?.slice(0, 10) ?? "",
+
+        due_date: invoice.due_date?.slice(0, 10) ?? "",
+
+        auto_reminder: invoice.auto_reminder ?? true,
+
+discount: Number(invoice.discount ?? 0),
+tax: Number(invoice.tax ?? 0),
+
+taxes: (invoice.taxes || []).map((tax) => ({
+    tax_type_id: Number(tax.tax_type_id),
+    price_mode: tax.price_mode || "exclusive",
+})),
+
+        currency: invoice.currency || "IDR",
+
+        status: invoice.status || "draft",
+
+        notes: invoice.notes || "",
+
+        template_id: selectedTemplate.id,
+
+        template_config: buildTemplateConfig(
+            selectedTemplate,
+            invoice.template_config || {},
+            current.company_profile
+        ),
+
+        items: invoiceItems,
+
+        payment_type: invoice.payment_type || "one_time",
+
+        payment_gateway: invoice.payment_gateway ?? null,
+
+        recurring_interval:
+            invoice.recurring_interval ||
+            recurring.interval ||
+            "monthly",
+
+        recurring_start_date:
+            invoice.recurring_start_date ||
+            recurring.start_date ||
+            "",
+
+        recurring_end_date:
+            invoice.recurring_end_date ||
+            recurring.end_date ||
+            "",
+
+        customer_email: invoice.customer?.email || "",
+
+        customer_phone: invoice.customer?.phone || "",
+    }));
+}
 
         } catch (error) {
             console.error(
@@ -755,8 +848,14 @@ console.log("DEBUG TEMPLATE:", {
             /*
              * Create invoice
              */
-            const response =
-                await createInvoice(payload);
+            const response = isEditMode
+    ? await updateInvoice(id, payload)
+    : await createInvoice(payload);
+
+console.log(
+    isEditMode ? "Invoice updated:" : "Invoice created:",
+    response
+);
 
 
             console.log(
@@ -769,12 +868,13 @@ console.log("DEBUG TEMPLATE:", {
             * Go to invoice list + kirim state untuk toast
             */
             navigate("/invoices", {
-                replace: true,
-                state: {
-                    invoiceCreated: true,
-                    invoiceType: form.payment_type,
-                },
-            });
+    replace: true,
+    state: {
+        invoiceCreated: !isEditMode,
+        invoiceUpdated: isEditMode,
+        invoiceType: form.payment_type,
+    },
+});
 
         } catch (error) {
             console.error(
@@ -1177,20 +1277,22 @@ console.log("DEBUG TEMPLATE:", {
 
 
                 {step === 2 && (
-                    <ItemsStep
-                        products={products}
-                        form={form}
-                        setForm={setForm}
-                    />
-                )}
+    <ItemsStep
+        products={products}
+        taxTypes={taxTypes}
+        form={form}
+        setForm={setForm}
+    />
+)}
 
                 {step === 3 && (
-                    <TemplateStep
-                        customers={customers}
-                        form={form}
-                        setForm={setForm}
-                        customer={selectedCustomer}
-                    />
+    <TemplateStep
+    customers={customers}
+    form={form}
+    setForm={setForm}
+    customer={selectedCustomer}
+    taxTypes={taxTypes}
+/>
                 )}
 
 
@@ -1198,13 +1300,14 @@ console.log("DEBUG TEMPLATE:", {
                     <div className="space-y-6">
 
                         <ReviewStep
-                            form={form}
-                            setForm={setForm}
-                            customers={customers}
-                            onEditTemplate={() =>
-                                setStep(3)
-                            }
-                        />
+    form={form}
+    setForm={setForm}
+    customers={customers}
+    taxTypes={taxTypes}
+    onEditTemplate={() =>
+        setStep(3)
+    }
+/>
 
 
                         {/* =================================================

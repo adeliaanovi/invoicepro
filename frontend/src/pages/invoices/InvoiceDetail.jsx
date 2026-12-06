@@ -603,8 +603,66 @@ useEffect(() => {
 
 
     const discount = Number(invoice.discount || 0);
+const tax = Number(invoice.tax || 0);
 
-    const tax = Number(invoice.tax || 0);
+const taxBreakdown = [
+    ...(items || []).flatMap((item, index) =>
+        (item.taxes || []).map((entry, taxIndex) => {
+            const calculationType = entry.calculation_type;
+            const priceMode = entry.price_mode || "exclusive";
+            const taxAmount = Number(entry.tax_amount || 0);
+
+            return {
+                id: `item-${item.id || index}-${taxIndex}`,
+                name: entry.name || entry.code || "Pajak",
+                rate: Number(entry.rate || 0),
+                calculationType,
+                priceMode,
+                taxAmount,
+                adjustment:
+                    calculationType === "withholding"
+                        ? -taxAmount
+                        : priceMode === "exclusive"
+                          ? taxAmount
+                          : 0,
+                scope:
+                    item.product_name ||
+                    item.product?.name ||
+                    item.description ||
+                    `Item ${index + 1}`,
+            };
+        })
+    ),
+    ...(invoice.taxes || []).map((entry, index) => {
+        const calculationType = entry.calculation_type;
+        const priceMode = entry.price_mode || "exclusive";
+        const taxAmount = Number(entry.tax_amount || 0);
+
+        return {
+            id: `invoice-${entry.id || index}`,
+            name: entry.name || entry.code || "Pajak",
+            rate: Number(entry.rate || 0),
+            calculationType,
+            priceMode,
+            taxAmount,
+            adjustment:
+                calculationType === "withholding"
+                    ? -taxAmount
+                    : priceMode === "exclusive"
+                      ? taxAmount
+                      : 0,
+            scope: "Invoice",
+        };
+    }),
+];
+
+const taxAdjustment =
+    taxBreakdown.length > 0
+        ? taxBreakdown.reduce(
+              (sum, entry) => sum + entry.adjustment,
+              0
+          )
+        : tax;
 
 
 
@@ -803,16 +861,17 @@ useEffect(() => {
                     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                         <div ref={invoicePdfRef}>
                             <InvoicePreview
-                                invoice={invoice}
-                                config={config}
-                                items={items}
-                                subtotal={subtotal}
-                                discount={discount}
-                                tax={tax}
-                                total={calculatedTotal}
-                                companyProfile={companyProfile}
-                                signatureBlobUrl={signatureBlobUrl}
-                            />
+                            invoice={invoice}
+                            config={config}
+                            items={items}
+                            subtotal={subtotal}
+                            discount={discount}
+                            tax={taxAdjustment}
+                            total={calculatedTotal}
+                            taxBreakdown={taxBreakdown}
+                            companyProfile={companyProfile}
+                            signatureBlobUrl={signatureBlobUrl}
+                        />
                         </div>
                     </div>
 
@@ -1179,8 +1238,6 @@ useEffect(() => {
 
 \========================================================= */
 
-
-
 function InvoicePreview({
     invoice,
     config,
@@ -1189,6 +1246,7 @@ function InvoicePreview({
     discount,
     tax,
     total,
+    taxBreakdown = [],
     companyProfile,
     signatureBlobUrl,
 }) {
@@ -1316,15 +1374,16 @@ function InvoicePreview({
                 }
             `}</style>
             <InvoiceTemplatePreview
-                template={template}
-                config={renderConfig}
-                items={renderItems}
-                customer={renderCustomer}
-                subtotal={subtotal}
-                discount={discount}
-                tax={tax}
-                total={total}
-            />
+    template={template}
+    config={renderConfig}
+    items={renderItems}
+    customer={renderCustomer}
+    subtotal={subtotal}
+    discount={discount}
+    tax={tax}
+    total={total}
+    taxBreakdown={taxBreakdown}
+/>
         </section>
     );
 }

@@ -63,6 +63,9 @@ export default function Products() {
     const [search, setSearch] = useState("");
     const [saving, setSaving] = useState(false);
 
+    // Tampilan daftar produk (hanya untuk UI): "grid" atau "table"
+    const [viewMode, setViewMode] = useState("grid");
+
     // Toast notification CRUD Products
     const [toast, setToast] = useState({
         open: false,
@@ -517,6 +520,19 @@ export default function Products() {
         0
     );
 
+    // Ringkasan kondisi stok (hanya untuk tampilan)
+    const outCount = products.filter(
+        (product) => normalizeNumber(product.stock) === 0
+    ).length;
+
+    const lowCount = products.filter((product) => {
+        const stock = normalizeNumber(product.stock);
+
+        return stock !== 0 && stock <= LOW_STOCK_LIMIT;
+    }).length;
+
+    const okCount = products.length - outCount - lowCount;
+
     /*
      * =========================================================
      * FORMAT
@@ -545,8 +561,10 @@ export default function Products() {
      * =========================================================
      */
 
+    const isTable = viewMode === "table";
+
     return (
-        <div className="products-page space-y-6">
+        <div className="products-page space-y-7">
             <UpgradeModal
                 open={showUpgradeModal}
                 onClose={() => setShowUpgradeModal(false)}
@@ -558,17 +576,13 @@ export default function Products() {
                 HEADER
             ================================================= */}
 
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <p className="text-sm font-medium text-slate-500">
-                        Product Management
-                    </p>
-
-                    <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
+                    <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">
                         Products
                     </h1>
 
-                    <p className="mt-2 text-sm text-slate-500">
+                    <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">
                         Manage your products and services in one place.
                     </p>
                 </div>
@@ -576,145 +590,277 @@ export default function Products() {
                 <button
                     type="button"
                     onClick={openCreate}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl theme-primary-button px-5 text-sm font-semibold transition"
+                    className="inline-flex h-12 shrink-0 items-center justify-center gap-2.5 rounded-full theme-primary-button pl-4 pr-6 text-sm font-semibold shadow-lg shadow-black/10 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0"
                 >
-                    <PlusIcon />
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20">
+                        <PlusIcon />
+                    </span>
                     Add Product
                 </button>
             </div>
 
             {/* =================================================
-                SUMMARY
+                INVENTORY OVERVIEW
             ================================================= */}
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <SummaryCard
-                    title="Total Products"
-                    value={products.length}
-                    description="Products and services"
-                    icon={<ProductIcon />}
-                />
+            <section className="products-card overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+                <div className="grid lg:grid-cols-[1.5fr_1fr]">
+                    {/* HERO: INVENTORY VALUE */}
 
-                <SummaryCard
-                    title="Total Stock"
-                    value={totalStock.toLocaleString("id-ID")}
-                    description="Available stock units"
-                    icon={<StockIcon />}
-                />
+                    <div className="relative overflow-hidden p-6 sm:p-8">
+                        <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -bottom-24 -right-16 h-64 w-64 rounded-full bg-current opacity-[0.04]"
+                        />
 
-                <SummaryCard
-                    title="Inventory Value"
-                    value={formatRupiah(totalValue)}
-                    description="Based on current stock"
-                    icon={<ValueIcon />}
-                />
+                        <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -bottom-10 -right-4 h-32 w-32 rounded-full bg-current opacity-[0.05]"
+                        />
+
+                        <div className="relative">
+                            <div className="flex items-center gap-2.5">
+                                <span className="products-avatar flex h-9 w-9 items-center justify-center rounded-xl">
+                                    <ValueIcon />
+                                </span>
+
+                                <p className="text-sm font-semibold text-slate-500">
+                                    Inventory Value
+                                </p>
+                            </div>
+
+                            <p className="mt-4 break-words text-3xl font-extrabold tracking-tight tabular-nums text-slate-900 sm:text-4xl lg:text-5xl">
+                                {formatRupiah(totalValue)}
+                            </p>
+
+                            <p className="mt-2 text-xs text-slate-400">
+                                Based on current stock
+                            </p>
+
+                            {/* STOCK HEALTH */}
+
+                            <div className="mt-7">
+                                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                                    {products.length > 0 && (
+                                        <>
+                                            <span
+                                                className="bg-emerald-500 transition-all duration-500"
+                                                style={{
+                                                    width: `${(okCount / products.length) * 100}%`,
+                                                }}
+                                            />
+
+                                            <span
+                                                className="bg-amber-400 transition-all duration-500"
+                                                style={{
+                                                    width: `${(lowCount / products.length) * 100}%`,
+                                                }}
+                                            />
+
+                                            <span
+                                                className="bg-red-500 transition-all duration-500"
+                                                style={{
+                                                    width: `${(outCount / products.length) * 100}%`,
+                                                }}
+                                            />
+                                        </>
+                                    )}
+                                </div>
+
+                                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-slate-500">
+                                    <LegendItem
+                                        dot="bg-emerald-500"
+                                        label="In stock"
+                                        value={okCount}
+                                    />
+
+                                    <LegendItem
+                                        dot="bg-amber-400"
+                                        label="Low"
+                                        value={lowCount}
+                                    />
+
+                                    <LegendItem
+                                        dot="bg-red-500"
+                                        label="Out"
+                                        value={outCount}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* SIDE FIGURES */}
+
+                    <div className="grid grid-cols-2 border-t border-slate-100 lg:grid-cols-1 lg:border-l lg:border-t-0">
+                        <SideFigure
+                            icon={<ProductIcon />}
+                            label="Total Products"
+                            value={products.length}
+                            description="Products and services"
+                        />
+
+                        <SideFigure
+                            icon={<StockIcon />}
+                            label="Total Stock"
+                            value={totalStock.toLocaleString("id-ID")}
+                            description="Available stock units"
+                            bordered
+                        />
+                    </div>
+                </div>
+            </section>
+
+            {/* =================================================
+                TOOLBAR
+            ================================================= */}
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
+                        <SearchIcon />
+                    </div>
+
+                    <input
+                        type="text"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder="Search products..."
+                        className="h-12 w-full rounded-full border border-slate-200 bg-white pl-11 pr-11 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:shadow-md"
+                    />
+
+                    {search && (
+                        <button
+                            type="button"
+                            onClick={() => setSearch("")}
+                            className="absolute inset-y-0 right-2.5 my-auto flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                        >
+                            <CloseIcon size={14} />
+                        </button>
+                    )}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 sm:justify-end">
+                    <p className="text-xs font-medium text-slate-400">
+                        <span className="font-bold tabular-nums text-slate-700">
+                            {filteredProducts.length}
+                        </span>{" "}
+                        {filteredProducts.length === 1 ? "item" : "items"}
+                    </p>
+
+                    {/* VIEW TOGGLE (desktop) */}
+
+                    <div className="hidden items-center gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-sm md:flex">
+                        <button
+                            type="button"
+                            onClick={() => setViewMode("grid")}
+                            aria-label="Grid view"
+                            aria-pressed={!isTable}
+                            className={`flex h-9 w-9 items-center justify-center rounded-full transition ${
+                                !isTable
+                                    ? "theme-primary-button shadow-sm"
+                                    : "text-slate-400 hover:text-slate-700"
+                            }`}
+                        >
+                            <GridIcon />
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setViewMode("table")}
+                            aria-label="Table view"
+                            aria-pressed={isTable}
+                            className={`flex h-9 w-9 items-center justify-center rounded-full transition ${
+                                isTable
+                                    ? "theme-primary-button shadow-sm"
+                                    : "text-slate-400 hover:text-slate-700"
+                            }`}
+                        >
+                            <ListIcon />
+                        </button>
+                    </div>
+                </div>
             </div>
 
             {/* =================================================
                 PRODUCT LIST
             ================================================= */}
 
-            <div className="products-card overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                {/* TOOLBAR */}
+            {filteredProducts.length === 0 ? (
+                <EmptyState
+                    hasSearch={Boolean(search)}
+                    onCreate={openCreate}
+                    onClear={() => setSearch("")}
+                />
+            ) : (
+                <>
+                    {/* GRID (selalu di mobile, pilihan di desktop) */}
 
-                <div className="flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h2 className="text-base font-bold text-slate-900">
-                            Product List
-                        </h2>
+                    <div
+                        className={`grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 ${
+                            isTable ? "md:hidden" : ""
+                        }`}
+                    >
+                        {!search && <AddProductCard onCreate={openCreate} />}
 
-                        <p className="mt-1 text-xs text-slate-400">
-                            View and manage all your products.
-                        </p>
+                        {filteredProducts.map((product) => (
+                            <ProductCard
+                                key={product.id}
+                                product={product}
+                                formatRupiah={formatRupiah}
+                                onEdit={openEdit}
+                                onDelete={handleDelete}
+                            />
+                        ))}
                     </div>
 
-                    <div className="relative w-full sm:w-72">
-                        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                            <SearchIcon />
+                    {/* TABLE (desktop) */}
+
+                    {isTable && (
+                        <div className="products-card hidden overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm md:block">
+                            <div className="overflow-x-auto">
+                                <table className="w-full">
+                                    <thead>
+                                        <tr className="products-table-head border-b border-slate-100 bg-slate-50">
+                                            <th className="px-6 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                                Product
+                                            </th>
+
+                                            <th className="px-6 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                                Description
+                                            </th>
+
+                                            <th className="px-6 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                                Price
+                                            </th>
+
+                                            <th className="px-6 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                                Stock
+                                            </th>
+
+                                            <th className="px-6 py-3.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                                Actions
+                                            </th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody className="divide-y divide-slate-100">
+                                        {filteredProducts.map((product) => (
+                                            <ProductRow
+                                                key={product.id}
+                                                product={product}
+                                                formatRupiah={formatRupiah}
+                                                onEdit={openEdit}
+                                                onDelete={handleDelete}
+                                            />
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
-
-                        <input
-                            type="text"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Search products..."
-                            className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-400 focus:bg-white"
-                        />
-                    </div>
-                </div>
-
-                {/* EMPTY */}
-
-                {filteredProducts.length === 0 ? (
-                    <EmptyState
-                        hasSearch={Boolean(search)}
-                        onCreate={openCreate}
-                        onClear={() => setSearch("")}
-                    />
-                ) : (
-                    <>
-                        {/* =================================================
-                            DESKTOP
-                        ================================================= */}
-
-                        <div className="hidden overflow-x-auto md:block">
-                            <table className="w-full">
-                                <thead>
-                                    <tr className="products-table-head border-b border-slate-100 bg-slate-50">
-                                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
-                                            Product
-                                        </th>
-
-                                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
-                                            Description
-                                        </th>
-
-                                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
-                                            Price
-                                        </th>
-
-                                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
-                                            Stock
-                                        </th>
-
-                                        <th className="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">
-                                            Actions
-                                        </th>
-                                    </tr>
-                                </thead>
-
-                                <tbody className="divide-y divide-slate-100">
-                                    {filteredProducts.map((product) => (
-                                        <ProductRow
-                                            key={product.id}
-                                            product={product}
-                                            formatRupiah={formatRupiah}
-                                            onEdit={openEdit}
-                                            onDelete={handleDelete}
-                                        />
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-
-                        {/* =================================================
-                            MOBILE
-                        ================================================= */}
-
-                        <div className="divide-y divide-slate-100 md:hidden">
-                            {filteredProducts.map((product) => (
-                                <MobileProduct
-                                    key={product.id}
-                                    product={product}
-                                    formatRupiah={formatRupiah}
-                                    onEdit={openEdit}
-                                    onDelete={handleDelete}
-                                />
-                            ))}
-                        </div>
-                    </>
-                )}
-            </div>
+                    )}
+                </>
+            )}
 
             {/* =================================================
                 MODAL
@@ -810,29 +956,43 @@ export default function Products() {
 }
 
 /* =========================================================
-   SUMMARY CARD
+   OVERVIEW PARTS
 ========================================================= */
 
-function SummaryCard({ title, value, description, icon }) {
+function LegendItem({ dot, label, value }) {
     return (
-        <div className="products-card rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-500">
-                        {title}
-                    </p>
+        <span className="inline-flex items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-full ${dot}`} />
 
-                    <p className="mt-2 truncate text-2xl font-bold text-slate-900">
-                        {value}
-                    </p>
-                </div>
+            {label}
 
-                <div className="products-avatar flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
+            <span className="font-bold tabular-nums text-slate-700">
+                {value}
+            </span>
+        </span>
+    );
+}
+
+function SideFigure({ icon, label, value, description, bordered = false }) {
+    return (
+        <div
+            className={`flex flex-col justify-center p-6 sm:p-8 ${
+                bordered ? "border-l border-slate-100 lg:border-l-0 lg:border-t" : ""
+            }`}
+        >
+            <div className="flex items-center gap-2.5">
+                <span className="products-avatar flex h-9 w-9 items-center justify-center rounded-xl">
                     {icon}
-                </div>
+                </span>
+
+                <p className="text-sm font-semibold text-slate-500">{label}</p>
             </div>
 
-            <p className="mt-5 text-xs text-slate-400">{description}</p>
+            <p className="mt-3 truncate text-3xl font-extrabold tracking-tight tabular-nums text-slate-900">
+                {value}
+            </p>
+
+            <p className="mt-1 text-xs text-slate-400">{description}</p>
         </div>
     );
 }
@@ -846,6 +1006,7 @@ function getStockStatus(stock) {
         return {
             label: "Out of stock",
             className: "bg-red-50 text-red-700",
+            dot: "bg-red-500",
         };
     }
 
@@ -853,17 +1014,138 @@ function getStockStatus(stock) {
         return {
             label: "Low stock",
             className: "bg-amber-50 text-amber-700",
+            dot: "bg-amber-500",
         };
     }
 
     return {
         label: "In stock",
         className: "bg-emerald-50 text-emerald-700",
+        dot: "bg-emerald-500",
     };
 }
 
 /* =========================================================
-   PRODUCT ROW
+   PRODUCT CARD (GRID)
+========================================================= */
+
+function ProductCard({ product, formatRupiah, onEdit, onDelete }) {
+    const stock = normalizeNumber(product.stock);
+    const status = getStockStatus(stock);
+
+    return (
+        <article className="products-card group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
+            {/* IMAGE */}
+
+            <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                <ProductImage
+                    product={product}
+                    sizeClass="h-full w-full"
+                    roundedClass="rounded-none"
+                    textClass="text-6xl"
+                />
+
+                {/* stock badge */}
+
+                <span
+                    className={`absolute left-3 top-3 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm ring-1 ring-black/5 ${status.className}`}
+                >
+                    <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
+                    {status.label}
+                </span>
+
+                {/* quick actions */}
+
+                <div className="absolute right-3 top-3 flex gap-1.5 transition-all duration-200 md:translate-y-1 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100">
+                    <button
+                        type="button"
+                        onClick={() => onEdit(product)}
+                        aria-label="Edit product"
+                        title="Edit"
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-slate-600 shadow-md ring-1 ring-black/5 transition hover:bg-white hover:text-slate-900"
+                    >
+                        <EditIcon />
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => onDelete(product.id)}
+                        aria-label="Delete product"
+                        title="Delete"
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-red-500 shadow-md ring-1 ring-black/5 transition hover:bg-red-50 hover:text-red-600"
+                    >
+                        <DeleteIcon />
+                    </button>
+                </div>
+            </div>
+
+            {/* INFO */}
+
+            <div className="flex flex-1 flex-col p-5">
+                <h3 className="truncate text-base font-bold tracking-tight text-slate-900">
+                    {product.name || "Unnamed Product"}
+                </h3>
+
+                <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-xs leading-5 text-slate-400">
+                    {product.description || "No description"}
+                </p>
+
+                <div className="mt-4 flex items-end justify-between gap-3 border-t border-dashed border-slate-200 pt-4">
+                    <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            Price
+                        </p>
+
+                        <p className="mt-0.5 truncate text-lg font-extrabold tracking-tight tabular-nums text-slate-900">
+                            {formatRupiah(product.price)}
+                        </p>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            Stock
+                        </p>
+
+                        <p className="mt-0.5 text-lg font-extrabold tracking-tight tabular-nums text-slate-700">
+                            {stock.toLocaleString("id-ID")}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </article>
+    );
+}
+
+/* =========================================================
+   ADD PRODUCT CARD (GRID)
+========================================================= */
+
+function AddProductCard({ onCreate }) {
+    return (
+        <button
+            type="button"
+            onClick={onCreate}
+            className="group flex min-h-[18rem] flex-col items-center justify-center gap-4 rounded-3xl border-2 border-dashed border-slate-300 bg-transparent p-6 text-center transition-all duration-200 hover:-translate-y-1 hover:border-slate-400 hover:bg-white hover:shadow-lg"
+        >
+            <span className="theme-primary-button flex h-14 w-14 items-center justify-center rounded-full shadow-lg shadow-black/10 transition-transform duration-200 group-hover:scale-110">
+                <PlusIcon size={22} />
+            </span>
+
+            <span>
+                <span className="block text-sm font-bold text-slate-900">
+                    Add a new product
+                </span>
+
+                <span className="mt-1 block text-xs text-slate-400">
+                    Grow your catalog
+                </span>
+            </span>
+        </button>
+    );
+}
+
+/* =========================================================
+   PRODUCT ROW (TABLE)
 ========================================================= */
 
 function ProductRow({ product, formatRupiah, onEdit, onDelete }) {
@@ -873,40 +1155,39 @@ function ProductRow({ product, formatRupiah, onEdit, onDelete }) {
     return (
         <tr className="products-table-row transition hover:bg-slate-50">
             <td className="px-6 py-4">
-                <div className="flex items-center gap-3">
-                    <ProductImage product={product} />
+                <div className="flex items-center gap-3.5">
+                    <ProductImage product={product} sizeClass="h-12 w-12" />
 
-                    <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900">
-                            {product.name || "Unnamed Product"}
-                        </p>
-
-                        <p className="text-xs text-slate-400">Product</p>
-                    </div>
+                    <p className="truncate text-sm font-semibold text-slate-900">
+                        {product.name || "Unnamed Product"}
+                    </p>
                 </div>
             </td>
 
             <td className="px-6 py-4">
-                <p className="max-w-sm truncate text-sm text-slate-500">
+                <p className="max-w-xs truncate text-sm text-slate-500">
                     {product.description || "No description"}
                 </p>
             </td>
 
             <td className="px-6 py-4">
-                <p className="whitespace-nowrap text-sm font-semibold text-slate-900">
+                <p className="whitespace-nowrap text-sm font-bold tabular-nums text-slate-900">
                     {formatRupiah(product.price)}
                 </p>
             </td>
 
             <td className="px-6 py-4">
-                <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-700">
+                <div className="flex items-center gap-2.5">
+                    <span className="min-w-[2rem] text-sm font-bold tabular-nums text-slate-700">
                         {stock.toLocaleString("id-ID")}
                     </span>
 
                     <span
-                        className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold ${status.className}`}
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold ${status.className}`}
                     >
+                        <span
+                            className={`h-1.5 w-1.5 rounded-full ${status.dot}`}
+                        />
                         {status.label}
                     </span>
                 </div>
@@ -917,7 +1198,7 @@ function ProductRow({ product, formatRupiah, onEdit, onDelete }) {
                     <button
                         type="button"
                         onClick={() => onEdit(product)}
-                        className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                        className="inline-flex h-9 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
                     >
                         <EditIcon />
                         Edit
@@ -926,7 +1207,7 @@ function ProductRow({ product, formatRupiah, onEdit, onDelete }) {
                     <button
                         type="button"
                         onClick={() => onDelete(product.id)}
-                        className="inline-flex h-9 items-center gap-2 rounded-lg border border-red-100 bg-red-50 px-3 text-xs font-semibold text-red-600 transition hover:bg-red-100"
+                        className="inline-flex h-9 items-center gap-2 rounded-full border border-red-100 bg-red-50 px-3.5 text-xs font-semibold text-red-600 transition hover:border-red-200 hover:bg-red-100"
                     >
                         <DeleteIcon />
                         Delete
@@ -934,83 +1215,6 @@ function ProductRow({ product, formatRupiah, onEdit, onDelete }) {
                 </div>
             </td>
         </tr>
-    );
-}
-
-/* =========================================================
-   MOBILE PRODUCT
-========================================================= */
-
-function MobileProduct({ product, formatRupiah, onEdit, onDelete }) {
-    const stock = normalizeNumber(product.stock);
-    const status = getStockStatus(stock);
-
-    return (
-        <div className="p-5">
-            <div className="flex items-center gap-3">
-                <ProductImage product={product} />
-
-                <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-900">
-                        {product.name || "Unnamed Product"}
-                    </p>
-
-                    <p className="mt-0.5 truncate text-xs text-slate-400">
-                        {product.description || "No description"}
-                    </p>
-                </div>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="products-inset rounded-xl bg-slate-50 p-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                        Price
-                    </p>
-
-                    <p className="mt-1 whitespace-nowrap text-sm font-bold text-slate-900">
-                        {formatRupiah(product.price)}
-                    </p>
-                </div>
-
-                <div className="products-inset rounded-xl bg-slate-50 p-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                        Stock
-                    </p>
-
-                    <div className="mt-1 flex items-center gap-2">
-                        <p className="text-sm font-bold text-slate-900">
-                            {stock.toLocaleString("id-ID")}
-                        </p>
-
-                        <span
-                            className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-bold ${status.className}`}
-                        >
-                            {status.label}
-                        </span>
-                    </div>
-                </div>
-            </div>
-
-            <div className="mt-4 flex gap-2">
-                <button
-                    type="button"
-                    onClick={() => onEdit(product)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
-                >
-                    <EditIcon />
-                    Edit
-                </button>
-
-                <button
-                    type="button"
-                    onClick={() => onDelete(product.id)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-xs font-semibold text-red-600 transition hover:bg-red-100"
-                >
-                    <DeleteIcon />
-                    Delete
-                </button>
-            </div>
-        </div>
     );
 }
 
@@ -1027,6 +1231,7 @@ function ProductImage({
     product,
     sizeClass = "h-11 w-11",
     textClass = "text-sm",
+    roundedClass = "rounded-2xl",
 }) {
     const { name, image_url, image, photo, local_image } = product || {};
 
@@ -1049,7 +1254,7 @@ function ProductImage({
 
         return (
             <div
-                className={`products-avatar flex ${sizeClass} shrink-0 items-center justify-center rounded-xl font-bold ${textClass}`}
+                className={`products-avatar flex ${sizeClass} shrink-0 items-center justify-center ${roundedClass} font-extrabold ${textClass}`}
             >
                 {initial}
             </div>
@@ -1058,7 +1263,7 @@ function ProductImage({
 
     return (
         <div
-            className={`products-inset ${sizeClass} shrink-0 overflow-hidden rounded-xl bg-slate-100`}
+            className={`products-inset ${sizeClass} shrink-0 overflow-hidden ${roundedClass} bg-slate-100`}
         >
             <img
                 key={src}
@@ -1067,7 +1272,7 @@ function ProductImage({
                 loading="lazy"
                 decoding="async"
                 onError={() => setIndex((current) => current + 1)}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
         </div>
     );
@@ -1122,12 +1327,24 @@ function slugify(value) {
 
 function EmptyState({ hasSearch, onCreate, onClear }) {
     return (
-        <div className="px-6 py-16 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-                {hasSearch ? <SearchIcon /> : <ProductIcon />}
+        <div className="rounded-3xl border-2 border-dashed border-slate-300 px-6 py-20 text-center">
+            <div className="relative mx-auto h-24 w-24">
+                <span
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-slate-100"
+                />
+
+                <span
+                    aria-hidden="true"
+                    className="absolute inset-3 rounded-full bg-slate-200/70"
+                />
+
+                <span className="products-avatar absolute inset-6 flex items-center justify-center rounded-full">
+                    {hasSearch ? <SearchIcon /> : <ProductIcon size={22} />}
+                </span>
             </div>
 
-            <h3 className="mt-4 text-sm font-semibold text-slate-900">
+            <h3 className="mt-6 text-base font-bold text-slate-900">
                 {hasSearch ? "No products found" : "No products yet"}
             </h3>
 
@@ -1141,7 +1358,7 @@ function EmptyState({ hasSearch, onCreate, onClear }) {
                 <button
                     type="button"
                     onClick={onClear}
-                    className="mt-5 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                    className="mt-6 rounded-full border border-slate-200 bg-white px-6 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                 >
                     Clear Search
                 </button>
@@ -1149,7 +1366,7 @@ function EmptyState({ hasSearch, onCreate, onClear }) {
                 <button
                     type="button"
                     onClick={onCreate}
-                    className="mt-5 inline-flex items-center gap-2 rounded-xl theme-primary-button px-4 py-2.5 text-xs font-semibold transition"
+                    className="mt-6 inline-flex items-center gap-2 rounded-full theme-primary-button px-6 py-2.5 text-xs font-semibold shadow-lg shadow-black/10 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
                 >
                     <PlusIcon />
                     Add Product
@@ -1186,6 +1403,9 @@ function ProductModal({
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [onClose]);
 
+    const inputClass =
+        "w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-100";
+
     return (
         <div
             role="dialog"
@@ -1195,15 +1415,19 @@ function ProductModal({
             <form
                 onSubmit={onSubmit}
                 noValidate
-                className="products-modal w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl"
+                className="products-modal w-full max-w-2xl overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-black/5"
             >
+                {/* accent strip */}
+
+                <div className="theme-primary-button h-1.5 w-full" />
+
                 {/* =================================================
                     HEADER
                 ================================================= */}
 
-                <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+                <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-6 sm:px-8">
                     <div>
-                        <h2 className="text-lg font-bold text-slate-900">
+                        <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
                             {editId ? "Edit Product" : "Add Product"}
                         </h2>
 
@@ -1218,7 +1442,7 @@ function ProductModal({
                         type="button"
                         onClick={onClose}
                         disabled={saving}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         <CloseIcon />
                     </button>
@@ -1228,125 +1452,152 @@ function ProductModal({
                     FORM
                 ================================================= */}
 
-                <div className="max-h-[70vh] space-y-4 overflow-y-auto px-6 py-6">
-                    {/* PRODUCT IMAGE */}
+                <div className="max-h-[68vh] overflow-y-auto px-6 py-5 sm:px-8">
+                    <div className="grid gap-6 sm:grid-cols-[200px_1fr]">
+                        {/* PRODUCT IMAGE */}
 
-                    <ImageUpload
-                        name={form.name}
-                        value={form.image}
-                        error={errors?.image}
-                        onChange={onImageChange}
-                    />
-
-                    {/* PRODUCT NAME */}
-
-                    <Field label="Product Name" required>
-                        <input
-                            type="text"
-                            value={form.name}
-                            onChange={(event) =>
-                                onTextChange("name", event.target.value)
-                            }
-                            placeholder="Enter product name"
-                            maxLength={255}
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+                        <ImageUpload
+                            name={form.name}
+                            value={form.image}
+                            error={errors?.image}
+                            onChange={onImageChange}
                         />
 
-                        {errors?.name && (
-                            <p className="mt-1.5 text-xs font-medium text-red-500">
-                                {errors.name}
-                            </p>
-                        )}
-                    </Field>
+                        <div className="space-y-5">
+                            {/* PRODUCT NAME */}
 
-                    {/* DESCRIPTION */}
+                            <Field label="Product Name" required>
+                                <input
+                                    type="text"
+                                    value={form.name}
+                                    onChange={(event) =>
+                                        onTextChange("name", event.target.value)
+                                    }
+                                    placeholder="Enter product name"
+                                    maxLength={255}
+                                    className={`${inputClass} ${
+                                        errors?.name
+                                            ? "border-red-300 bg-red-50 focus:border-red-400"
+                                            : "border-slate-200"
+                                    }`}
+                                />
 
-                    <Field label="Description">
-                        <textarea
-                            value={form.description}
-                            onChange={(event) =>
-                                onTextChange("description", event.target.value)
-                            }
-                            placeholder="Describe your product or service"
-                            rows={3}
-                            className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
-                        />
-
-                        {errors?.description && (
-                            <p className="mt-1.5 text-xs font-medium text-red-500">
-                                {errors.description}
-                            </p>
-                        )}
-                    </Field>
-
-                    {/* PRICE + STOCK */}
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        {/* PRICE */}
-
-                        <Field label="Price" required>
-                            <div>
-                                <div className="flex h-11 w-full overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-slate-100">
-                                    <div className="flex w-12 shrink-0 items-center justify-center border-r border-slate-200 bg-slate-50 text-sm font-semibold text-slate-500">
-                                        Rp
-                                    </div>
-
-                                    <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        value={formatThousands(form.price)}
-                                        onChange={(event) =>
-                                            onPriceChange(event.target.value)
-                                        }
-                                        placeholder="0"
-                                        className="min-w-0 flex-1 border-0 bg-transparent px-3 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
-                                    />
-                                </div>
-
-                                <p className="mt-1.5 text-[10px] text-slate-400">
-                                    Enter the price in Indonesian Rupiah.
-                                </p>
-
-                                {errors?.price && (
+                                {errors?.name && (
                                     <p className="mt-1.5 text-xs font-medium text-red-500">
-                                        {errors.price}
+                                        {errors.name}
                                     </p>
                                 )}
-                            </div>
-                        </Field>
+                            </Field>
 
-                        {/* STOCK */}
+                            {/* DESCRIPTION */}
 
-                        <Field label="Stock">
-                            <div>
-                                <div className="flex h-11 w-full overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-slate-100">
-                                    <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        value={formatThousands(form.stock)}
-                                        onChange={(event) =>
-                                            onStockChange(event.target.value)
-                                        }
-                                        placeholder="0"
-                                        className="min-w-0 flex-1 border-0 bg-transparent px-3.5 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
-                                    />
+                            <Field label="Description">
+                                <textarea
+                                    value={form.description}
+                                    onChange={(event) =>
+                                        onTextChange(
+                                            "description",
+                                            event.target.value
+                                        )
+                                    }
+                                    placeholder="Describe your product or service"
+                                    rows={3}
+                                    className={`${inputClass} resize-none border-slate-200`}
+                                />
 
-                                    <div className="flex w-16 shrink-0 items-center justify-center border-l border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                                        Units
-                                    </div>
-                                </div>
-
-                                <p className="mt-1.5 text-[10px] text-slate-400">
-                                    Number of available units.
-                                </p>
-
-                                {errors?.stock && (
+                                {errors?.description && (
                                     <p className="mt-1.5 text-xs font-medium text-red-500">
-                                        {errors.stock}
+                                        {errors.description}
                                     </p>
                                 )}
+                            </Field>
+
+                            {/* PRICE + STOCK */}
+
+                            <div className="grid gap-5 sm:grid-cols-2">
+                                {/* PRICE */}
+
+                                <Field label="Price" required>
+                                    <div>
+                                        <div
+                                            className={`flex h-11 w-full overflow-hidden rounded-xl border bg-white transition focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-slate-100 ${
+                                                errors?.price
+                                                    ? "border-red-300"
+                                                    : "border-slate-200"
+                                            }`}
+                                        >
+                                            <div className="flex w-11 shrink-0 items-center justify-center border-r border-slate-200 bg-slate-50 text-sm font-semibold text-slate-500">
+                                                Rp
+                                            </div>
+
+                                            <input
+                                                type="text"
+                                                inputMode="numeric"
+                                                value={formatThousands(form.price)}
+                                                onChange={(event) =>
+                                                    onPriceChange(
+                                                        event.target.value
+                                                    )
+                                                }
+                                                placeholder="0"
+                                                className="min-w-0 flex-1 border-0 bg-transparent px-3 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
+                                            />
+                                        </div>
+
+                                        <p className="mt-1.5 text-[10px] text-slate-400">
+                                            Enter the price in Indonesian Rupiah.
+                                        </p>
+
+                                        {errors?.price && (
+                                            <p className="mt-1.5 text-xs font-medium text-red-500">
+                                                {errors.price}
+                                            </p>
+                                        )}
+                                    </div>
+                                </Field>
+
+                                {/* STOCK */}
+
+                                <Field label="Stock">
+                                    <div>
+                                        <div
+                                            className={`flex h-11 w-full overflow-hidden rounded-xl border bg-white transition focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-slate-100 ${
+                                                errors?.stock
+                                                    ? "border-red-300"
+                                                    : "border-slate-200"
+                                            }`}
+                                        >
+                                            <input
+                                                type="text"
+                                                inputMode="numeric"
+                                                value={formatThousands(form.stock)}
+                                                onChange={(event) =>
+                                                    onStockChange(
+                                                        event.target.value
+                                                    )
+                                                }
+                                                placeholder="0"
+                                                className="min-w-0 flex-1 border-0 bg-transparent px-3.5 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
+                                            />
+
+                                            <div className="flex w-14 shrink-0 items-center justify-center border-l border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                                Units
+                                            </div>
+                                        </div>
+
+                                        <p className="mt-1.5 text-[10px] text-slate-400">
+                                            Number of available units.
+                                        </p>
+
+                                        {errors?.stock && (
+                                            <p className="mt-1.5 text-xs font-medium text-red-500">
+                                                {errors.stock}
+                                            </p>
+                                        )}
+                                    </div>
+                                </Field>
                             </div>
-                        </Field>
+                        </div>
                     </div>
                 </div>
 
@@ -1354,12 +1605,12 @@ function ProductModal({
                     FOOTER
                 ================================================= */}
 
-                <div className="products-modal-footer flex justify-end gap-3 border-t border-slate-100 bg-slate-50 p-4">
+                <div className="products-modal-footer flex justify-end gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4 sm:px-8">
                     <button
                         type="button"
                         onClick={onClose}
                         disabled={saving}
-                        className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-full border border-slate-200 bg-white px-6 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         Cancel
                     </button>
@@ -1367,7 +1618,7 @@ function ProductModal({
                     <button
                         type="submit"
                         disabled={saving}
-                        className="theme-primary-button min-w-32 rounded-xl px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+                        className="theme-primary-button min-w-36 rounded-full px-6 py-2.5 text-sm font-semibold shadow-md shadow-black/10 transition-all duration-200 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {saving
                             ? "Saving..."
@@ -1429,65 +1680,66 @@ function ImageUpload({ name, value, error, onChange }) {
     const hasImage = Boolean(value);
 
     return (
-        <div className="flex items-center gap-4">
-            <ProductImage
-                product={{ name, image_url: value }}
-                sizeClass="h-20 w-20"
-                textClass="text-2xl"
-            />
+        <div>
+            <p className="mb-1.5 text-xs font-semibold text-slate-700">
+                Product Image
+            </p>
 
-            <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-700">
-                    Product Image
-                </p>
-
-                <p className="mt-1 text-[11px] leading-4 text-slate-400">
-                    JPG, PNG, or WEBP. Max {MAX_UPLOAD_MB} MB.
-                </p>
-
-                <div className="mt-2 flex flex-wrap gap-2">
-                    <button
-                        type="button"
-                        onClick={() => inputRef.current?.click()}
-                        disabled={processing}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                        <UploadIcon />
-                        {processing
-                            ? "Processing..."
-                            : hasImage
-                              ? "Change"
-                              : "Upload"}
-                    </button>
-
-                    {hasImage && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setLocalError("");
-                                onChange("");
-                            }}
-                            className="inline-flex h-8 items-center rounded-lg border border-red-100 bg-red-50 px-3 text-xs font-semibold text-red-600 transition hover:bg-red-100"
-                        >
-                            Remove
-                        </button>
-                    )}
-                </div>
-
-                {shownError && (
-                    <p className="mt-1.5 text-xs font-medium text-red-500">
-                        {shownError}
-                    </p>
-                )}
-
-                <input
-                    ref={inputRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    className="hidden"
-                    onChange={handleFile}
+            <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-2">
+                <ProductImage
+                    product={{ name, image_url: value }}
+                    sizeClass="aspect-square w-full"
+                    textClass="text-6xl"
+                    roundedClass="rounded-xl"
                 />
             </div>
+
+            <div className="mt-3 flex gap-2">
+                <button
+                    type="button"
+                    onClick={() => inputRef.current?.click()}
+                    disabled={processing}
+                    className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    <UploadIcon />
+                    {processing
+                        ? "Processing..."
+                        : hasImage
+                          ? "Change"
+                          : "Upload"}
+                </button>
+
+                {hasImage && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setLocalError("");
+                            onChange("");
+                        }}
+                        className="inline-flex h-9 items-center rounded-full border border-red-100 bg-red-50 px-3.5 text-xs font-semibold text-red-600 transition hover:bg-red-100"
+                    >
+                        Remove
+                    </button>
+                )}
+            </div>
+
+            <p className="mt-2 text-[11px] leading-4 text-slate-400">
+                JPG, PNG, or WEBP. Max {MAX_UPLOAD_MB} MB.
+            </p>
+
+            {shownError && (
+                <p className="mt-1.5 text-xs font-medium text-red-500">
+                    {shownError}
+                </p>
+            )}
+
+            <input
+                ref={inputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={handleFile}
+            />
         </div>
     );
 }
@@ -1587,27 +1839,41 @@ function Field({ label, required = false, children }) {
 
 function ProductsLoading() {
     return (
-        <div className="products-page space-y-6">
-            <div className="space-y-3">
-                <div className="h-4 w-36 animate-pulse rounded bg-slate-200" />
-                <div className="h-9 w-48 animate-pulse rounded-lg bg-slate-200" />
-                <div className="h-4 w-80 max-w-full animate-pulse rounded bg-slate-200" />
+        <div className="products-page space-y-7">
+            <div className="flex items-end justify-between gap-4">
+                <div className="space-y-3">
+                    <div className="h-10 w-56 animate-pulse rounded-xl bg-slate-200" />
+                    <div className="h-4 w-72 max-w-full animate-pulse rounded-full bg-slate-200" />
+                </div>
+
+                <div className="hidden h-12 w-40 animate-pulse rounded-full bg-slate-200 sm:block" />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="h-56 animate-pulse rounded-3xl border border-slate-200 bg-white" />
+
+            <div className="h-12 animate-pulse rounded-full border border-slate-200 bg-white" />
+
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                <LoadingCard />
                 <LoadingCard />
                 <LoadingCard />
                 <LoadingCard />
             </div>
-
-            <div className="h-96 animate-pulse rounded-2xl border border-slate-200 bg-white" />
         </div>
     );
 }
 
 function LoadingCard() {
     return (
-        <div className="h-32 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+        <div className="h-80 animate-pulse overflow-hidden rounded-3xl border border-slate-200 bg-white">
+            <div className="aspect-[4/3] bg-slate-100" />
+
+            <div className="space-y-3 p-5">
+                <div className="h-4 w-2/3 rounded-full bg-slate-200" />
+                <div className="h-3 w-full rounded-full bg-slate-100" />
+                <div className="h-3 w-1/2 rounded-full bg-slate-100" />
+            </div>
+        </div>
     );
 }
 
@@ -1675,11 +1941,11 @@ function formatThousands(value) {
    ICONS
 ========================================================= */
 
-function PlusIcon() {
+function PlusIcon({ size = 16 }) {
     return (
         <svg
-            width="16"
-            height="16"
+            width={size}
+            height={size}
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -1693,11 +1959,11 @@ function PlusIcon() {
     );
 }
 
-function ProductIcon() {
+function ProductIcon({ size = 18 }) {
     return (
         <svg
-            width="18"
-            height="18"
+            width={size}
+            height={size}
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -1770,6 +2036,45 @@ function SearchIcon() {
     );
 }
 
+function GridIcon() {
+    return (
+        <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+            <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+            <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+            <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+        </svg>
+    );
+}
+
+function ListIcon() {
+    return (
+        <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            <path d="M4 6h16" />
+            <path d="M4 12h16" />
+            <path d="M4 18h16" />
+        </svg>
+    );
+}
+
 function EditIcon() {
     return (
         <svg
@@ -1828,11 +2133,11 @@ function UploadIcon() {
     );
 }
 
-function CloseIcon() {
+function CloseIcon({ size = 17 }) {
     return (
         <svg
-            width="17"
-            height="17"
+            width={size}
+            height={size}
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"

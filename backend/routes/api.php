@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\CompanyProfileController;
 use App\Http\Controllers\Api\RecurringPaymentController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\ReportsController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PaymentReportController;
@@ -32,6 +33,10 @@ use App\Http\Controllers\Api\InvoicePaymentLinkController;
 use App\Http\Controllers\Api\AdminSubscriptionController;
 use App\Http\Controllers\Api\GoogleMailController;
 use App\Http\Controllers\Api\GmailInvoiceSendController;
+use App\Http\Controllers\Api\FinancialReportExportController;
+use App\Http\Controllers\Api\TaxTypeController;
+use App\Http\Controllers\Api\TaxRateController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -135,6 +140,44 @@ Route::post('/public/payments/{token}/proofs', [
 */
 
 Route::middleware('auth:sanctum')->group(function () {
+        /*
+    |--------------------------------------------------------------------------
+    | Tax Management
+    |--------------------------------------------------------------------------
+    */
+
+    Route::apiResource('tax-types', TaxTypeController::class);
+
+    Route::get('/tax-types/{taxTypeId}/rates', [
+        TaxRateController::class,
+        'index',
+    ]);
+
+    Route::post('/tax-types/{taxTypeId}/rates', [
+        TaxRateController::class,
+        'store',
+    ]);
+
+    Route::put('/tax-types/{taxTypeId}/rates/{rateId}', [
+        TaxRateController::class,
+        'update',
+    ]);
+
+    Route::delete('/tax-types/{taxTypeId}/rates/{rateId}', [
+        TaxRateController::class,
+        'destroy',
+    ]);
+
+    /*
+|--------------------------------------------------------------------------
+| Expenses
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/financial-reports/export', [
+    FinancialReportExportController::class,
+    'export'
+]);
 
     /*
     |--------------------------------------------------------------------------
@@ -423,6 +466,31 @@ Route::middleware('auth:sanctum')->group(function () {
         DashboardController::class,
         'index'
     ]);
+    /*
+|--------------------------------------------------------------------------
+| Business Reports
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/reports/summary', [
+    ReportsController::class,
+    'summary'
+]);
+
+Route::get('/reports/sales', [
+    ReportsController::class,
+    'sales'
+]);
+
+Route::get('/reports/customers', [
+    ReportsController::class,
+    'customers'
+]);
+
+Route::get('/reports/products', [
+    ReportsController::class,
+    'products'
+]);
 
     // Riwayat dan ringkasan pembayaran invoice milik user yang login.
     Route::get('/payments/report', [

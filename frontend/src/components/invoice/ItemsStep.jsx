@@ -392,13 +392,10 @@ function FileTextIcon() {
 
 
 export default function ItemsStep({
-
     products = [],
-
+    taxTypes = [],
     form,
-
     setForm,
-
 }) {
 
     const [search, setSearch] = useState("");
@@ -469,7 +466,28 @@ export default function ItemsStep({
 
     }, [items]);
 
+const availableTaxTypes = useMemo(() => {
+    if (!form.issue_date) return [];
 
+    return (taxTypes || [])
+        .filter((taxType) => taxType.is_active)
+        .map((taxType) => {
+            const applicableRate = (taxType.rates || []).find(
+                (rate) =>
+                    rate.is_active &&
+                    (!rate.effective_from ||
+                        rate.effective_from <= form.issue_date) &&
+                    (!rate.effective_until ||
+                        rate.effective_until >= form.issue_date)
+            );
+
+            return {
+                ...taxType,
+                applicable_rate: applicableRate || null,
+            };
+        })
+        .filter((taxType) => taxType.applicable_rate);
+}, [taxTypes, form.issue_date]);
 
     function isProductSelected(productId) {
 
@@ -539,8 +557,6 @@ export default function ItemsStep({
 
         }
 
-
-
         const productName =
 
             getProductName(product);
@@ -561,7 +577,7 @@ export default function ItemsStep({
             image_url: product.image_url || null,
             image_full_url: product.image_full_url || null,
             local_image: product.local_image || null,
-
+ taxes: [],
         };
 
 
@@ -736,7 +752,34 @@ export default function ItemsStep({
 
     }
 
+function toggleItemTax(index, taxType, checked) {
+    const currentTaxes = items[index]?.taxes || [];
 
+    const updatedTaxes = checked
+        ? [
+              ...currentTaxes,
+              {
+                  tax_type_id: Number(taxType.id),
+                  price_mode: "exclusive",
+              },
+          ]
+        : currentTaxes.filter(
+              (tax) =>
+                  Number(tax.tax_type_id) !== Number(taxType.id)
+          );
+
+    updateItem(index, "taxes", updatedTaxes);
+}
+
+function updateItemTaxMode(index, taxTypeId, priceMode) {
+    const updatedTaxes = (items[index]?.taxes || []).map((tax) =>
+        Number(tax.tax_type_id) === Number(taxTypeId)
+            ? { ...tax, price_mode: priceMode }
+            : tax
+    );
+
+    updateItem(index, "taxes", updatedTaxes);
+}
 
     function removeItem(index) {
 
@@ -1453,7 +1496,104 @@ export default function ItemsStep({
         </div>
     </div>
 </div>
+{/* Pajak Item */}
+<div className="mt-4 border-t border-[var(--app-border)] pt-3">
+    <div className="mb-2">
+        <p className="text-xs font-bold text-[var(--app-text)]">
+            Pajak Item
+        </p>
+        <p className="text-[10px] text-[var(--app-text-secondary)]">
+            Pilih pajak yang diterapkan pada produk ini.
+        </p>
+    </div>
 
+    {availableTaxTypes.length > 0 ? (
+        <div className="space-y-2">
+            {availableTaxTypes.map((taxType) => {
+                const selectedTax = (item.taxes || []).find(
+                    (tax) =>
+                        Number(tax.tax_type_id) ===
+                        Number(taxType.id)
+                );
+
+                const isWithholding =
+                    taxType.calculation_type === "withholding";
+
+                return (
+                    <div
+                        key={taxType.id}
+                        className="rounded-lg border border-[var(--app-border)] p-3"
+                    >
+                        <div className="flex items-center justify-between gap-3">
+                            <label className="flex min-w-0 items-center gap-2">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(selectedTax)}
+                                    onChange={(event) =>
+                                        toggleItemTax(
+                                            index,
+                                            taxType,
+                                            event.target.checked
+                                        )
+                                    }
+                                    className="h-4 w-4 accent-[var(--app-accent)]"
+                                />
+
+                                <span className="min-w-0">
+                                    <span className="block text-xs font-semibold text-[var(--app-text)]">
+                                        {taxType.name}
+                                    </span>
+
+                                    <span className="block text-[10px] text-[var(--app-text-secondary)]">
+                                        {taxType.applicable_rate.rate}%
+                                        {" · "}
+                                        {isWithholding
+                                            ? "Withholding"
+                                            : "Additive"}
+                                    </span>
+                                </span>
+                            </label>
+
+                            {selectedTax && !isWithholding && (
+                                <select
+                                    value={
+                                        selectedTax.price_mode ||
+                                        "exclusive"
+                                    }
+                                    onChange={(event) =>
+                                        updateItemTaxMode(
+                                            index,
+                                            taxType.id,
+                                            event.target.value
+                                        )
+                                    }
+                                    className="h-8 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-2 text-xs text-[var(--app-text)]"
+                                >
+                                    <option value="exclusive">
+                                        Exclusive
+                                    </option>
+                                    <option value="inclusive">
+                                        Inclusive
+                                    </option>
+                                </select>
+                            )}
+
+                            {selectedTax && isWithholding && (
+                                <span className="text-[10px] font-semibold text-[var(--app-text-secondary)]">
+                                    Exclusive
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
+    ) : (
+        <p className="rounded-lg bg-[var(--app-surface-secondary)] p-3 text-xs text-[var(--app-text-secondary)]">
+            Tidak ada tarif pajak aktif yang berlaku pada tanggal invoice.
+        </p>
+    )}
+</div>
 {/* Jumlah Item */}
 <div className="mt-3 flex items-center justify-between gap-3 border-t border-[var(--app-border)] pt-3">
     <span className="text-xs font-medium text-[var(--app-text-secondary)]">

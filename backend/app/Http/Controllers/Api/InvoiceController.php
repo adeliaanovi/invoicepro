@@ -17,6 +17,7 @@ use App\Mail\InvoiceMail;
 use App\Models\InvoiceEmailLog;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use App\Services\InvoiceTaxService;
 
 class InvoiceController extends Controller
 {
@@ -33,6 +34,8 @@ class InvoiceController extends Controller
                 'items.product',
                 'payments',
                 'recurringPayment',
+                'taxes',
+'items.taxes',
             ]);
 
         if ($request->filled('status') && $request->input('status') !== 'all') {
@@ -54,9 +57,10 @@ class InvoiceController extends Controller
      * Membuat invoice baru beserta items.
      */
     public function store(
-        Request $request,
-        PlanLimitService $planLimitService
-    ): JsonResponse {
+    Request $request,
+    PlanLimitService $planLimitService,
+    InvoiceTaxService $invoiceTaxService
+): JsonResponse {
         $validated = $request->validate([
             'customer_id' => [
                 'required',
@@ -112,7 +116,21 @@ class InvoiceController extends Controller
                 'numeric',
                 'min:0',
             ],
+'taxes' => [
+    'nullable',
+    'array',
+],
 
+'taxes.*.tax_type_id' => [
+    'required',
+    'integer',
+    'min:1',
+],
+
+'taxes.*.price_mode' => [
+    'required',
+    'in:inclusive,exclusive',
+],
             'currency' => [
                 'nullable',
                 'string',
@@ -221,6 +239,23 @@ class InvoiceController extends Controller
                 'min:0',
             ],
 
+            'items.*.discount' => [
+    'nullable',
+    'numeric',
+    'min:0',
+],
+'items.*.taxes' => [
+    'nullable',
+    'array',
+],
+'items.*.taxes.*.tax_type_id' => [
+    'required',
+    'integer',
+],
+'items.*.taxes.*.price_mode' => [
+    'required',
+    'in:inclusive,exclusive',
+],
             'items.*.discount' => [
                 'nullable',
                 'numeric',
@@ -440,13 +475,13 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
 | TRANSACTION
 |--------------------------------------------------------------------------
 */
-        $invoice = DB::transaction(function () use (
-            $validated,
-            $user,
-            $companyProfile,
-            $request
-        ) {
-
+    $invoice = DB::transaction(function () use (
+    $validated,
+    $user,
+    $companyProfile,
+    $request,
+    $invoiceTaxService
+) {
             $paymentType = $validated['payment_type'];
 
             /*
@@ -607,6 +642,7 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
             */
 
             $subtotal = 0;
+            $itemSelections = [];
 
             foreach (
                 $validated['items']
@@ -643,7 +679,7 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                     $grossItemTotal - $itemDiscount
                 );
 
-                $invoice->items()->create([
+                $createdItem = $invoice->items()->create([
 
                     'product_id' =>
                         $itemData['product_id']
@@ -672,6 +708,8 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                     'subtotal' =>
                         $itemSubtotal,
                 ]);
+                $itemSelections[$createdItem->id] =
+                    $itemData['taxes'] ?? [];
 
                 $subtotal += $itemSubtotal;
             }
@@ -697,52 +735,75 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 $subtotal
             );
 
-            $totalBeforeTax = max(
-                0,
-                $subtotal - $discount
-            );
-
-            /*
+                        /*
             |--------------------------------------------------------------------------
-            | TAX
+            | TAX SELECTION
             |--------------------------------------------------------------------------
             */
 
-            if ($explicitTaxProvided) {
+            $invoiceTaxSelections =
+                $validated['taxes'] ?? [];
 
-                $tax =
-                    (float) $validated['tax'];
+            $hasItemTaxSelections = false;
+
+            foreach ($itemSelections as $selections) {
+                if (!empty($selections)) {
+                    $hasItemTaxSelections = true;
+                    break;
+                }
+            }
+
+            $hasNewTaxSelections =
+                !empty($invoiceTaxSelections)
+                || $hasItemTaxSelections;
+
+            /*
+            |--------------------------------------------------------------------------
+            | NEW TAX CALCULATION
+            |--------------------------------------------------------------------------
+            */
+
+            if ($hasNewTaxSelections) {
+
+                $invoiceTaxService->sync(
+                    $invoice,
+                    $invoiceTaxSelections,
+                    $itemSelections
+                );
 
             } else {
 
-                $tax =
-                    $totalBeforeTax
-                    * ($defaultTaxRate / 100);
+                /*
+                |--------------------------------------------------------------------------
+                | LEGACY TAX FALLBACK
+                |--------------------------------------------------------------------------
+                */
+
+                $totalBeforeTax = max(
+                    0,
+                    $subtotal - $discount
+                );
+
+                if ($explicitTaxProvided) {
+
+                    $tax = (float) $validated['tax'];
+
+                } else {
+
+                    $tax =
+                        $totalBeforeTax
+                        * ($defaultTaxRate / 100);
+                }
+
+                $total = $totalBeforeTax + $tax;
+
+                $invoice->update([
+                    'subtotal' => $subtotal,
+                    'discount' => $discount,
+                    'tax' => $tax,
+                    'total' => $total,
+                ]);
             }
-
-            /*
-            |--------------------------------------------------------------------------
-            | TOTAL
-            |--------------------------------------------------------------------------
-            */
-
-            $total =
-                $totalBeforeTax + $tax;
-
-            $invoice->update([
-
-                'subtotal' =>
-                    $subtotal,
-
-                'discount' =>
-                    $discount,
-
-                'tax' =>
-                    $tax,
-
-                'total' =>
-                    $total,
-            ]);
 
             /*
             |--------------------------------------------------------------------------
@@ -804,6 +865,8 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                     'payments',
                     'recurringPayment',
                     'emailLogs',
+                    'taxes',
+'items.taxes',
                 ]),
 
         ], 201);
@@ -832,6 +895,8 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                     'payments',
                     'recurringPayment',
                     'emailLogs',
+                    'taxes',
+'items.taxes',
                 ]),
 
         ]);
@@ -843,17 +908,39 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
      * Perubahan payment/status dilakukan melalui
      * payment gateway dan callback.
      */
-    public function update(
-        Request $request,
-        Invoice $invoice,
-        PlanLimitService $planLimitService
-    ): JsonResponse {
+   public function update(
+    Request $request,
+    Invoice $invoice,
+    PlanLimitService $planLimitService,
+    InvoiceTaxService $invoiceTaxService
+): JsonResponse {
         $this->authorizeInvoice(
             $request,
             $invoice
         );
 
         $validated = $request->validate([
+            'taxes' => ['sometimes', 'array'],
+'taxes.*.tax_type_id' => [
+    'required',
+    'integer',
+    'min:1',
+],
+'taxes.*.price_mode' => [
+    'required',
+    'in:inclusive,exclusive',
+],
+
+'items.*.taxes' => ['nullable', 'array'],
+'items.*.taxes.*.tax_type_id' => [
+    'required',
+    'integer',
+    'min:1',
+],
+'items.*.taxes.*.price_mode' => [
+    'required',
+    'in:inclusive,exclusive',
+],
             'due_date' => [
                 'nullable',
                 'date',
@@ -875,10 +962,10 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 'string',
             ],
             'status' => [
-                'nullable',
-                'string',
-                'in:draft,sent,paid,overdue,cancelled',
-            ],
+    'nullable',
+    'string',
+    'in:draft,sent,overdue,cancelled',
+],
             'discount' => [
                 'nullable',
                 'numeric',
@@ -889,6 +976,7 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 'numeric',
                 'min:0',
             ],
+
             'currency' => [
                 'nullable',
                 'string',
@@ -1011,40 +1099,162 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
             $updates['template_config'] = $validated['template_config'];
         }
 
-        DB::transaction(function () use ($invoice, $request, &$updates) {
-            if ($request->has('items') && is_array($request->input('items'))) {
-                $subtotal = 0;
-                $itemsData = [];
-                foreach ($request->input('items') as $item) {
-                    $qty = (float) ($item['quantity'] ?? 1);
-                    $unitPrice = (float) ($item['unit_price'] ?? 0);
-                    $itemTotal = round($qty * $unitPrice, 2);
-                    $subtotal += $itemTotal;
-                    $itemsData[] = [
-                        'product_id' => $item['product_id'] ?? null,
-                        'product_name' => $item['product_name'] ?? 'Item',
-                        'description' => $item['description'] ?? null,
-                        'quantity' => $qty,
-                        'unit' => $item['unit'] ?? null,
-                        'unit_price' => $unitPrice,
-                        'total' => $itemTotal,
-                    ];
-                }
-                $invoice->items()->delete();
-                $invoice->items()->createMany($itemsData);
 
-                $discount = (float) ($updates['discount'] ?? $invoice->discount ?? 0);
-                $tax = (float) ($updates['tax'] ?? $invoice->tax ?? 0);
-                $total = max(0, $subtotal - $discount + $tax);
+DB::transaction(function () use (
+    $invoice,
+    $request,
+    &$updates,
+    $invoiceTaxService,
+    $validated
+) {
+    // Kunci invoice agar proses edit tidak bertabrakan
+    // dengan pembuatan atau persetujuan pembayaran.
+    $lockedInvoice = Invoice::whereKey($invoice->id)
+        ->lockForUpdate()
+        ->firstOrFail();
 
-                $updates['subtotal'] = $subtotal;
-                $updates['total'] = $total;
+    // Periksa transaksi Midtrans yang masih pending.
+    $hasPendingPayment = $lockedInvoice->payments()
+        ->where('status', 'pending')
+        ->exists();
+
+    // Periksa bukti transfer yang menunggu verifikasi.
+    $hasPendingProof = $lockedInvoice->paymentProofs()
+        ->where('status', 'pending_review')
+        ->exists();
+
+    // Periksa pembayaran yang sudah berhasil.
+    $hasSuccessfulPayment = $lockedInvoice->payments()
+        ->whereIn('status', ['settlement', 'capture'])
+        ->exists();
+
+    if (
+        $hasPendingPayment ||
+        $hasPendingProof ||
+        $hasSuccessfulPayment
+    ) {
+        throw ValidationException::withMessages([
+            'invoice' => [
+                'Invoice tidak dapat diedit karena memiliki pembayaran aktif, bukti transfer yang menunggu verifikasi, atau pembayaran yang sudah berhasil.',
+            ],
+        ]);
+    }
+
+    $itemSelections = [];
+    $hasItemTaxSelections = false;
+
+    // Perbarui item jika dikirim oleh frontend.
+    if (
+        $request->has('items') &&
+        is_array($request->input('items'))
+    ) {
+        $subtotal = 0;
+        $itemsData = [];
+        $itemTaxSelectionsByIndex = [];
+
+        foreach ($validated['items'] ?? [] as $index => $item) {
+            $qty = (float) ($item['quantity'] ?? 1);
+            $unitPrice = (float) ($item['unit_price'] ?? 0);
+
+            $itemTotal = round($qty * $unitPrice, 2);
+
+            $itemDiscount = min(
+                (float) ($item['discount'] ?? 0),
+                $itemTotal
+            );
+
+            $itemSubtotal = round(
+                max(0, $itemTotal - $itemDiscount),
+                2
+            );
+
+            $subtotal += $itemSubtotal;
+
+            $itemsData[] = [
+                'product_id' => $item['product_id'] ?? null,
+                'product_name' => $item['product_name'] ?? 'Item',
+                'description' => $item['description'] ?? null,
+                'quantity' => $qty,
+                'unit' => $item['unit'] ?? 'unit',
+                'unit_price' => $unitPrice,
+                'discount' => $itemDiscount,
+                'subtotal' => $itemSubtotal,
+            ];
+
+            $itemTaxSelections = $item['taxes'] ?? [];
+
+            $itemTaxSelectionsByIndex[$index] = $itemTaxSelections;
+
+            if (!empty($itemTaxSelections)) {
+                $hasItemTaxSelections = true;
             }
+        }
 
-            if (!empty($updates)) {
-                $invoice->update($updates);
-            }
-        });
+        // Hitung nilai awal sebelum kalkulasi pajak.
+        $discount = (float) (
+            $updates['discount'] ?? $lockedInvoice->discount ?? 0
+        );
+
+        $tax = (float) (
+            $updates['tax'] ?? $lockedInvoice->tax ?? 0
+        );
+
+        $total = max(0, $subtotal - min($discount, $subtotal) + $tax);
+
+        $updates['subtotal'] = $subtotal;
+        $updates['total'] = $total;
+
+        // Hapus item lama. Snapshot pajak item ikut terhapus
+        // melalui foreign key cascadeOnDelete().
+        $lockedInvoice->items()->delete();
+
+        // Buat item baru dan hubungkan pilihan pajak
+        // dengan ID item yang baru dibuat.
+        $createdItems = $lockedInvoice->items()->createMany($itemsData);
+
+        foreach ($createdItems as $index => $createdItem) {
+            $itemSelections[$createdItem->id] =
+                $itemTaxSelectionsByIndex[$index] ?? [];
+        }
+    }
+
+    // Simpan perubahan invoice terlebih dahulu agar
+    // InvoiceTaxService membaca diskon dan subtotal terbaru.
+    if (!empty($updates)) {
+        $lockedInvoice->update($updates);
+    }
+
+    // Periksa apakah invoice sebelumnya memiliki snapshot pajak.
+    $hasExistingTaxSnapshots =
+        $lockedInvoice->taxes()->exists() ||
+        $lockedInvoice->items()->whereHas('taxes')->exists();
+
+    $invoiceTaxSelections = $validated['taxes'] ?? [];
+
+    // Jalankan kalkulasi pajak jika:
+    // 1. Ada pilihan pajak invoice baru.
+    // 2. Ada pilihan pajak item baru.
+    // 3. Snapshot pajak lama ada dan payload mengirim pilihan pajak.
+    $hasTaxSelectionPayload =
+        $request->has('taxes') ||
+        $request->has('items');
+
+    $shouldSyncTaxes =
+        !empty($invoiceTaxSelections) ||
+        $hasItemTaxSelections ||
+        (
+            $hasExistingTaxSnapshots &&
+            $hasTaxSelectionPayload
+        );
+
+    if ($shouldSyncTaxes) {
+        $invoiceTaxService->sync(
+            $lockedInvoice,
+            $invoiceTaxSelections,
+            $itemSelections
+        );
+    }
+});
 
         return response()->json([
             'message' => 'Invoice updated successfully.',
@@ -1054,6 +1264,8 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 'items.product',
                 'payments',
                 'recurringPayment',
+                'taxes',
+'items.taxes',
             ]),
         ]);
     }
