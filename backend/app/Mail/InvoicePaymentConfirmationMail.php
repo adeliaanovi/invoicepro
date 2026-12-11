@@ -48,7 +48,18 @@ class InvoicePaymentConfirmationMail extends Mailable
         $totalPaid     = (float) $this->payment->amount;
         $balanceDue    = max(0, (float) $this->invoice->total - (float) $this->invoice->amount_paid);
         $isFullyPaid   = $balanceDue <= 0;
+$receiptUrl = null;
 
+if (!empty($this->payment->public_token)) {
+    $frontendUrl = rtrim(
+        config('services.frontend_url', 'http://localhost:5173'),
+        '/'
+    );
+
+    $receiptUrl = $frontendUrl
+        . '/payment/finish?token='
+        . urlencode($this->payment->public_token);
+}
         return new Content(
             view: 'emails.invoice-payment-confirmation',
             with: [
@@ -67,6 +78,7 @@ class InvoicePaymentConfirmationMail extends Mailable
                 'paidAt'          => $this->payment->paid_at?->format('d F Y, H:i') ?? '-',
                 'paymentMethod'   => ucwords(str_replace('_', ' ', $this->payment->payment_method ?? 'Midtrans')),
                 'safeLogoUrl'     => $this->resolveSafeLogoUrl(),
+                'receiptUrl' => $receiptUrl,
             ],
         );
     }

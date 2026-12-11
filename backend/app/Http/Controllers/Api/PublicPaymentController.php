@@ -129,15 +129,16 @@ class PublicPaymentController extends Controller
 
                 // Informasi transaksi saat ini
                 'payment' => [
-                    'amount'           => (float) $payment->amount,
-                    'status'           => $payment->status,
-                    'gateway'          => $payment->gateway,
-                    'payment_category' => $payment->payment_category,
-                    'payment_url'      => $payment->payment_url,
-                    'snap_token'       => $payment->snap_token,
-                    'paid_at'          => $payment->paid_at?->toIso8601String(),
-                    'expired_at'       => $payment->expired_at?->toIso8601String(),
-                ],
+    'amount'           => (float) $payment->amount,
+    'status'           => $payment->status,
+    'gateway'          => $payment->gateway,
+    'payment_method'   => $payment->payment_method,
+    'payment_category' => $payment->payment_category,
+    'transaction_id'   => $payment->transaction_id,
+    'paid_at'          => $payment->paid_at?->toIso8601String(),
+    'created_at'       => $payment->created_at?->toIso8601String(),
+    'expired_at'       => $payment->expired_at?->toIso8601String(),
+],
 
                 // Semua riwayat pembayaran
                 'payments' => $payments,

@@ -127,8 +127,8 @@ export default function PaymentFinish() {
         if (!token) return;
 
         try {
-            const response = await getPublicPayment(token);
-            setPayment(response.data);
+       const response = await getPublicPayment(token);
+setPayment(response.data);
             setError("");
         } catch (err) {
             setError(
@@ -154,10 +154,10 @@ export default function PaymentFinish() {
             try {
                 const response = await getPublicPayment(token);
 
-                if (active) {
-                    setPayment(response.data);
-                    setError("");
-                }
+if (active) {
+   setPayment(response.data);
+    setError("");
+}
             } catch (err) {
                 if (active) {
                     setError(
@@ -283,15 +283,23 @@ export default function PaymentFinish() {
     }
 
     const currency = payment.currency || "IDR";
-    const currentStatus = normalizeStatus(payment.payment?.status);
-    const balanceDue = Number(payment.summary?.balance_due ?? 0);
+const currentStatus = normalizeStatus(payment.payment?.status);
+const balanceDue = Number(payment.summary?.balance_due ?? 0);
+const isCancelled = payment.invoice_status === "cancelled" || currentStatus === "cancelled";
 
-    const isCancelled = payment.invoice_status === "cancelled" || currentStatus === "cancelled";
-    const isPaid = balanceDue <= 0 || payment.summary?.payment_status === "paid" || currentStatus === "paid";
+const isPaid =
+    balanceDue <= 0 ||
+    payment.summary?.payment_status === "paid";
 
-    const effectiveStatus = isCancelled ? "cancelled" : (isPaid ? "paid" : currentStatus);
-    const status = statusConfig[effectiveStatus] || statusConfig.pending;
+const isTransactionSuccessful = currentStatus === "paid";
+const transactionAmount = Number(payment.payment?.amount ?? 0);
 
+const effectiveStatus = isCancelled
+    ? "cancelled"
+    : currentStatus;
+
+const status =
+    statusConfig[effectiveStatus] || statusConfig.pending;
     const history = (payment.payments || []).filter((item) => {
         const isMidtrans = item.gateway === "midtrans" || item.payment_method === "midtrans";
         if (!isMidtrans) return true;
@@ -363,7 +371,11 @@ const isMidtransPayment = paymentGateway === "midtrans";
                             {effectiveStatus === "cancelled"
                                 ? "Invoice ini telah dibatalkan oleh penerbit."
                                 : effectiveStatus === "paid"
-                                    ? "Tagihan invoice telah lunas."
+    ? (
+        isPaid
+            ? "Pembayaran berhasil. Tagihan invoice telah lunas."
+            : "Pembayaran berhasil diterima. Masih terdapat sisa tagihan."
+    )
                                     : effectiveStatus === "expired"
                                         ? "Transaksi ini telah kedaluwarsa. Hubungi penerbit invoice untuk meminta tautan pembayaran baru jika tagihan masih aktif."
                                         : effectiveStatus === "failed"
@@ -391,7 +403,7 @@ const isMidtransPayment = paymentGateway === "midtrans";
                                     Nominal Transaksi
                                 </p>
                                 <h3 className="text-3xl font-bold text-gray-900 mt-2">
-                                    {formatCurrency(balanceDue, currency)}
+                                    {formatCurrency(transactionAmount, currency)}
                                 </h3>
                             </div>
 
@@ -408,15 +420,37 @@ const isMidtransPayment = paymentGateway === "midtrans";
                                     label="Total Dibayar"
                                     value={formatCurrency(payment.summary.amount_paid, currency)}
                                 />
-                                <SummaryRow
-                                    label="Sisa Tagihan"
-                                    value={formatCurrency(balanceDue, currency)}
-                                    bold
-                                />
+<SummaryRow
+    label="Sisa Tagihan"
+    value={formatCurrency(balanceDue, currency)}
+    bold
+/>
                                 <SummaryRow
                                     label="Status Invoice"
                                     value={payment.summary.payment_status.replaceAll("_", " ")}
                                 />
+                                <SummaryRow
+    label="ID Transaksi"
+    value={payment.payment?.transaction_id || "-"}
+/>
+
+<SummaryRow
+    label="Metode Pembayaran"
+    value={formatMethod(
+        payment.payment?.payment_method,
+        payment.payment?.gateway
+    )}
+/>
+
+<SummaryRow
+    label="Tanggal Pembayaran"
+    value={formatDate(payment.payment?.paid_at)}
+/>
+
+<SummaryRow
+    label="Nominal Transaksi"
+    value={formatCurrency(transactionAmount, currency)}
+/>
                             </div>
                         </section>
 
@@ -637,7 +671,7 @@ const isMidtransPayment = paymentGateway === "midtrans";
                             </div>
                         )}
 
-                        {isPaid && !isCancelled && (
+                      {isPaid && !isCancelled && (
                             <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-sm text-green-800">
                                 <p className="font-semibold mb-1">Invoice Lunas</p>
                                 <p className="text-xs text-green-700">

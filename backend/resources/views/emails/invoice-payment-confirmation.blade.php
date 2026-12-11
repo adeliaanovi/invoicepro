@@ -46,6 +46,27 @@
             @endif
             <p class="header-title">{{ $companyName }}</p>
             <p class="header-sub">Konfirmasi Pembayaran</p>
+            @if (!empty($receiptUrl))
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+           style="margin-top:28px;">
+        <tr>
+            <td align="center">
+                <a href="{{ $receiptUrl }}"
+                   target="_blank"
+                   style="display:inline-block;
+                          background-color:#2563eb;
+                          color:#ffffff;
+                          text-decoration:none;
+                          font-size:14px;
+                          font-weight:700;
+                          padding:14px 28px;
+                          border-radius:8px;">
+                    Lihat Bukti Pembayaran
+                </a>
+            </td>
+        </tr>
+    </table>
+@endif
         </td>
     </tr>
 

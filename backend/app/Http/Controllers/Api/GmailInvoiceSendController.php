@@ -116,10 +116,10 @@ class GmailInvoiceSendController extends Controller
             $emailContent = $invoiceMail->content();
             $subject = $invoiceMail->envelope()->subject;
 
-            $html = view(
-                'emails.invoice',
-                $emailContent->with
-            )->render();
+          $html = view(
+    'emails.invoice-notification',
+    $emailContent->with
+)->render();
 
             $plain = 'Invoice ' . $invoice->invoice_number
                 . ' dari ' . $invoiceMail->resolveCompanyName()
@@ -186,16 +186,26 @@ class GmailInvoiceSendController extends Controller
                 default => 'unexpected_error',
             };
 
-            Log::warning('Gmail invoice delivery failed', [
-                'invoice_id' => $invoice->id,
-                'exception_class' => get_class($e),
-                'error_category' => $category,
-                'http_status' => preg_match(
-                    '/HTTP (\d{3})/',
-                    $e->getMessage(),
-                    $matches
-                ) ? (int) $matches[1] : null,
-            ]);
+            Log::error('Gmail invoice delivery failed', [
+    'invoice_id' => $invoice->id,
+    'recipient' => $recipient,
+    'exception_class' => get_class($e),
+    'exception_message' => $e->getMessage(),
+    'previous_exception' => $e->getPrevious()
+        ? [
+            'class' => get_class($e->getPrevious()),
+            'message' => $e->getPrevious()->getMessage(),
+        ]
+        : null,
+    'error_category' => $category,
+    'file' => $e->getFile(),
+    'line' => $e->getLine(),
+    'http_status' => preg_match(
+        '/HTTP (\d{3})/',
+        $e->getMessage(),
+        $matches
+    ) ? (int) $matches[1] : null,
+]);
 
             InvoiceEmailLog::create([
                 'invoice_id' => $invoice->id,

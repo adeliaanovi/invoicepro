@@ -41,9 +41,11 @@ class InvoiceMail extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'emails.invoice',
+            view: 'emails.invoice-notification',
             with: [
                 'invoice' => $this->invoice,
+                'templateConfig' => $this->invoice->template_config ?? [],
+                'companySnapshot' => $this->invoice->company_snapshot ?? [],
                 'companyName' => $this->resolveCompanyName(),
                 'companyEmail' => $this->resolveCompanyEmail(),
                 'companyPhone' => $this->resolveCompanyPhone(),
@@ -53,6 +55,7 @@ class InvoiceMail extends Mailable
                 'customerEmail' => $this->invoice->customer?->email,
                 'customerAddress' => $this->invoice->customer?->address,
                 'paymentUrl' => $this->resolvePaymentUrl(),
+                'receiptUrl' => $this->resolveReceiptUrl(),
                 'bankDetails' => $this->resolveBankDetails(),
                 'currency' => strtoupper($this->invoice->currency ?? 'IDR'),
                 'formattedTotal' => $this->formatAmount($this->invoice->total),
@@ -225,7 +228,45 @@ class InvoiceMail extends Mailable
     return $frontendUrl . '/payment/finish?token='
         . urlencode($pendingPayment->public_token);
 }
+public function resolveReceiptUrl(): ?string
+{
+    $payments = $this->invoice->payments;
 
+    if (!$payments || $payments->isEmpty()) {
+        return null;
+    }
+
+    // Utamakan transaksi yang benar-benar berhasil.
+    $successfulPayment = $payments
+        ->filter(function ($payment) {
+            return in_array(
+                $payment->status,
+                ['settlement', 'capture'],
+                true
+            ) && !empty($payment->public_token);
+        })
+        ->sortByDesc('id')
+        ->first();
+
+    // Jika tidak ditemukan, gunakan token pembayaran
+    // yang tersedia pada invoice.
+    $payment = $successfulPayment ?: $payments
+        ->filter(fn ($item) => !empty($item->public_token))
+        ->sortByDesc('id')
+        ->first();
+
+    if (!$payment) {
+        return null;
+    }
+
+    $frontendUrl = rtrim(
+        config('services.frontend_url', 'http://localhost:5173'),
+        '/'
+    );
+
+    return $frontendUrl . '/payment/finish?token='
+        . urlencode($payment->public_token);
+}
     public function resolveBankDetails(): ?array
     {
         $snapshot = $this->invoice->company_snapshot ?? [];
