@@ -213,23 +213,8 @@ export default function Company() {
 
         const p = data.company_profile;
 
-        let signatureUrl = "";
-
-        if (p.signature_url) {
-          try {
-            signatureUrl = await getCompanySignatureImage();
-
-            if (!active) {
-              URL.revokeObjectURL(signatureUrl);
-              return;
-            }
-
-            signatureObjectUrl = signatureUrl;
-          } catch (error) {
-            console.error("Gagal memuat gambar tanda tangan:", error);
-          }
-        }
-
+        // Render profil segera setelah data utama diterima.
+        // Jangan menahan seluruh halaman hanya karena gambar signature lambat.
         const next = {
           company_name: p.company_name || "",
           tax_number: p.tax_number || "",
@@ -238,7 +223,7 @@ export default function Company() {
           phone: p.phone || "",
           address: p.address || "",
           logo_url: p.logo_url || "",
-          signature_url: signatureUrl,
+          signature_url: "",
           bank_name: p.bank_name || "",
           bank_account_name: p.bank_account_name || "",
           bank_account_number: p.bank_account_number || "",
@@ -265,6 +250,28 @@ export default function Company() {
 
         setExists(Boolean(p.company_name?.trim()));
         setHasCompanyPassword(Boolean(p.has_company_password));
+
+        // Buka halaman sekarang; signature dimuat secara terpisah di belakang.
+        setLoading(false);
+
+        if (p.signature_url) {
+          try {
+            const signatureUrl = await getCompanySignatureImage();
+
+            if (!active) {
+              URL.revokeObjectURL(signatureUrl);
+              return;
+            }
+
+            signatureObjectUrl = signatureUrl;
+            setForm((prev) => ({
+              ...prev,
+              signature_url: signatureUrl,
+            }));
+          } catch (error) {
+            console.error("Gagal memuat gambar tanda tangan:", error);
+          }
+        }
       } catch (error) {
         if (active && error.response?.status !== 404) {
           setAlert({
@@ -610,7 +617,7 @@ export default function Company() {
     return (
       <div className="w-full min-w-0 space-y-5">
         <div className="h-24 animate-pulse rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)]" />
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
           <div className="h-64 animate-pulse rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)]" />
           <div className="h-64 animate-pulse rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)]" />
         </div>
@@ -690,11 +697,11 @@ export default function Company() {
 
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* ROW 1: IDENTITY & SIGNATURE | CONTACT & ADDRESS */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
           {/* LEFT: COMPANY IDENTITY & SIGNATURE */}
           <section
             style={{ animationDelay: "50ms" }}
-            className="cmp-rise flex flex-col justify-between space-y-5 rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs"
+            className="cmp-rise flex h-full min-w-0 flex-col justify-between space-y-5 rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs"
           >
             <div>
               <SectionHeader
@@ -854,7 +861,7 @@ export default function Company() {
           {/* RIGHT: CONTACT & ADDRESS */}
           <section
             style={{ animationDelay: "90ms" }}
-            className="cmp-rise rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs"
+            className="cmp-rise h-full min-w-0 rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs"
           >
             <SectionHeader
               title={t("contactAddress")}
@@ -887,11 +894,11 @@ export default function Company() {
         </div>
 
         {/* ROW 2: BANKING DETAILS | INVOICE DEFAULTS */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
           {/* LEFT: BANKING DETAILS */}
           <section
             style={{ animationDelay: "130ms" }}
-            className="cmp-rise rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs"
+            className="cmp-rise h-full min-w-0 rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs"
           >
             <SectionHeader
               title={t("bankingDetails")}
@@ -923,7 +930,7 @@ export default function Company() {
           {/* RIGHT: INVOICE DEFAULTS */}
           <section
             style={{ animationDelay: "170ms" }}
-            className="cmp-rise rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs"
+            className="cmp-rise h-full min-w-0 rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs"
           >
             <SectionHeader
               title={t("invoiceDefaults")}
@@ -981,7 +988,7 @@ export default function Company() {
         {(!exists || !hasCompanyPassword) && (
           <section
             style={{ animationDelay: "210ms" }}
-            className="cmp-rise rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs"
+            className="cmp-rise h-full min-w-0 rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs"
           >
             <SectionHeader
               title={t("companyProfilePassword")}
@@ -1014,10 +1021,10 @@ export default function Company() {
         {/* ROW 3: GMAIL CONNECTION & SAVE ACTION */}
         <section
           style={{ animationDelay: "230ms" }}
-          className="cmp-rise rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs"
+          className="cmp-rise h-full min-w-0 rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs"
         >
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0 flex-1">
+          <div className="flex flex-col gap-4">
+            <div className="min-w-0 w-full">
               <h2 className="text-sm font-bold text-[var(--app-text)]">
                 {t("gmailConnection")}
               </h2>
@@ -1093,11 +1100,11 @@ export default function Company() {
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center justify-end border-t border-[var(--app-border)] pt-3 lg:border-t-0 lg:pt-0">
+            <div className="flex w-full items-center justify-end border-t border-[var(--app-border)] pt-4">
               <button
                 type="submit"
                 disabled={saving}
-                className="cursor-pointer rounded-xl bg-[var(--app-effective-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--app-accent-contrast)] shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-w-36 items-center justify-center rounded-xl bg-[var(--app-effective-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--app-accent-contrast)] shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {saving ? t("saving") : t("saveChanges")}
               </button>
