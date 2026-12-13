@@ -195,9 +195,9 @@ export function buildTemplateConfig(template, customConfig = {}, companyProfile 
         : (companyProfile?.invoice_footer || DEFAULT_CONFIG.footer_text);
 
     const bank_name =
-    customConfig?.bank_name ||
-    companyProfile?.bank_name ||
-    "";
+        customConfig?.bank_name ||
+        companyProfile?.bank_name ||
+        "";
 
     const bank_account_name =
         customConfig?.bank_account_name ||
@@ -253,13 +253,13 @@ function formatCurrency(value) {
 function readImage(file, callback) {
     if (!file) return;
 
-    if (!file.type?.startsWith("image/")) {
-        window.alert("File harus berupa gambar.");
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+        window.alert("Format gambar harus PNG, JPG, atau WEBP.");
         return;
     }
 
-    // Data URL disimpan ke template_config. Agar benar-benar permanen
-    // setelah invoice disimpan, backend juga harus menyimpan template_config.
     const maxSize = 2 * 1024 * 1024;
     if (file.size > maxSize) {
         window.alert("Ukuran gambar maksimal 2 MB. Kompres gambar lalu unggah lagi.");
@@ -300,33 +300,36 @@ function saveTemplateAssets(userId, assets) {
         );
         return true;
     } catch {
-        // Browser storage can be full; keep the current form state regardless.
         return false;
     }
 }
 
 /* =========================================================
-   FORM COMPONENTS
+   FORM COMPONENTS (THEMED WITH --app-*)
 ========================================================= */
 
 function Toggle({ label, checked, onChange }) {
     return (
-        <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-white px-3 py-2.5">
-            <span className="text-[11px] font-semibold text-slate-700">
+        <div className="flex items-center justify-between rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/60 px-3.5 py-2.5">
+            <span className="text-xs font-semibold text-[var(--app-text)]">
                 {label}
             </span>
 
             <button
                 type="button"
+                role="switch"
+                aria-checked={Boolean(checked)}
                 onClick={() => onChange(!checked)}
                 className={cn(
-                    "relative h-5 w-9 rounded-full transition-colors",
-                    checked ? "bg-[#17335E]" : "bg-slate-200"
+                    "relative h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors",
+                    checked
+                        ? "bg-[var(--app-effective-accent)]"
+                        : "bg-[var(--app-border)]"
                 )}
             >
                 <span
                     className={cn(
-                        "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all",
+                        "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-all",
                         checked ? "left-[18px]" : "left-0.5"
                     )}
                 />
@@ -338,7 +341,7 @@ function Toggle({ label, checked, onChange }) {
 function InputField({ label, value, onChange, placeholder = "" }) {
     return (
         <div>
-            <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+            <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
                 {label}
             </label>
 
@@ -347,7 +350,7 @@ function InputField({ label, value, onChange, placeholder = "" }) {
                 value={value ?? ""}
                 onChange={(event) => onChange(event.target.value)}
                 placeholder={placeholder}
-                className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-medium text-slate-800 outline-none transition focus:border-[#17335E] focus:ring-4 focus:ring-[#17335E]/5"
+                className="h-10 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-3 text-xs font-medium text-[var(--app-text)] outline-none transition placeholder:text-[var(--app-text-secondary)] hover:border-[var(--app-effective-accent)] focus:border-[var(--app-effective-accent)] focus:ring-4 focus:ring-[var(--app-accent-soft)]"
             />
         </div>
     );
@@ -355,8 +358,8 @@ function InputField({ label, value, onChange, placeholder = "" }) {
 
 function ColorInput({ label, value, onChange }) {
     return (
-        <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-white px-3 py-2.5">
-            <span className="text-[11px] font-semibold text-slate-700">
+        <div className="flex items-center justify-between rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)]/60 px-3.5 py-2.5">
+            <span className="text-xs font-semibold text-[var(--app-text)]">
                 {label}
             </span>
 
@@ -365,10 +368,10 @@ function ColorInput({ label, value, onChange }) {
                     type="color"
                     value={value || "#17335E"}
                     onChange={(event) => onChange(event.target.value)}
-                    className="h-7 w-8 cursor-pointer rounded-lg border-0 bg-transparent p-0"
+                    className="h-7 w-8 cursor-pointer rounded-lg border border-[var(--app-border)] bg-transparent p-0"
                 />
 
-                <span className="w-[60px] text-right text-[9px] font-semibold uppercase text-slate-400">
+                <span className="w-[62px] text-right text-[10px] font-semibold uppercase text-[var(--app-text-secondary)] tabular-nums">
                     {value}
                 </span>
             </div>
@@ -381,14 +384,14 @@ function UploadImage({ label, value, onChange }) {
 
     return (
         <div>
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
                 {label}
             </p>
 
-            <div className="rounded-xl border border-dashed border-slate-200 bg-white p-3">
+            <div className="rounded-xl border border-dashed border-[var(--app-border)] bg-[var(--app-surface-secondary)]/50 p-3">
                 {value ? (
                     <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-100 bg-slate-50">
+                        <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--app-border)] bg-white">
                             <img
                                 src={value}
                                 alt={label}
@@ -397,7 +400,7 @@ function UploadImage({ label, value, onChange }) {
                         </div>
 
                         <div className="min-w-0">
-                            <p className="text-[10px] font-bold text-slate-700">
+                            <p className="text-[11px] font-bold text-[var(--app-text)]">
                                 Gambar terpasang
                             </p>
 
@@ -405,7 +408,7 @@ function UploadImage({ label, value, onChange }) {
                                 <button
                                     type="button"
                                     onClick={() => inputRef.current?.click()}
-                                    className="text-[10px] font-bold text-[#17335E]"
+                                    className="text-[11px] font-bold text-[var(--app-effective-accent)] hover:underline"
                                 >
                                     Ganti
                                 </button>
@@ -413,7 +416,7 @@ function UploadImage({ label, value, onChange }) {
                                 <button
                                     type="button"
                                     onClick={() => onChange("")}
-                                    className="text-[10px] font-bold text-red-500"
+                                    className="text-[11px] font-bold text-rose-600 hover:underline dark:text-rose-400"
                                 >
                                     Hapus
                                 </button>
@@ -424,14 +427,14 @@ function UploadImage({ label, value, onChange }) {
                     <button
                         type="button"
                         onClick={() => inputRef.current?.click()}
-                        className="w-full rounded-lg px-3 py-4 text-center transition hover:bg-slate-50"
+                        className="w-full rounded-lg px-3 py-4 text-center transition hover:bg-[var(--app-hover)]"
                     >
-                        <p className="text-[11px] font-bold text-slate-600">
+                        <p className="text-xs font-bold text-[var(--app-text)]">
                             Upload gambar
                         </p>
 
-                        <p className="mt-1 text-[9px] text-slate-400">
-                            PNG, JPG, WEBP
+                        <p className="mt-1 text-[10px] text-[var(--app-text-secondary)]">
+                            PNG, JPG, WEBP (maks. 2 MB)
                         </p>
                     </button>
                 )}
@@ -439,7 +442,7 @@ function UploadImage({ label, value, onChange }) {
                 <input
                     ref={inputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/png,image/jpeg,image/webp"
                     className="hidden"
                     onChange={(event) => {
                         readImage(event.target.files?.[0], onChange);
@@ -452,16 +455,8 @@ function UploadImage({ label, value, onChange }) {
 }
 
 /* =========================================================
-   PREVIEW ELEMENTS  (GANTI dari sini ...)
-   ---------------------------------------------------------
-   Ganti SEMUA kode di file asli mulai dari komentar
-   "PREVIEW ELEMENTS" sampai akhir fungsi InvoiceTemplatePreview
-   (tepat sebelum komentar "MAIN TEMPLATE STEP") dengan isi file ini.
-   TEMPLATES, CATEGORIES, DEFAULT_CONFIG, cn, formatCurrency,
-   dan TemplateStep tidak berubah.
+   PREVIEW ELEMENTS (ISOLATED INVOICE CANVAS)
 ========================================================= */
-
-/* ---------- Helper warna: otomatis cari warna teks yang terbaca ---------- */
 
 function hexToRgb(hex) {
     let h = String(hex || "").replace("#", "").trim();
@@ -509,12 +504,10 @@ function inkOn(bg) {
     return readableOn(bg, "#FFFFFF", "#1E293B");
 }
 
-// Pakai `color` kalau cukup kontras terhadap `bg`, kalau tidak pakai fallback.
 function ensureContrast(color, bg, fallback) {
     return contrast(color, bg) >= 3 ? color : fallback || readableOn(bg);
 }
 
-// Palet teks sesuai warna permukaan tempat teks berada.
 function surfaceTone(bg) {
     if (readableOn(bg) === "#FFFFFF") {
         return {
@@ -590,14 +583,11 @@ const DARK_PAGE = {
 
 const SERIF = "Georgia, 'Times New Roman', serif";
 
-// Margin negatif agar blok header memenuhi lebar kanvas (mengikuti padding kanvas).
 const BLEED = {
     marginLeft: "calc(var(--pad) * -1)",
     marginRight: "calc(var(--pad) * -1)",
     marginTop: "calc(var(--pad) * -1)",
 };
-
-/* ---------- Kanvas invoice (terisolasi dari mode gelap/terang aplikasi) ---------- */
 
 const INVOICE_CANVAS_STYLE = `
 .invoice-template-canvas {
@@ -667,8 +657,6 @@ function Band({ bg, radius = 0, bleed = false, style, children }) {
     );
 }
 
-/* ---------- Elemen kecil ---------- */
-
 function Logo({ config, surface, size = 42 }) {
     if (!config.show_logo) return null;
 
@@ -724,7 +712,6 @@ function Logo({ config, surface, size = 42 }) {
     );
 }
 
-// show: "all" | "name" | "contact"
 function Business({ config, tone, align = "left", show = "all" }) {
     const centered = align === "center";
     const contact = [config.business_phone, config.business_email]
@@ -837,8 +824,6 @@ function TitleBlock({
     );
 }
 
-// Header standar: logo + bisnis di satu sisi, judul di sisi lain.
-// Mengikuti pengaturan "Posisi Header" (kiri / tengah / kanan).
 function StandardHeader({ config, surface, titleColor, subtitle, size = 30 }) {
     const tone = surfaceTone(surface);
     const center = config.header_align === "center";
@@ -1028,7 +1013,15 @@ function Items({ config, items = [], tone }) {
             {items.map((item, index) => {
                 const qty = Number(item.quantity || 0);
                 const price = Number(item.unit_price ?? item.price ?? 0);
-                const itemImg = item.image_full_url || item.local_image || item.image_url || item.image || item.photo || item.product?.image_full_url || item.product?.image_url || null;
+                const itemImg =
+                    item.image_full_url ||
+                    item.local_image ||
+                    item.image_url ||
+                    item.image ||
+                    item.photo ||
+                    item.product?.image_full_url ||
+                    item.product?.image_url ||
+                    null;
 
                 return (
                     <div
@@ -1118,7 +1111,6 @@ function Items({ config, items = [], tone }) {
     );
 }
 
-
 function Totals({ config, items = [], tone }) {
     if (!config?.show_totals) return null;
 
@@ -1149,16 +1141,38 @@ function Totals({ config, items = [], tone }) {
                 )}
 
                 {taxBreakdown.length > 0 ? (
-                    taxBreakdown.map((entry) => {
+                    Object.values(
+                        taxBreakdown.reduce((groups, entry) => {
+                            const key = [
+                                entry.name,
+                                Number(entry.rate),
+                                entry.calculationType,
+                                entry.priceMode || "exclusive",
+                            ].join("|");
+
+                            if (!groups[key]) {
+                                groups[key] = {
+                                    ...entry,
+                                    taxAmount: 0,
+                                    adjustment: 0,
+                                };
+                            }
+
+                            groups[key].taxAmount += Number(entry.taxAmount || 0);
+                            groups[key].adjustment += Number(entry.adjustment || 0);
+
+                            return groups;
+                        }, {})
+                    ).map((entry) => {
                         const isInclusive = entry.priceMode === "inclusive";
                         const adjustment = Number(entry.adjustment || 0);
 
                         let displayAmount;
 
                         if (isInclusive) {
-                            displayAmount = formatCurrency(
-                                Number(entry.taxAmount || 0)
-                            ) + " (termasuk harga)";
+                            displayAmount =
+                                formatCurrency(Number(entry.taxAmount || 0)) +
+                                " (termasuk harga)";
                         } else if (adjustment < 0) {
                             displayAmount =
                                 "-" + formatCurrency(Math.abs(adjustment));
@@ -1174,11 +1188,6 @@ function Totals({ config, items = [], tone }) {
                             >
                                 <span style={{ color: tone.mute, minWidth: 0 }}>
                                     {entry.name} ({entry.rate}%)
-                                    {entry.scope && (
-                                        <span style={{ display: "block", fontSize: 7 }}>
-                                            {entry.scope}
-                                        </span>
-                                    )}
                                 </span>
 
                                 <span
@@ -1227,7 +1236,6 @@ function Totals({ config, items = [], tone }) {
         </div>
     );
 }
-
 
 function Signature({ config, tone }) {
     if (!config.show_signature) return null;
@@ -1304,10 +1312,6 @@ function Footer({ config, tone }) {
     );
 }
 
-/* =========================================================
-   INVOICE CONTENT
-========================================================= */
-
 function InvoiceBody({
     config,
     items = [],
@@ -1346,60 +1350,60 @@ function InvoiceBody({
             <Totals config={config} items={items} tone={tone} />
 
             {config.bank_account_number && (
-    <div
-        style={{
-            marginTop: 24,
-            padding: 16,
-            borderRadius: 12,
-            backgroundColor: tone.soft,
-            border: `1px solid ${tone.line}`,
-            color: tone.ink,
-        }}
-    >
-        <p
-            style={{
-                fontSize: 10,
-                fontWeight: 700,
-                letterSpacing: ".08em",
-                textTransform: "uppercase",
-                marginBottom: 10,
-                color: tone.ink,
-            }}
-        >
-            Informasi Pembayaran
-        </p>
+                <div
+                    style={{
+                        marginTop: 24,
+                        padding: 16,
+                        borderRadius: 12,
+                        backgroundColor: tone.soft,
+                        border: `1px solid ${tone.line}`,
+                        color: tone.ink,
+                    }}
+                >
+                    <p
+                        style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            letterSpacing: ".08em",
+                            textTransform: "uppercase",
+                            marginBottom: 10,
+                            color: tone.ink,
+                        }}
+                    >
+                        Informasi Pembayaran
+                    </p>
 
-        {config.bank_name && (
-            <p style={{ fontSize: 9, marginBottom: 5 }}>
-                Bank: <strong>{config.bank_name}</strong>
-            </p>
-        )}
+                    {config.bank_name && (
+                        <p style={{ fontSize: 9, marginBottom: 5 }}>
+                            Bank: <strong>{config.bank_name}</strong>
+                        </p>
+                    )}
 
-        <p style={{ fontSize: 9, marginBottom: 5 }}>
-            Nomor Rekening:{" "}
-            <strong>{config.bank_account_number}</strong>
-        </p>
+                    <p style={{ fontSize: 9, marginBottom: 5 }}>
+                        Nomor Rekening:{" "}
+                        <strong>{config.bank_account_number}</strong>
+                    </p>
 
-        {config.bank_account_name && (
-            <p style={{ fontSize: 9 }}>
-                Atas Nama:{" "}
-                <strong>{config.bank_account_name}</strong>
-            </p>
-        )}
+                    {config.bank_account_name && (
+                        <p style={{ fontSize: 9 }}>
+                            Atas Nama:{" "}
+                            <strong>{config.bank_account_name}</strong>
+                        </p>
+                    )}
 
-        <p
-            style={{
-                fontSize: 8,
-                lineHeight: 1.6,
-                marginTop: 12,
-                color: tone.sub,
-            }}
-        >
-            Silakan melakukan pembayaran melalui rekening
-            di atas sesuai dengan total tagihan invoice.
-        </p>
-    </div>
-)}
+                    <p
+                        style={{
+                            fontSize: 8,
+                            lineHeight: 1.6,
+                            marginTop: 12,
+                            color: tone.sub,
+                        }}
+                    >
+                        Silakan melakukan pembayaran melalui rekening
+                        di atas sesuai dengan total tagihan invoice.
+                    </p>
+                </div>
+            )}
 
             {config.show_notes && (
                 <div
@@ -1463,14 +1467,14 @@ export function InvoiceTemplatePreview({
     sample = false,
 }) {
     const config = {
-    ...DEFAULT_CONFIG,
-    ...rawConfig,
-    subtotal: subtotal ?? rawConfig?.subtotal,
-    discount: discount ?? rawConfig?.discount,
-    tax: tax ?? rawConfig?.tax,
-    total: total ?? rawConfig?.total,
-    taxBreakdown: taxBreakdown ?? rawConfig?.taxBreakdown ?? [],
-};
+        ...DEFAULT_CONFIG,
+        ...rawConfig,
+        subtotal: subtotal ?? rawConfig?.subtotal,
+        discount: discount ?? rawConfig?.discount,
+        tax: tax ?? rawConfig?.tax,
+        total: total ?? rawConfig?.total,
+        taxBreakdown: taxBreakdown ?? rawConfig?.taxBreakdown ?? [],
+    };
 
     const list =
         Array.isArray(items) && items.length
@@ -1485,8 +1489,6 @@ export function InvoiceTemplatePreview({
     const p = config.header_color || template.primary;
     const a = config.accent_color || template.accent;
 
-    // Warna halaman ditentukan HANYA oleh tipe template,
-    // tidak pernah oleh mode gelap/terang aplikasi.
     const page = dark
         ? DARK_PAGE[type]
         : type === "vintage"
@@ -1540,37 +1542,26 @@ export function InvoiceTemplatePreview({
     );
 
     switch (type) {
-        /* 1 */
         case "aurora":
             return wrap(
                 <>
                     <div style={{ ...BLEED, position: "relative" }}>
-                        <div
+                        <svg
+                            viewBox="0 0 100 100"
+                            preserveAspectRatio="none"
+                            aria-hidden="true"
                             style={{
                                 position: "absolute",
                                 inset: 0,
-                                backgroundColor: p,
-                                clipPath: "polygon(0 0,100% 0,100% 80%,0 100%)",
-                            }}
-                        />
-                        <div
-                            style={{
-                                position: "absolute",
-                                top: 0,
-                                right: 0,
-                                width: "36%",
+                                width: "100%",
                                 height: "100%",
-                                backgroundColor: a,
-                                opacity: 0.14,
-                                clipPath: "polygon(34% 0,100% 0,100% 80%,0 100%)",
-                            }}
-                        />
-                        <div
-                            style={{
-                                position: "relative",
-                                padding: "var(--pad) var(--pad) 64px",
+                                pointerEvents: "none",
                             }}
                         >
+                            <polygon points="0,0 100,0 100,80 0,100" fill={p} />
+                            <polygon points="34,0 100,0 100,80 0,100" fill={a} opacity="0.14" />
+                        </svg>
+                        <div style={{ position: "relative", zIndex: 1, padding: "var(--pad) var(--pad) 64px" }}>
                             {std(p, sp.ink)}
                         </div>
                     </div>
@@ -1578,7 +1569,6 @@ export function InvoiceTemplatePreview({
                 </>
             );
 
-        /* 2 */
         case "skyline":
             return wrap(
                 <>
@@ -1589,7 +1579,6 @@ export function InvoiceTemplatePreview({
                 </>
             );
 
-        /* 3 */
         case "minimalist":
             return wrap(
                 <>
@@ -1603,28 +1592,15 @@ export function InvoiceTemplatePreview({
                         }}
                     >
                         {brandRow(page, tone)}
-                        <TitleBlock
-                            config={config}
-                            tone={tone}
-                            color={heading}
-                            size={38}
-                            weight={300}
-                        />
+                        <TitleBlock config={config} tone={tone} color={heading} size={38} weight={300} />
                     </div>
                     {body(page, { top: 20 })}
                 </>
             );
 
-        /* 4 */
         case "corporate":
             return wrap(
-                <div
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: "170px minmax(0,1fr)",
-                        gap: 28,
-                    }}
-                >
+                <div style={{ display: "grid", gridTemplateColumns: "170px minmax(0,1fr)", gap: 28 }}>
                     <div
                         style={{
                             backgroundColor: p,
@@ -1638,31 +1614,11 @@ export function InvoiceTemplatePreview({
                         <div style={{ marginTop: 20 }}>
                             <Business config={config} tone={sp} />
                         </div>
-                        <div
-                            style={{
-                                marginTop: "auto",
-                                paddingTop: 14,
-                                borderTop: `1px solid ${sp.line}`,
-                            }}
-                        >
-                            <p
-                                style={{
-                                    fontSize: 8,
-                                    letterSpacing: ".16em",
-                                    textTransform: "uppercase",
-                                    color: sp.mute,
-                                }}
-                            >
+                        <div style={{ marginTop: "auto", paddingTop: 14, borderTop: `1px solid ${sp.line}` }}>
+                            <p style={{ fontSize: 8, letterSpacing: ".16em", textTransform: "uppercase", color: sp.mute }}>
                                 Invoice
                             </p>
-                            <p
-                                style={{
-                                    marginTop: 4,
-                                    fontSize: 10,
-                                    fontWeight: 700,
-                                    color: sp.ink,
-                                }}
-                            >
+                            <p style={{ marginTop: 4, fontSize: 10, fontWeight: 700, color: sp.ink }}>
                                 {config.invoice_number}
                             </p>
                         </div>
@@ -1677,27 +1633,18 @@ export function InvoiceTemplatePreview({
                 </div>
             );
 
-        /* 5 */
         case "blossom":
             return wrap(
                 <>
                     <Band bg={a} radius={rBig} style={{ padding: 24 }}>
                         {std(a, accentInk)}
                     </Band>
-                    <div
-                        style={{
-                            marginTop: 20,
-                            border: `2px solid ${a}`,
-                            borderRadius: rBig,
-                            padding: "0 20px 20px",
-                        }}
-                    >
+                    <div style={{ marginTop: 20, border: `2px solid ${a}`, borderRadius: rBig, padding: "0 20px 20px" }}>
                         {body(page, { top: 20 })}
                     </div>
                 </>
             );
 
-        /* 6 */
         case "elegant":
             return wrap(
                 <div style={{ border: `1px solid ${p}`, padding: 28 }}>
@@ -1705,37 +1652,17 @@ export function InvoiceTemplatePreview({
                         <div style={{ display: "flex", justifyContent: "center" }}>
                             <Logo config={config} surface={page} />
                         </div>
-                        <p
-                            style={{
-                                marginTop: 12,
-                                fontSize: 10,
-                                letterSpacing: ".3em",
-                                textTransform: "uppercase",
-                                color: tone.mute,
-                            }}
-                        >
+                        <p style={{ marginTop: 12, fontSize: 10, letterSpacing: ".3em", textTransform: "uppercase", color: tone.mute }}>
                             {config.business_name}
                         </p>
-                        <h1
-                            style={{
-                                marginTop: 10,
-                                fontSize: 38,
-                                fontWeight: 600,
-                                color: heading,
-                            }}
-                        >
+                        <h1 style={{ marginTop: 10, fontSize: 38, fontWeight: 600, color: heading }}>
                             {config.invoice_title}
                         </h1>
                         <p style={{ marginTop: 6, fontSize: 10, color: tone.mute }}>
                             {config.invoice_subtitle}
                         </p>
                         <div style={{ marginTop: 8 }}>
-                            <Business
-                                config={config}
-                                tone={tone}
-                                align="center"
-                                show="contact"
-                            />
+                            <Business config={config} tone={tone} align="center" show="contact" />
                         </div>
                     </div>
                     {body(page, { top: 20 })}
@@ -1743,54 +1670,21 @@ export function InvoiceTemplatePreview({
                 { font: SERIF }
             );
 
-        /* 7 */
         case "modern-pro":
             return wrap(
                 <>
                     {std(page, heading)}
-                    <div
-                        style={{
-                            marginTop: 24,
-                            display: "grid",
-                            gridTemplateColumns: "repeat(3,minmax(0,1fr))",
-                            gap: 12,
-                        }}
-                    >
+                    <div style={{ marginTop: 24, display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 12 }}>
                         {[
                             ["Status", "UNPAID"],
                             ["Tanggal", "19 SEP"],
-                            [
-                                "Total",
-                                compactCurrency(computeTotals(config, list).total),
-                            ],
+                            ["Total", compactCurrency(computeTotals(config, list).total)],
                         ].map(([label, value]) => (
-                            <div
-                                key={label}
-                                style={{
-                                    backgroundColor: a,
-                                    borderRadius: r,
-                                    padding: 14,
-                                }}
-                            >
-                                <p
-                                    style={{
-                                        fontSize: 8,
-                                        fontWeight: 700,
-                                        letterSpacing: ".14em",
-                                        textTransform: "uppercase",
-                                        color: sa.mute,
-                                    }}
-                                >
+                            <div key={label} style={{ backgroundColor: a, borderRadius: r, padding: 14 }}>
+                                <p style={{ fontSize: 8, fontWeight: 700, letterSpacing: ".14em", textTransform: "uppercase", color: sa.mute }}>
                                     {label}
                                 </p>
-                                <p
-                                    style={{
-                                        marginTop: 6,
-                                        fontSize: 13,
-                                        fontWeight: 900,
-                                        color: accentInk,
-                                    }}
-                                >
+                                <p style={{ marginTop: 6, fontSize: 13, fontWeight: 900, color: accentInk }}>
                                     {value}
                                 </p>
                             </div>
@@ -1800,7 +1694,6 @@ export function InvoiceTemplatePreview({
                 </>
             );
 
-        /* 8 */
         case "gradient": {
             const end = mixHex(p, "#64748B", 0.5);
             const gt = surfaceTone(mixHex(p, end, 0.5));
@@ -1818,11 +1711,7 @@ export function InvoiceTemplatePreview({
                         }}
                     >
                         <div style={{ position: "relative" }}>
-                            <StandardHeader
-                                config={config}
-                                surface={mixHex(p, end, 0.5)}
-                                titleColor={gt.ink}
-                            />
+                            <StandardHeader config={config} surface={mixHex(p, end, 0.5)} titleColor={gt.ink} />
                         </div>
                     </Band>
                     {body()}
@@ -1830,7 +1719,6 @@ export function InvoiceTemplatePreview({
             );
         }
 
-        /* 9 */
         case "classic":
             return wrap(
                 <div style={{ border: `2px solid ${p}`, padding: 24 }}>
@@ -1839,53 +1727,23 @@ export function InvoiceTemplatePreview({
                 </div>
             );
 
-        /* 10 */
         case "premium":
             return wrap(
                 <>
-                    <Band
-                        bg={p}
-                        radius={r}
-                        style={{
-                            border: `1px solid ${sp.line}`,
-                            borderTop: `3px solid ${a}`,
-                        }}
-                    >
+                    <Band bg={p} radius={r} style={{ border: `1px solid ${sp.line}`, borderTop: `3px solid ${a}` }}>
                         {std(p, sp.ink)}
                     </Band>
                     {body(page, { top: 24 })}
                 </>
             );
 
-        /* 11 */
         case "bold":
             return wrap(
                 <>
-                    <div
-                        style={{
-                            paddingBottom: 24,
-                            borderBottom: `4px solid ${heading}`,
-                        }}
-                    >
+                    <div style={{ paddingBottom: 24, borderBottom: `4px solid ${heading}` }}>
                         {brandRow(page, tone)}
-                        <div
-                            style={{
-                                marginTop: 20,
-                                display: "flex",
-                                alignItems: "flex-end",
-                                justifyContent: "space-between",
-                                gap: 16,
-                            }}
-                        >
-                            <h1
-                                style={{
-                                    fontSize: 48,
-                                    fontWeight: 900,
-                                    lineHeight: 1,
-                                    color: heading,
-                                    overflowWrap: "anywhere",
-                                }}
-                            >
+                        <div style={{ marginTop: 20, display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16 }}>
+                            <h1 style={{ fontSize: 48, fontWeight: 900, lineHeight: 1, color: heading, overflowWrap: "anywhere" }}>
                                 {config.invoice_title}
                             </h1>
                             <Meta config={config} tone={tone} />
@@ -1895,7 +1753,6 @@ export function InvoiceTemplatePreview({
                 </>
             );
 
-        /* 12 */
         case "simple":
             return wrap(
                 <>
@@ -1904,7 +1761,6 @@ export function InvoiceTemplatePreview({
                 </>
             );
 
-        /* 13 */
         case "business": {
             const info = [
                 ["Alamat", config.business_address],
@@ -1916,64 +1772,23 @@ export function InvoiceTemplatePreview({
             return wrap(
                 <>
                     <Band bg={a} radius={r} style={{ padding: 24 }}>
-                        <div
-                            style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "flex-start",
-                                gap: 24,
-                            }}
-                        >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 24 }}>
                             <div style={{ display: "flex", gap: 12, minWidth: 0 }}>
                                 <Logo config={config} surface={a} />
                                 <Business config={config} tone={sa} show="name" />
                             </div>
-                            <TitleBlock
-                                config={config}
-                                tone={sa}
-                                color={accentInk}
-                            />
+                            <TitleBlock config={config} tone={sa} color={accentInk} />
                         </div>
                     </Band>
 
                     {info.length > 0 && (
-                        <div
-                            style={{
-                                marginTop: 12,
-                                display: "grid",
-                                gridTemplateColumns: `repeat(${info.length},minmax(0,1fr))`,
-                                gap: 10,
-                            }}
-                        >
+                        <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: `repeat(${info.length},minmax(0,1fr))`, gap: 10 }}>
                             {info.map(([label, value]) => (
-                                <div
-                                    key={label}
-                                    style={{
-                                        border: `1px solid ${tone.line}`,
-                                        borderRadius: Math.round(r / 1.5),
-                                        padding: 10,
-                                    }}
-                                >
-                                    <p
-                                        style={{
-                                            fontSize: 8,
-                                            fontWeight: 700,
-                                            letterSpacing: ".12em",
-                                            textTransform: "uppercase",
-                                            color: tone.mute,
-                                        }}
-                                    >
+                                <div key={label} style={{ border: `1px solid ${tone.line}`, borderRadius: Math.round(r / 1.5), padding: 10 }}>
+                                    <p style={{ fontSize: 8, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", color: tone.mute }}>
                                         {label}
                                     </p>
-                                    <p
-                                        style={{
-                                            marginTop: 4,
-                                            fontSize: 9,
-                                            lineHeight: 1.4,
-                                            color: tone.ink,
-                                            overflowWrap: "anywhere",
-                                        }}
-                                    >
+                                    <p style={{ marginTop: 4, fontSize: 9, lineHeight: 1.4, color: tone.ink, overflowWrap: "anywhere" }}>
                                         {value}
                                     </p>
                                 </div>
@@ -1986,34 +1801,13 @@ export function InvoiceTemplatePreview({
             );
         }
 
-        /* 14 */
         case "artistic":
             return wrap(
                 <>
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "1.2fr .8fr",
-                            gap: 14,
-                        }}
-                    >
-                        <div
-                            style={{
-                                backgroundColor: p,
-                                borderRadius: rBig,
-                                padding: 26,
-                            }}
-                        >
+                    <div style={{ display: "grid", gridTemplateColumns: "1.2fr .8fr", gap: 14 }}>
+                        <div style={{ backgroundColor: p, borderRadius: rBig, padding: 26 }}>
                             <Logo config={config} surface={p} />
-                            <h1
-                                style={{
-                                    marginTop: 36,
-                                    fontSize: 36,
-                                    fontWeight: 900,
-                                    color: sp.ink,
-                                    overflowWrap: "anywhere",
-                                }}
-                            >
+                            <h1 style={{ marginTop: 36, fontSize: 36, fontWeight: 900, color: sp.ink, overflowWrap: "anywhere" }}>
                                 {config.invoice_title}
                             </h1>
                             <p style={{ marginTop: 6, fontSize: 9, color: sp.mute }}>
@@ -2021,17 +1815,7 @@ export function InvoiceTemplatePreview({
                             </p>
                         </div>
 
-                        <div
-                            style={{
-                                backgroundColor: a,
-                                borderRadius: rBig,
-                                padding: 22,
-                                display: "flex",
-                                flexDirection: "column",
-                                justifyContent: "space-between",
-                                gap: 24,
-                            }}
-                        >
+                        <div style={{ backgroundColor: a, borderRadius: rBig, padding: 22, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 24 }}>
                             <Business config={config} tone={sa} />
                             <Meta config={config} tone={sa} align="left" />
                         </div>
@@ -2040,49 +1824,23 @@ export function InvoiceTemplatePreview({
                 </>
             );
 
-        /* 15 */
         case "dark":
             return wrap(
                 <>
-                    <Band
-                        bg={p}
-                        radius={r}
-                        style={{ border: `1px solid ${sp.line}` }}
-                    >
+                    <Band bg={p} radius={r} style={{ border: `1px solid ${sp.line}` }}>
                         {std(p, sp.ink)}
                     </Band>
                     {body(page, { top: 24 })}
                 </>
             );
 
-        /* 16 */
         case "colorful":
             return wrap(
                 <>
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "minmax(0,1fr) 170px",
-                            gap: 12,
-                        }}
-                    >
-                        <div
-                            style={{
-                                backgroundColor: p,
-                                borderRadius: r,
-                                padding: 24,
-                            }}
-                        >
+                    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 170px", gap: 12 }}>
+                        <div style={{ backgroundColor: p, borderRadius: r, padding: 24 }}>
                             {brandRow(p, sp)}
-                            <h1
-                                style={{
-                                    marginTop: 24,
-                                    fontSize: 36,
-                                    fontWeight: 900,
-                                    color: sp.ink,
-                                    overflowWrap: "anywhere",
-                                }}
-                            >
+                            <h1 style={{ marginTop: 24, fontSize: 36, fontWeight: 900, color: sp.ink, overflowWrap: "anywhere" }}>
                                 {config.invoice_title}
                             </h1>
                             <p style={{ marginTop: 6, fontSize: 9, color: sp.mute }}>
@@ -2090,32 +1848,11 @@ export function InvoiceTemplatePreview({
                             </p>
                         </div>
 
-                        <div
-                            style={{
-                                backgroundColor: a,
-                                borderRadius: r,
-                                padding: 20,
-                            }}
-                        >
-                            <p
-                                style={{
-                                    fontSize: 8,
-                                    fontWeight: 700,
-                                    letterSpacing: ".16em",
-                                    textTransform: "uppercase",
-                                    color: sa.mute,
-                                }}
-                            >
+                        <div style={{ backgroundColor: a, borderRadius: r, padding: 20 }}>
+                            <p style={{ fontSize: 8, fontWeight: 700, letterSpacing: ".16em", textTransform: "uppercase", color: sa.mute }}>
                                 Status
                             </p>
-                            <p
-                                style={{
-                                    marginTop: 10,
-                                    fontSize: 20,
-                                    fontWeight: 900,
-                                    color: accentInk,
-                                }}
-                            >
+                            <p style={{ marginTop: 10, fontSize: 20, fontWeight: 900, color: accentInk }}>
                                 UNPAID
                             </p>
                             <p style={{ marginTop: 8, fontSize: 9, color: sa.mute }}>
@@ -2127,42 +1864,16 @@ export function InvoiceTemplatePreview({
                 </>
             );
 
-        /* 17 */
         case "editorial":
             return wrap(
                 <>
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "minmax(0,1fr) 180px",
-                            gap: 32,
-                            paddingBottom: 24,
-                            borderBottom: `4px solid ${heading}`,
-                        }}
-                    >
+                    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 180px", gap: 32, paddingBottom: 24, borderBottom: `4px solid ${heading}` }}>
                         <div style={{ minWidth: 0 }}>
                             {brandRow(page, tone)}
-                            <h1
-                                style={{
-                                    marginTop: 28,
-                                    fontSize: 50,
-                                    fontWeight: 300,
-                                    lineHeight: 1,
-                                    color: heading,
-                                    overflowWrap: "anywhere",
-                                }}
-                            >
+                            <h1 style={{ marginTop: 28, fontSize: 50, fontWeight: 300, lineHeight: 1, color: heading, overflowWrap: "anywhere" }}>
                                 {config.invoice_title}
                             </h1>
-                            <p
-                                style={{
-                                    marginTop: 8,
-                                    fontSize: 9,
-                                    letterSpacing: ".2em",
-                                    textTransform: "uppercase",
-                                    color: tone.mute,
-                                }}
-                            >
+                            <p style={{ marginTop: 8, fontSize: 9, letterSpacing: ".2em", textTransform: "uppercase", color: tone.mute }}>
                                 {config.invoice_subtitle}
                             </p>
                         </div>
@@ -2172,47 +1883,20 @@ export function InvoiceTemplatePreview({
                 </>
             );
 
-        /* 18 */
         case "luxury":
             return wrap(
-                <div
-                    style={{
-                        backgroundColor: p,
-                        border: `1px solid ${sp.line}`,
-                        borderRadius: r,
-                        padding: 28,
-                    }}
-                >
+                <div style={{ backgroundColor: p, border: `1px solid ${sp.line}`, borderRadius: r, padding: 28 }}>
                     {std(p, sp.ink)}
                     {body(p, { top: 24 })}
                 </div>
             );
 
-        /* 19 */
         case "modernist":
             return wrap(
                 <>
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "minmax(0,1fr) 120px",
-                            gap: 16,
-                            alignItems: "stretch",
-                        }}
-                    >
+                    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 120px", gap: 16, alignItems: "stretch" }}>
                         <div style={{ minWidth: 0 }}>{std(page, heading)}</div>
-                        <div
-                            style={{
-                                backgroundColor: p,
-                                color: sp.ink,
-                                borderRadius: r,
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                fontSize: 38,
-                                fontWeight: 900,
-                            }}
-                        >
+                        <div style={{ backgroundColor: p, color: sp.ink, borderRadius: r, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 38, fontWeight: 900 }}>
                             01
                         </div>
                     </div>
@@ -2220,105 +1904,42 @@ export function InvoiceTemplatePreview({
                 </>
             );
 
-        /* 20 */
         case "geometric":
             return wrap(
                 <>
                     <Band bg={p} radius={r}>
-                        <div
-                            style={{
-                                position: "absolute",
-                                right: -70,
-                                top: -40,
-                                width: 260,
-                                height: 200,
-                                backgroundColor: a,
-                                opacity: 0.14,
-                                transform: "rotate(14deg)",
-                            }}
-                        />
-                        <div
-                            style={{
-                                position: "absolute",
-                                right: 170,
-                                bottom: -70,
-                                width: 120,
-                                height: 120,
-                                backgroundColor: a,
-                                opacity: 0.1,
-                                transform: "rotate(45deg)",
-                            }}
-                        />
+                        <div style={{ position: "absolute", right: -70, top: -40, width: 260, height: 200, backgroundColor: a, opacity: 0.14, transform: "rotate(14deg)" }} />
+                        <div style={{ position: "absolute", right: 170, bottom: -70, width: 120, height: 120, backgroundColor: a, opacity: 0.1, transform: "rotate(45deg)" }} />
                         <div style={{ position: "relative" }}>{std(p, sp.ink)}</div>
                     </Band>
                     {body(page, { top: 24 })}
                 </>
             );
 
-        /* 21 */
         case "organic": {
             const rOrg = Math.round(r * 2.5);
             return wrap(
-                <div
-                    style={{
-                        backgroundColor: a,
-                        borderRadius: rOrg,
-                        padding: 28,
-                    }}
-                >
+                <div style={{ backgroundColor: a, borderRadius: rOrg, padding: 28 }}>
                     {std(a, accentInk)}
-                    <div
-                        style={{
-                            marginTop: 20,
-                            backgroundColor: "#FFFFFF",
-                            borderRadius: Math.round(rOrg * 0.8),
-                            padding: "4px 20px 20px",
-                        }}
-                    >
+                    <div style={{ marginTop: 20, backgroundColor: "#FFFFFF", borderRadius: Math.round(rOrg * 0.8), padding: "4px 20px 20px" }}>
                         {body("#FFFFFF", { top: 20 })}
                     </div>
                 </div>
             );
         }
 
-        /* 22 */
         case "abstract":
             return wrap(
                 <>
                     <Band bg={a} radius={rBig} style={{ padding: 24 }}>
-                        <div
-                            style={{
-                                position: "absolute",
-                                right: -30,
-                                top: -40,
-                                width: 150,
-                                height: 150,
-                                borderRadius: "50%",
-                                backgroundColor: p,
-                                opacity: 0.09,
-                            }}
-                        />
-                        <div
-                            style={{
-                                position: "absolute",
-                                right: 90,
-                                bottom: -50,
-                                width: 90,
-                                height: 90,
-                                borderRadius: "50%",
-                                backgroundColor: p,
-                                opacity: 0.07,
-                            }}
-                        />
-                        <div style={{ position: "relative" }}>
-                            {std(a, accentInk)}
-                        </div>
+                        <div style={{ position: "absolute", right: -30, top: -40, width: 150, height: 150, borderRadius: "50%", backgroundColor: p, opacity: 0.09 }} />
+                        <div style={{ position: "absolute", right: 90, bottom: -50, width: 90, height: 90, borderRadius: "50%", backgroundColor: p, opacity: 0.07 }} />
+                        <div style={{ position: "relative" }}>{std(a, accentInk)}</div>
                     </Band>
                     <div style={{ padding: "0 16px" }}>{body(page, { top: 24 })}</div>
                 </>
             );
 
-        /* 23 */
         case "vintage":
             return wrap(
                 <div style={{ border: `4px solid ${a}`, padding: 20 }}>
@@ -2330,26 +1951,10 @@ export function InvoiceTemplatePreview({
                             <div style={{ marginTop: 10 }}>
                                 <Business config={config} tone={tone} align="center" />
                             </div>
-                            <h1
-                                style={{
-                                    marginTop: 16,
-                                    fontFamily: SERIF,
-                                    fontSize: 38,
-                                    fontWeight: 700,
-                                    color: heading,
-                                }}
-                            >
+                            <h1 style={{ marginTop: 16, fontFamily: SERIF, fontSize: 38, fontWeight: 700, color: heading }}>
                                 {config.invoice_title}
                             </h1>
-                            <p
-                                style={{
-                                    marginTop: 4,
-                                    fontSize: 9,
-                                    letterSpacing: ".2em",
-                                    textTransform: "uppercase",
-                                    color: tone.mute,
-                                }}
-                            >
+                            <p style={{ marginTop: 4, fontSize: 9, letterSpacing: ".2em", textTransform: "uppercase", color: tone.mute }}>
                                 {config.invoice_subtitle}
                             </p>
                         </div>
@@ -2359,69 +1964,23 @@ export function InvoiceTemplatePreview({
                 { font: SERIF }
             );
 
-        /* 24 */
         case "tech":
             return wrap(
-                <div
-                    style={{
-                        backgroundColor: p,
-                        border: "1px solid rgba(34,211,238,.35)",
-                        padding: 24,
-                    }}
-                >
-                    <div
-                        style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "flex-start",
-                            gap: 24,
-                        }}
-                    >
+                <div style={{ backgroundColor: p, border: "1px solid rgba(34,211,238,.35)", padding: 24 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 24 }}>
                         <div style={{ flex: "1 1 0", minWidth: 0 }}>
                             {brandRow(p, sp)}
                         </div>
-                        <TitleBlock
-                            config={config}
-                            tone={sp}
-                            subtitle="SYSTEM / INVOICE"
-                            subColor="#22D3EE"
-                        />
+                        <TitleBlock config={config} tone={sp} subtitle="SYSTEM / INVOICE" subColor="#22D3EE" />
                     </div>
 
-                    <div
-                        style={{
-                            marginTop: 20,
-                            display: "grid",
-                            gridTemplateColumns: "repeat(4,minmax(0,1fr))",
-                            gap: 8,
-                        }}
-                    >
+                    <div style={{ marginTop: 20, display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8 }}>
                         {["01", "02", "03", "04"].map((item) => (
-                            <div
-                                key={item}
-                                style={{
-                                    backgroundColor: a,
-                                    border: "1px solid rgba(34,211,238,.3)",
-                                    padding: 12,
-                                }}
-                            >
-                                <p
-                                    style={{
-                                        fontSize: 8,
-                                        letterSpacing: ".14em",
-                                        color: "#22D3EE",
-                                    }}
-                                >
+                            <div key={item} style={{ backgroundColor: a, border: "1px solid rgba(34,211,238,.3)", padding: 12 }}>
+                                <p style={{ fontSize: 8, letterSpacing: ".14em", color: "#22D3EE" }}>
                                     MODULE
                                 </p>
-                                <p
-                                    style={{
-                                        marginTop: 6,
-                                        fontSize: 13,
-                                        fontWeight: 900,
-                                        color: sa.ink,
-                                    }}
-                                >
+                                <p style={{ marginTop: 6, fontSize: 13, fontWeight: 900, color: sa.ink }}>
                                     {item}
                                 </p>
                             </div>
@@ -2432,59 +1991,31 @@ export function InvoiceTemplatePreview({
                 </div>
             );
 
-        /* 25 */
         case "neon":
             return wrap(
-                <div
-                    style={{
-                        border: "1px solid #A855F7",
-                        borderRadius: r,
-                        padding: 28,
-                        boxShadow: "0 0 30px rgba(168,85,247,.18)",
-                    }}
-                >
+                <div style={{ border: "1px solid #A855F7", borderRadius: r, padding: 28, boxShadow: "0 0 30px rgba(168,85,247,.18)" }}>
                     {std(page, "#FFFFFF")}
                     {body(page, { top: 24 })}
                 </div>
             );
 
-        /* 26 */
         case "clean":
             return wrap(
                 <>
-                    <div
-                        style={{
-                            paddingBottom: 24,
-                            borderBottom: `1px solid ${tone.line}`,
-                        }}
-                    >
+                    <div style={{ paddingBottom: 24, borderBottom: `1px solid ${tone.line}` }}>
                         {std(page, heading)}
                     </div>
                     {body(page, { top: 24 })}
                 </>
             );
 
-        /* 27 */
         case "template-x":
             return wrap(
                 <>
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "repeat(2,minmax(0,1fr))",
-                        }}
-                    >
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))" }}>
                         <div style={{ backgroundColor: p, padding: 26 }}>
                             <Logo config={config} surface={p} />
-                            <h1
-                                style={{
-                                    marginTop: 36,
-                                    fontSize: 36,
-                                    fontWeight: 900,
-                                    color: sp.ink,
-                                    overflowWrap: "anywhere",
-                                }}
-                            >
+                            <h1 style={{ marginTop: 36, fontSize: 36, fontWeight: 900, color: sp.ink, overflowWrap: "anywhere" }}>
                                 {config.invoice_title}
                             </h1>
                             <p style={{ marginTop: 6, fontSize: 9, color: sp.mute }}>
@@ -2492,16 +2023,7 @@ export function InvoiceTemplatePreview({
                             </p>
                         </div>
 
-                        <div
-                            style={{
-                                backgroundColor: a,
-                                padding: 26,
-                                display: "flex",
-                                flexDirection: "column",
-                                justifyContent: "space-between",
-                                gap: 24,
-                            }}
-                        >
+                        <div style={{ backgroundColor: a, padding: 26, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 24 }}>
                             <Business config={config} tone={sa} />
                             <Meta config={config} tone={sa} align="left" />
                         </div>
@@ -2510,90 +2032,39 @@ export function InvoiceTemplatePreview({
                 </>
             );
 
-        /* 28 */
         case "wave":
             return wrap(
                 <>
-                    <div
-                        style={{
-                            ...BLEED,
-                            position: "relative",
-                            backgroundColor: p,
-                            padding: "var(--pad) var(--pad) 72px",
-                        }}
-                    >
+                    <div style={{ ...BLEED, position: "relative", backgroundColor: p, padding: "var(--pad) var(--pad) 72px" }}>
                         {std(p, sp.ink)}
                         <svg
                             viewBox="0 0 800 60"
                             preserveAspectRatio="none"
                             aria-hidden="true"
-                            style={{
-                                position: "absolute",
-                                left: 0,
-                                bottom: -1,
-                                width: "100%",
-                                height: 46,
-                                display: "block",
-                            }}
+                            style={{ position: "absolute", left: 0, bottom: -1, width: "100%", height: 46, display: "block" }}
                         >
-                            <path
-                                d="M0 28 C160 70 320 -10 520 24 S760 50 800 16 L800 60 L0 60 Z"
-                                fill={page}
-                            />
+                            <path d="M0 28 C160 70 320 -10 520 24 S760 50 800 16 L800 60 L0 60 Z" fill={page} />
                         </svg>
                     </div>
                     {body(page, { top: 4 })}
                 </>
             );
 
-        /* 29 */
         case "magazine":
             return wrap(
                 <>
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "1.35fr .65fr",
-                            gap: 24,
-                            paddingBottom: 24,
-                            borderBottom: `4px solid ${heading}`,
-                        }}
-                    >
+                    <div style={{ display: "grid", gridTemplateColumns: "1.35fr .65fr", gap: 24, paddingBottom: 24, borderBottom: `4px solid ${heading}` }}>
                         <div style={{ minWidth: 0 }}>
                             {brandRow(page, tone)}
-                            <h1
-                                style={{
-                                    marginTop: 24,
-                                    fontSize: 48,
-                                    fontWeight: 900,
-                                    lineHeight: 1,
-                                    color: heading,
-                                    overflowWrap: "anywhere",
-                                }}
-                            >
+                            <h1 style={{ marginTop: 24, fontSize: 48, fontWeight: 900, lineHeight: 1, color: heading, overflowWrap: "anywhere" }}>
                                 {config.invoice_title}
                             </h1>
-                            <p
-                                style={{
-                                    marginTop: 8,
-                                    fontSize: 9,
-                                    letterSpacing: ".2em",
-                                    textTransform: "uppercase",
-                                    color: tone.mute,
-                                }}
-                            >
+                            <p style={{ marginTop: 8, fontSize: 9, letterSpacing: ".2em", textTransform: "uppercase", color: tone.mute }}>
                                 {config.invoice_subtitle}
                             </p>
                         </div>
 
-                        <div
-                            style={{
-                                backgroundColor: a,
-                                borderRadius: r,
-                                padding: 18,
-                                alignSelf: "start",
-                            }}
-                        >
+                        <div style={{ backgroundColor: a, borderRadius: r, padding: 18, alignSelf: "start" }}>
                             <Meta config={config} tone={sa} />
                         </div>
                     </div>
@@ -2601,31 +2072,15 @@ export function InvoiceTemplatePreview({
                 </>
             );
 
-        /* 30 */
         case "elite":
             return wrap(
                 <>
-                    <Band
-                        bg={p}
-                        radius={r}
-                        style={{ borderBottom: `3px solid ${a}` }}
-                    >
-                        <div
-                            style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "flex-start",
-                                gap: 24,
-                            }}
-                        >
+                    <Band bg={p} radius={r} style={{ borderBottom: `3px solid ${a}` }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 24 }}>
                             <div style={{ flex: "1 1 0", minWidth: 0 }}>
                                 {brandRow(p, sp)}
                             </div>
-                            <TitleBlock
-                                config={config}
-                                tone={sp}
-                                subtitle="EXECUTIVE DOCUMENT"
-                            />
+                            <TitleBlock config={config} tone={sp} subtitle="EXECUTIVE DOCUMENT" />
                         </div>
                     </Band>
                     {body(page, { top: 24 })}
@@ -2649,11 +2104,11 @@ export function InvoiceTemplatePreview({
 const Preview = InvoiceTemplatePreview;
 
 const SEGMENT_BTN =
-    "rounded-xl border px-2 py-2.5 text-[10px] font-bold";
+    "rounded-xl border px-2 py-2.5 text-[11px] font-bold transition cursor-pointer";
 const SEGMENT_ON =
-    "border-[var(--app-accent)] bg-[var(--app-accent)] text-white";
+    "border-[var(--app-effective-accent)] bg-[var(--app-effective-accent)] text-[var(--app-accent-contrast)]";
 const SEGMENT_OFF =
-    "border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text-secondary)]";
+    "border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text-secondary)] hover:bg-[var(--app-hover)] hover:text-[var(--app-text)]";
 
 export default function TemplateStep({
     form,
@@ -2672,23 +2127,24 @@ export default function TemplateStep({
         user?.subscription?.plan?.features?.all_templates
     );
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+
     const templateTaxCalculation = useMemo(
-    () =>
-        calculateInvoiceTaxes({
-            items: form?.items || [],
+        () =>
+            calculateInvoiceTaxes({
+                items: form?.items || [],
+                taxTypes,
+                invoiceTaxes: form?.taxes || [],
+                discount: form?.discount || 0,
+                issueDate: form?.issue_date || "",
+            }),
+        [
+            form?.items,
             taxTypes,
-            invoiceTaxes: form?.taxes || [],
-            discount: form?.discount || 0,
-            issueDate: form?.issue_date || "",
-        }),
-    [
-        form?.items,
-        taxTypes,
-        form?.taxes,
-        form?.discount,
-        form?.issue_date,
-    ]
-);
+            form?.taxes,
+            form?.discount,
+            form?.issue_date,
+        ]
+    );
 
     const savedAssets = useMemo(
         () => readSavedTemplateAssets(userId),
@@ -2696,24 +2152,24 @@ export default function TemplateStep({
     );
 
     const selectedTemplate = useMemo(() => {
-    let templateConfig = form?.template_config;
+        let templateConfig = form?.template_config;
 
-    if (typeof templateConfig === "string") {
-        try {
-            templateConfig = JSON.parse(templateConfig);
-        } catch {
-            templateConfig = {};
+        if (typeof templateConfig === "string") {
+            try {
+                templateConfig = JSON.parse(templateConfig);
+            } catch {
+                templateConfig = {};
+            }
         }
-    }
 
-    return findTemplate(
-        templateConfig?.template_id ??
-        form?.template_id ??
-        templateConfig?.template_type ??
-        templateConfig?.template_name ??
-        1
-    );
-}, [form?.template_config, form?.template_id]);
+        return findTemplate(
+            templateConfig?.template_id ??
+            form?.template_id ??
+            templateConfig?.template_type ??
+            templateConfig?.template_name ??
+            1
+        );
+    }, [form?.template_config, form?.template_id]);
 
     const config = useMemo(() => {
         const merged = buildTemplateConfig(
@@ -2743,8 +2199,6 @@ export default function TemplateStep({
         saveTemplateAssets(userId, nextAssets);
     }, [userId, config.logo_url, config.signature_url]);
 
-
-
     function updateConfig(field, value) {
         setForm((current) => ({
             ...current,
@@ -2756,7 +2210,6 @@ export default function TemplateStep({
         }));
     }
 
-    // Shortcut: onChange={set("field")}
     const set = (field) => (value) => updateConfig(field, value);
 
     function selectTemplate(template) {
@@ -2796,7 +2249,6 @@ export default function TemplateStep({
         }));
     }
 
-    // Tombol pilihan (kiri/tengah/kanan, compact/normal/spacious, dst.)
     function Segmented({ field, options }) {
         return (
             <div className="grid grid-cols-3 gap-1.5">
@@ -2820,71 +2272,36 @@ export default function TemplateStep({
     return (
         <>
             <style>{`
-            /* Invoice previews are intentionally isolated from the app theme. */
-            .invoice-template-preview,
-            .invoice-template-preview * {
-                color-scheme: light;
-            }
-        `}</style>
+                .invoice-template-preview,
+                .invoice-template-preview * {
+                    color-scheme: light;
+                }
+            `}</style>
 
-            <div className="w-full">
-                {/* =================================================
-                    PAGE HEADER
-                ================================================= */}
-
-                <div className="mb-5 flex items-end justify-between gap-5">
-                    <div>
-                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                            Step 3 of 4
-                        </p>
-
-                        <h2 className="mt-1 text-2xl font-black tracking-tight text-[var(--app-text)]">
-                            Template Invoice
-                        </h2>
-
-                        <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
-                            Pilih desain, lihat preview, lalu sesuaikan invoice
-                            sesuai kebutuhan.
-                        </p>
-                    </div>
-
-                    <div className="hidden items-center gap-2 md:flex">
-                        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2">
-                            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                                Templates
-                            </p>
-
-                            <p className="text-sm font-black text-[var(--app-text)]">
-                                30
-                            </p>
-                        </div>
-
-                        <div className="rounded-xl bg-[var(--app-accent)] px-4 py-2.5 text-white">
-                            <p className="text-[9px] font-bold uppercase tracking-wider text-white/75">
-                                Selected
-                            </p>
-
-                            <p className="text-xs font-bold">
-                                {selectedTemplate.name}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
+            <div className="w-full space-y-6">
                 {/* =================================================
                     HORIZONTAL TEMPLATE GALLERY
                 ================================================= */}
-                <section className="mb-5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4">
-                    <div className="mb-3 flex items-center justify-between gap-3">
-                        <h3 className="text-base font-bold text-[var(--app-text)]">
-                            Template Invoice
-                        </h3>
-                        <span className="text-xs text-[var(--app-text-secondary)]">
+                <section className="rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs sm:p-6">
+                    <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 className="text-base font-bold text-[var(--app-text)]">
+                                Pilih Template Invoice
+                            </h3>
+                            <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
+                                Template terpilih:{" "}
+                                <span className="font-semibold text-[var(--app-effective-accent)]">
+                                    {selectedTemplate.name}
+                                </span>
+                            </p>
+                        </div>
+
+                        <span className="rounded-full bg-[var(--app-accent-soft)] px-3 py-1 text-xs font-bold text-[var(--app-effective-accent)] tabular-nums">
                             30 template
                         </span>
                     </div>
 
-                    <div className="flex gap-2.5 overflow-x-auto pb-2">
+                    <div className="flex gap-3 overflow-x-auto pb-2">
                         {TEMPLATES.map((template) => {
                             const selected = template.id === selectedTemplate.id;
                             const previewConfig = {
@@ -2905,21 +2322,19 @@ export default function TemplateStep({
                                     onClick={() => selectTemplate(template)}
                                     aria-pressed={selected}
                                     className={cn(
-                                        "group w-[180px] shrink-0 overflow-hidden rounded-xl border text-left transition",
+                                        "group w-[184px] shrink-0 overflow-hidden rounded-2xl border text-left transition",
                                         selected
-                                            ? "border-[var(--app-accent)] ring-2 ring-[var(--app-accent)]/15"
-                                            : "border-[var(--app-border)] hover:border-slate-400"
+                                            ? "border-[var(--app-effective-accent)] ring-2 ring-[var(--app-accent-soft)]"
+                                            : "border-[var(--app-border)] bg-[var(--app-surface)] hover:border-[var(--app-effective-accent)]/60"
                                     )}
                                 >
                                     <div
                                         className="invoice-template-preview relative h-[104px] overflow-hidden bg-white"
                                         style={{ backgroundColor: "#fff", colorScheme: "light" }}
                                     >
-                                        {/* Dirender di lebar kertas (794px) lalu diperkecil,
-                                            supaya layout thumbnail sama dengan aslinya. */}
                                         <div
                                             className="absolute left-0 top-0 origin-top-left"
-                                            style={{ width: 794, transform: "scale(0.224)" }}
+                                            style={{ width: 794, transform: "scale(0.231)" }}
                                         >
                                             <Preview
                                                 template={template}
@@ -2941,13 +2356,13 @@ export default function TemplateStep({
                                         </div>
 
                                         {selected && (
-                                            <span className="absolute right-2 top-2 z-10 rounded-full bg-[var(--app-accent)] px-2 py-0.5 text-[9px] font-bold text-white">
+                                            <span className="absolute right-2 top-2 z-10 rounded-full bg-[var(--app-effective-accent)] px-2 py-0.5 text-[9px] font-bold text-[var(--app-accent-contrast)] shadow-xs">
                                                 Dipilih
                                             </span>
                                         )}
                                     </div>
 
-                                    <div className="border-t border-[var(--app-border)] px-2.5 py-2">
+                                    <div className="border-t border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2">
                                         <p className="truncate text-xs font-bold text-[var(--app-text)]">
                                             {template.name}
                                         </p>
@@ -2957,7 +2372,7 @@ export default function TemplateStep({
                         })}
                     </div>
 
-                    <p className="mt-1 text-xs text-[var(--app-text-secondary)]">
+                    <p className="mt-1.5 text-xs text-[var(--app-text-secondary)]">
                         Geser ke kiri atau kanan untuk melihat template lainnya.
                     </p>
                 </section>
@@ -2965,20 +2380,18 @@ export default function TemplateStep({
                 {/* =================================================
                     WORKSPACE
                 ================================================= */}
-
-                <div className="grid h-auto min-h-0 grid-cols-1 overflow-visible rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] shadow-[0_12px_40px_rgba(15,23,42,0.06)] lg:min-h-[420px] lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.85fr)]">
+                <div className="grid h-auto min-h-0 grid-cols-1 gap-6 overflow-visible lg:min-h-[460px] lg:grid-cols-[minmax(0,1.65fr)_minmax(290px,0.85fr)]">
                     {/* =================================================
                         LIVE PREVIEW
                     ================================================= */}
-
-                    <main className="flex min-h-[250px] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] lg:min-h-[250px]">
-                        <div className="flex shrink-0 items-center justify-between border-b border-[var(--app-border)] bg-[var(--app-surface)] px-4 py-3">
+                    <main className="flex min-h-[280px] min-w-0 flex-col overflow-hidden rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] shadow-xs">
+                        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--app-border)] bg-[var(--app-surface)] px-5 py-3.5">
                             <div className="min-w-0">
-                                <p className="text-xs font-black text-[var(--app-text)]">
+                                <p className="text-xs font-bold text-[var(--app-text)]">
                                     Live Preview
                                 </p>
 
-                                <p className="truncate text-[10px] text-slate-400">
+                                <p className="truncate text-[11px] text-[var(--app-text-secondary)]">
                                     {selectedTemplate.name}
                                     {" · "}
                                     {selectedTemplate.description}
@@ -2989,7 +2402,7 @@ export default function TemplateStep({
                                 <button
                                     type="button"
                                     onClick={() => setZoom((value) => Math.max(50, value - 10))}
-                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-sm font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-sm font-bold text-[var(--app-text-secondary)] transition hover:bg-[var(--app-hover)] hover:text-[var(--app-text)]"
                                 >
                                     −
                                 </button>
@@ -2997,7 +2410,7 @@ export default function TemplateStep({
                                 <button
                                     type="button"
                                     onClick={() => setZoom(100)}
-                                    className="h-8 min-w-[52px] rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-2 text-[10px] font-black text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
+                                    className="h-8 min-w-[52px] rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-2 text-[11px] font-bold text-[var(--app-text)] tabular-nums transition hover:bg-[var(--app-hover)]"
                                 >
                                     {zoom}%
                                 </button>
@@ -3005,7 +2418,7 @@ export default function TemplateStep({
                                 <button
                                     type="button"
                                     onClick={() => setZoom((value) => Math.min(150, value + 10))}
-                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-sm font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-sm font-bold text-[var(--app-text-secondary)] transition hover:bg-[var(--app-hover)] hover:text-[var(--app-text)]"
                                 >
                                     +
                                 </button>
@@ -3013,14 +2426,14 @@ export default function TemplateStep({
                                 <button
                                     type="button"
                                     onClick={() => setZoom(100)}
-                                    className="ml-1 h-8 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-3 text-[10px] font-bold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
+                                    className="ml-1 h-8 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-3 text-[11px] font-bold text-[var(--app-text-secondary)] transition hover:bg-[var(--app-hover)] hover:text-[var(--app-text)]"
                                 >
                                     Fit
                                 </button>
                             </div>
                         </div>
 
-                        <div className="min-h-0 flex-1 overflow-auto bg-transparent">
+                        <div className="min-h-0 flex-1 overflow-auto bg-[var(--app-surface-secondary)]/50">
                             <div className="flex min-h-full items-start justify-center p-0">
                                 <div
                                     className="w-full min-w-0 origin-top"
@@ -3028,15 +2441,15 @@ export default function TemplateStep({
                                 >
                                     <div className="invoice-template-preview overflow-hidden bg-white">
                                         <Preview
-    template={selectedTemplate}
-    config={config}
-    items={form.items}
-    subtotal={templateTaxCalculation.subtotal}
-    discount={templateTaxCalculation.discount}
-    tax={templateTaxCalculation.netTaxAdjustment}
-    total={templateTaxCalculation.total}
-    taxBreakdown={templateTaxCalculation.taxBreakdown}
-/>
+                                            template={selectedTemplate}
+                                            config={config}
+                                            items={form.items}
+                                            subtotal={templateTaxCalculation.subtotal}
+                                            discount={templateTaxCalculation.discount}
+                                            tax={templateTaxCalculation.netTaxAdjustment}
+                                            total={templateTaxCalculation.total}
+                                            taxBreakdown={templateTaxCalculation.taxBreakdown}
+                                        />
                                     </div>
                                 </div>
                             </div>
@@ -3046,15 +2459,15 @@ export default function TemplateStep({
                     {/* =================================================
                         CUSTOMIZER
                     ================================================= */}
-                    <aside className="flex min-h-[250px] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]">
-                        <div className="shrink-0 border-b border-[var(--app-border)] bg-[var(--app-surface)] px-4 py-3">
-                            <div className="flex items-center justify-between">
+                    <aside className="flex min-h-[280px] min-w-0 flex-col overflow-hidden rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] shadow-xs">
+                        <div className="shrink-0 border-b border-[var(--app-border)] bg-[var(--app-surface)] px-5 py-4">
+                            <div className="flex items-center justify-between gap-2">
                                 <div>
-                                    <p className="text-xs font-black text-[var(--app-text)]">
+                                    <p className="text-xs font-bold text-[var(--app-text)]">
                                         Customize
                                     </p>
 
-                                    <p className="mt-0.5 text-[10px] text-slate-400">
+                                    <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)]">
                                         Sesuaikan tampilan invoice
                                     </p>
                                 </div>
@@ -3062,13 +2475,13 @@ export default function TemplateStep({
                                 <button
                                     type="button"
                                     onClick={resetConfig}
-                                    className="rounded-lg px-2 py-1.5 text-[10px] font-bold text-slate-400 hover:bg-[var(--app-surface-secondary)] hover:text-[var(--app-text)]"
+                                    className="rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--app-text-secondary)] transition hover:bg-[var(--app-hover)] hover:text-[var(--app-text)]"
                                 >
                                     Reset
                                 </button>
                             </div>
 
-                            <div className="mt-3 grid grid-cols-5 gap-1">
+                            <div className="mt-3.5 grid grid-cols-5 gap-1.5">
                                 {[
                                     ["branding", "Brand"],
                                     ["content", "Isi"],
@@ -3081,10 +2494,10 @@ export default function TemplateStep({
                                         type="button"
                                         onClick={() => setEditTab(value)}
                                         className={cn(
-                                            "rounded-lg px-1 py-2 text-[9px] font-bold transition",
+                                            "rounded-lg px-1 py-2 text-[10px] font-bold transition cursor-pointer",
                                             editTab === value
-                                                ? "bg-[var(--app-accent)] text-white"
-                                                : "bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-secondary)]"
+                                                ? "bg-[var(--app-effective-accent)] text-[var(--app-accent-contrast)]"
+                                                : "bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] hover:bg-[var(--app-hover)] hover:text-[var(--app-text)]"
                                         )}
                                     >
                                         {label}
@@ -3093,7 +2506,7 @@ export default function TemplateStep({
                             </div>
                         </div>
 
-                        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                        <div className="min-h-0 flex-1 overflow-y-auto p-5">
                             {/* ================= BRANDING ================= */}
                             {editTab === "branding" && (
                                 <div className="space-y-4">
@@ -3110,7 +2523,7 @@ export default function TemplateStep({
                                     />
 
                                     <div className="border-t border-[var(--app-border)] pt-4">
-                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                        <p className="mb-3 text-xs font-bold text-[var(--app-text)]">
                                             Informasi Bisnis
                                         </p>
 
@@ -3124,7 +2537,7 @@ export default function TemplateStep({
                                     </div>
 
                                     <div className="border-t border-[var(--app-border)] pt-4">
-                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                        <p className="mb-3 text-xs font-bold text-[var(--app-text)]">
                                             Tanda Tangan
                                         </p>
 
@@ -3147,7 +2560,7 @@ export default function TemplateStep({
                             {editTab === "content" && (
                                 <div className="space-y-4">
                                     <div>
-                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                        <p className="mb-3 text-xs font-bold text-[var(--app-text)]">
                                             Konten Invoice
                                         </p>
 
@@ -3161,7 +2574,7 @@ export default function TemplateStep({
                                     </div>
 
                                     <div className="border-t border-[var(--app-border)] pt-4">
-                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                        <p className="mb-3 text-xs font-bold text-[var(--app-text)]">
                                             Bagian Invoice
                                         </p>
 
@@ -3179,7 +2592,7 @@ export default function TemplateStep({
                             {editTab === "layout" && (
                                 <div className="space-y-5">
                                     <div>
-                                        <p className="mb-2 text-xs font-black text-[var(--app-text)]">
+                                        <p className="mb-2 text-xs font-bold text-[var(--app-text)]">
                                             Posisi Header
                                         </p>
 
@@ -3194,7 +2607,7 @@ export default function TemplateStep({
                                     </div>
 
                                     <div className="border-t border-[var(--app-border)] pt-4">
-                                        <p className="mb-2 text-xs font-black text-[var(--app-text)]">
+                                        <p className="mb-2 text-xs font-bold text-[var(--app-text)]">
                                             Kepadatan
                                         </p>
 
@@ -3209,7 +2622,7 @@ export default function TemplateStep({
                                     </div>
 
                                     <div className="border-t border-[var(--app-border)] pt-4">
-                                        <p className="mb-2 text-xs font-black text-[var(--app-text)]">
+                                        <p className="mb-2 text-xs font-bold text-[var(--app-text)]">
                                             Bentuk Sudut
                                         </p>
 
@@ -3228,7 +2641,7 @@ export default function TemplateStep({
                             {/* ================= COLORS ================= */}
                             {editTab === "colors" && (
                                 <div className="space-y-3">
-                                    <p className="mb-1 text-xs font-black text-[var(--app-text)]">
+                                    <p className="mb-1 text-xs font-bold text-[var(--app-text)]">
                                         Warna Invoice
                                     </p>
 
@@ -3238,7 +2651,7 @@ export default function TemplateStep({
                                     <ColorInput label="Table" value={config.table_color} onChange={set("table_color")} />
 
                                     <div className="border-t border-[var(--app-border)] pt-4">
-                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                        <p className="mb-3 text-xs font-bold text-[var(--app-text)]">
                                             Palet Cepat
                                         </p>
 
@@ -3264,7 +2677,7 @@ export default function TemplateStep({
                                                         updateConfig("header_color", color);
                                                         updateConfig("text_color", color);
                                                     }}
-                                                    className="h-7 rounded-lg border border-white shadow-sm ring-1 ring-slate-200 transition hover:scale-105"
+                                                    className="h-7 cursor-pointer rounded-lg border border-[var(--app-border)] shadow-2xs transition hover:scale-105"
                                                     style={{ backgroundColor: color }}
                                                     title={color}
                                                 />
@@ -3277,7 +2690,7 @@ export default function TemplateStep({
                             {/* ================= ELEMENTS ================= */}
                             {editTab === "elements" && (
                                 <div className="space-y-2">
-                                    <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                    <p className="mb-3 text-xs font-bold text-[var(--app-text)]">
                                         Elemen Invoice
                                     </p>
 
@@ -3290,7 +2703,7 @@ export default function TemplateStep({
                                     <Toggle label="Footer" checked={config.show_footer} onChange={set("show_footer")} />
 
                                     <div className="mt-5 border-t border-[var(--app-border)] pt-4">
-                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                        <p className="mb-3 text-xs font-bold text-[var(--app-text)]">
                                             Style Tabel
                                         </p>
 
@@ -3305,7 +2718,7 @@ export default function TemplateStep({
                                     </div>
 
                                     <div className="mt-5 border-t border-[var(--app-border)] pt-4">
-                                        <p className="mb-3 text-xs font-black text-[var(--app-text)]">
+                                        <p className="mb-3 text-xs font-bold text-[var(--app-text)]">
                                             Footer
                                         </p>
 
@@ -3320,6 +2733,7 @@ export default function TemplateStep({
                     </aside>
                 </div>
             </div>
+
             <UpgradeModal
                 open={showUpgradeModal}
                 onClose={() => setShowUpgradeModal(false)}

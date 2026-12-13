@@ -1,80 +1,96 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { exportInvoiceToPdf, generateInvoicePdfBlob } from "../../utils/invoicePdf";
-
+import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { createPortal } from "react-dom";
-import { getInvoice, sendInvoiceViaGmail, getInvoicePayments } from "../../api/invoices";
+import { exportInvoiceToPdf, generateInvoicePdfBlob } from "../../utils/invoicePdf";
+import {
+    getInvoice,
+    sendInvoiceViaGmail,
+    getInvoicePayments,
+} from "../../api/invoices";
 import { getGoogleMailStatus } from "../../api/googleMail";
-import { getCompanyProfile, getCompanySignatureImage } from "../../api/company";
-import { InvoiceTemplatePreview, DEFAULT_CONFIG, findTemplate, buildTemplateConfig, resolveSignatureUrl, resolveLogoUrl } from "../../components/invoice/TemplateStep";
-import ToastNotification from "../../components/ToastNotification";
+import {
+    getCompanyProfile,
+    getCompanySignatureImage,
+} from "../../api/company";
+import {
+    InvoiceTemplatePreview,
+    DEFAULT_CONFIG,
+    findTemplate,
+    buildTemplateConfig,
+    resolveSignatureUrl,
+    resolveLogoUrl,
+} from "../../components/invoice/TemplateStep";
 import {
     getInvoicePaymentProofs,
     getInvoicePaymentProofFile,
     approvePaymentProof,
     rejectPaymentProof,
 } from "../../api/paymentProofs";
+import ToastNotification from "../../components/ToastNotification";
 import ConfirmModal from "../../components/ConfirmModal";
 
-
-
-
-
-
-
 export default function InvoiceDetail() {
-
     const { id } = useParams();
-
     const navigate = useNavigate();
-
-
 
     const [invoice, setInvoice] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [payments, setPayments] = useState([]);
     const [paymentSummary, setPaymentSummary] = useState(null);
-    
     const [paymentProofs, setPaymentProofs] = useState([]);
-    const [proofLoading, setProofLoading] = useState(false);
-    const [proofProcessing, setProofProcessing] = useState(null);
-
-    const refreshData = async () => {
-    try {
-        const [invRes, payRes, proofRes] = await Promise.allSettled([
-            getInvoice(id),
-            getInvoicePayments(id),
-            getInvoicePaymentProofs(id),
-        ]);
-
-        if (invRes.status === "fulfilled") {
-            const data = invRes.value;
-            setInvoice(data?.invoice ?? data ?? null);
-        }
-
-        if (payRes.status === "fulfilled") {
-            const pData = payRes.value;
-            if (pData?.data) setPayments(pData.data);
-            if (pData?.summary) setPaymentSummary(pData.summary);
-        }
-
-        if (proofRes.status === "fulfilled") {
-            setPaymentProofs(proofRes.value?.data ?? []);
-        } else {
-            console.error(
-                "Gagal mengambil bukti pembayaran:",
-                proofRes.reason
-            );
-        }
-    } catch (err) {
-        console.warn("Failed to refresh data:", err);
-    }
-};
 
     const [companyProfile, setCompanyProfile] = useState(null);
     const [signatureBlobUrl, setSignatureBlobUrl] = useState(null);
+
+    const [confirmSendOpen, setConfirmSendOpen] = useState(false);
+    const [gmailStatus, setGmailStatus] = useState({
+        loading: false,
+        connected: false,
+        email: null,
+        error: "",
+    });
+
+    const [sending, setSending] = useState(false);
+    const [downloadingPdf, setDownloadingPdf] = useState(false);
+    const invoicePdfRef = useRef(null);
+
+    const [toast, setToast] = useState({
+        open: false,
+        type: "success",
+        title: "",
+        message: "",
+    });
+
+    const refreshData = async () => {
+        try {
+            const [invRes, payRes, proofRes] = await Promise.allSettled([
+                getInvoice(id),
+                getInvoicePayments(id),
+                getInvoicePaymentProofs(id),
+            ]);
+
+            if (invRes.status === "fulfilled") {
+                const data = invRes.value;
+                setInvoice(data?.invoice ?? data ?? null);
+            }
+
+            if (payRes.status === "fulfilled") {
+                const pData = payRes.value;
+                if (pData?.data) setPayments(pData.data);
+                if (pData?.summary) setPaymentSummary(pData.summary);
+            }
+
+            if (proofRes.status === "fulfilled") {
+                setPaymentProofs(proofRes.value?.data ?? []);
+            } else {
+                console.error("Gagal mengambil bukti pembayaran:", proofRes.reason);
+            }
+        } catch (err) {
+            console.warn("Failed to refresh data:", err);
+        }
+    };
 
     useEffect(() => {
         let isMounted = true;
@@ -108,12 +124,9 @@ export default function InvoiceDetail() {
             isMounted = false;
             if (createdBlobUrl) {
                 URL.revokeObjectURL(createdBlobUrl);
-            };
+            }
         };
     }, []);
-
-    const [confirmSendOpen, setConfirmSendOpen] = useState(false);
-    const [gmailStatus, setGmailStatus] = useState({ loading: false, connected: false, email: null, error: "" });
 
     const handleOpenSendModal = () => {
         setGmailStatus({ loading: true, connected: false, email: null, error: "" });
@@ -153,17 +166,6 @@ export default function InvoiceDetail() {
             active = false;
         };
     }, [confirmSendOpen]);
-
-    const [sending, setSending] = useState(false);
-    const [downloadingPdf, setDownloadingPdf] = useState(false);
-    const invoicePdfRef = useRef(null);
-
-    const [toast, setToast] = useState({
-        open: false,
-        type: "success",
-        title: "",
-        message: "",
-    });
 
     const emailLogs = useMemo(() => {
         const logs = invoice?.email_logs || invoice?.emailLogs || [];
@@ -237,12 +239,21 @@ export default function InvoiceDetail() {
 
         try {
             setSending(true);
-            if (!invoicePdfRef.current) throw new Error("Preview invoice belum siap untuk dijadikan PDF.");
-            const pdfBlob = await generateInvoicePdfBlob(invoicePdfRef.current, invoice.invoice_number);
+            if (!invoicePdfRef.current) {
+                throw new Error("Preview invoice belum siap untuk dijadikan PDF.");
+            }
+            const pdfBlob = await generateInvoicePdfBlob(
+                invoicePdfRef.current,
+                invoice.invoice_number
+            );
             if (!(pdfBlob instanceof Blob) || pdfBlob.size < 8 || pdfBlob.size > 10 * 1024 * 1024) {
                 throw new Error("PDF tidak valid atau melebihi batas 10 MB.");
             }
-            const response = await sendInvoiceViaGmail(invoice.id, pdfBlob, invoice.invoice_number);
+            const response = await sendInvoiceViaGmail(
+                invoice.id,
+                pdfBlob,
+                invoice.invoice_number
+            );
 
             setConfirmSendOpen(false);
             setToast({
@@ -264,8 +275,7 @@ export default function InvoiceDetail() {
                 "Gagal mengirim email invoice. Silakan coba lagi nanti.";
 
             if (status === 401) {
-                errorMessage =
-                    "Sesi login Anda telah berakhir. Silakan login kembali.";
+                errorMessage = "Sesi login Anda telah berakhir. Silakan login kembali.";
             } else if (status === 403 || status === 404) {
                 errorMessage =
                     "Invoice tidak ditemukan atau Anda tidak memiliki izin akses.";
@@ -274,7 +284,9 @@ export default function InvoiceDetail() {
                     backendMessage ||
                     "Data customer atau status invoice tidak valid untuk pengiriman email.";
             } else if (status === 409 || status === 413 || status === 502 || status === 500) {
-                errorMessage = backendMessage || "Pengiriman Gmail gagal. Periksa koneksi Gmail dan coba lagi.";
+                errorMessage =
+                    backendMessage ||
+                    "Pengiriman Gmail gagal. Periksa koneksi Gmail dan coba lagi.";
             } else if (err?.message && !err?.response) {
                 errorMessage = err.message;
             } else if (!err?.response) {
@@ -293,105 +305,72 @@ export default function InvoiceDetail() {
         }
     }
 
+    useEffect(() => {
+        let isMounted = true;
 
+        async function fetchInitialData() {
+            try {
+                const [invRes, payRes, proofRes] = await Promise.allSettled([
+                    getInvoice(id),
+                    getInvoicePayments(id),
+                    getInvoicePaymentProofs(id),
+                ]);
 
+                if (!isMounted) return;
 
-useEffect(() => {
-    let isMounted = true;
-
-    async function fetchInitialData() {
-        try {
-            const [invRes, payRes, proofRes] = await Promise.allSettled([
-                getInvoice(id),
-                getInvoicePayments(id),
-                getInvoicePaymentProofs(id),
-            ]);
-
-            if (!isMounted) return;
-
-            // 1. Detail invoice
-            if (invRes.status === "fulfilled") {
-                const data = invRes.value;
-                const inv = data?.invoice ?? data ?? null;
-
-                setInvoice(inv);
-
-                if (inv?.payments) {
-                    setPayments(inv.payments);
-                }
-            } else {
-                setError(
-                    invRes.reason?.response?.data?.message ||
-                    "Failed to load invoice."
-                );
-            }
-
-            // 2. Riwayat pembayaran
-            if (payRes.status === "fulfilled") {
-                const pData = payRes.value;
-
-                if (pData?.data) {
-                    setPayments(pData.data);
+                if (invRes.status === "fulfilled") {
+                    const data = invRes.value;
+                    const inv = data?.invoice ?? data ?? null;
+                    setInvoice(inv);
+                    if (inv?.payments) {
+                        setPayments(inv.payments);
+                    }
+                } else {
+                    setError(
+                        invRes.reason?.response?.data?.message ||
+                            "Failed to load invoice."
+                    );
                 }
 
-                if (pData?.summary) {
-                    setPaymentSummary(pData.summary);
+                if (payRes.status === "fulfilled") {
+                    const pData = payRes.value;
+                    if (pData?.data) setPayments(pData.data);
+                    if (pData?.summary) setPaymentSummary(pData.summary);
+                } else {
+                    console.error("Gagal mengambil riwayat pembayaran:", payRes.reason);
                 }
-            } else {
-                console.error(
-                    "Gagal mengambil riwayat pembayaran:",
-                    payRes.reason
-                );
-            }
 
-            // 3. Bukti transfer customer
-            if (proofRes.status === "fulfilled") {
-                const response = proofRes.value;
-
-                const proofs = Array.isArray(response?.data)
-                    ? response.data
-                    : Array.isArray(response)
-                    ? response
-                    : [];
-
-                setPaymentProofs(proofs);
-
-                console.log(
-                    "Bukti transfer berhasil dimuat:",
-                    proofs
-                );
-            } else {
-                setPaymentProofs([]);
-
-                console.error(
-                    "Gagal mengambil bukti transfer:",
-                    proofRes.reason
-                );
-            }
-
-        } catch (err) {
-            if (isMounted) {
-                setError(
-                    err?.response?.data?.message ||
-                    "Failed to load invoice."
-                );
-            }
-        } finally {
-            if (isMounted) {
-                setLoading(false);
+                if (proofRes.status === "fulfilled") {
+                    const response = proofRes.value;
+                    const proofs = Array.isArray(response?.data)
+                        ? response.data
+                        : Array.isArray(response)
+                        ? response
+                        : [];
+                    setPaymentProofs(proofs);
+                } else {
+                    setPaymentProofs([]);
+                    console.error("Gagal mengambil bukti transfer:", proofRes.reason);
+                }
+            } catch (err) {
+                if (isMounted) {
+                    setError(
+                        err?.response?.data?.message || "Failed to load invoice."
+                    );
+                }
+            } finally {
+                if (isMounted) {
+                    setLoading(false);
+                }
             }
         }
-    }
 
-    fetchInitialData();
+        fetchInitialData();
 
-    return () => {
-        isMounted = false;
-    };
-}, [id]);
-
-
-
+        return () => {
+            isMounted = false;
+        };
+    }, [id]);
 
     const saved = useMemo(() => {
         let templateConfig = invoice?.template_config;
@@ -406,17 +385,17 @@ useEffect(() => {
     }, [invoice]);
 
     const template = useMemo(() => {
-    const templateIdentifier =
-        saved.template_id ||
-        invoice?.template_id ||
-        saved.template_type ||
-        saved.template_name ||
-        invoice?.template_type ||
-        invoice?.template_name ||
-        1;
+        const templateIdentifier =
+            saved.template_id ||
+            invoice?.template_id ||
+            saved.template_type ||
+            saved.template_name ||
+            invoice?.template_type ||
+            invoice?.template_name ||
+            1;
 
-    return findTemplate(templateIdentifier);
-}, [saved, invoice]);
+        return findTemplate(templateIdentifier);
+    }, [saved, invoice]);
 
     const snapshot = useMemo(() => {
         if (!invoice?.company_snapshot) return {};
@@ -434,17 +413,19 @@ useEffect(() => {
         const companySource = {
             ...(companyProfile || {}),
             ...(snapshot || {}),
-            signature_url: signatureBlobUrl || snapshot.signature_url || companyProfile?.signature_url,
-            signature: signatureBlobUrl || snapshot.signature_url || companyProfile?.signature_url,
+            signature_url:
+                signatureBlobUrl ||
+                snapshot.signature_url ||
+                companyProfile?.signature_url,
+            signature:
+                signatureBlobUrl ||
+                snapshot.signature_url ||
+                companyProfile?.signature_url,
             logo_url: snapshot.logo_url || companyProfile?.logo_url,
             logo: snapshot.logo_url || companyProfile?.logo_url,
         };
 
-        const base = buildTemplateConfig(
-            template,
-            saved,
-            companySource
-        );
+        const base = buildTemplateConfig(template, saved, companySource);
 
         const resolvedSignature = resolveSignatureUrl(
             saved.signature_url,
@@ -478,142 +459,102 @@ useEffect(() => {
                 saved.invoice_number ||
                 base.invoice_number,
             issue_date:
-                invoice?.issue_date ||
-                saved.issue_date ||
-                base.issue_date,
+                invoice?.issue_date || saved.issue_date || base.issue_date,
             due_date:
-                invoice?.due_date ||
-                saved.due_date ||
-                base.due_date,
+                invoice?.due_date || saved.due_date || base.due_date,
         };
     }, [template, saved, snapshot, companyProfile, signatureBlobUrl, invoice]);
 
-
-
     if (loading) {
-
         return <InvoiceDetailLoading />;
-
     }
-
-
 
     if (error || !invoice) {
-
         return (
-
-            <div className="space-y-6">
-
+            <div className="invoice-detail-page space-y-6">
                 <button
-
                     type="button"
-
                     onClick={() => navigate("/invoices")}
-
-                    className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-slate-900"
-
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--app-text-secondary)] transition hover:text-[var(--app-text)]"
                 >
-
                     <ArrowLeftIcon />
-
                     Back to Invoices
-
                 </button>
 
-
-
-                <div className="rounded-2xl border border-red-200 bg-white p-10 text-center">
-
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-500">
-
+                <div className="rounded-3xl border border-rose-500/25 bg-[var(--app-surface)] p-10 text-center shadow-xs">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
                         <AlertIcon />
-
                     </div>
 
-
-
-                    <h2 className="mt-4 text-lg font-bold text-slate-900">
-
+                    <h2 className="mt-4 text-lg font-bold text-[var(--app-text)]">
                         Invoice not found
-
                     </h2>
 
-
-
-                    <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
-
+                    <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[var(--app-text-secondary)] sm:text-sm">
                         {error ||
-
                             "The invoice you're looking for could not be found."}
-
                     </p>
 
-
-
                     <button
-
                         type="button"
-
                         onClick={() => navigate("/invoices")}
-
-                        className="mt-6 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
-
+                        className="mt-6 rounded-xl bg-[var(--app-effective-accent)] px-5 py-2.5 text-xs font-semibold text-[var(--app-accent-contrast)] transition hover:opacity-95"
                     >
-
                         Back to Invoices
-
                     </button>
-
                 </div>
-
             </div>
-
         );
-
     }
-
-
 
     const items = invoice.items ?? [];
 
-
-
     const subtotal = items.reduce(
-
         (total, item) =>
-
             total +
-
             Number(item.quantity || 0) *
-
-                Number(
-
-                    item.unit_price ??
-
-                        item.price ??
-
-                        0
-
-                ),
-
+                Number(item.unit_price ?? item.price ?? 0),
         0
-
     );
 
-
-
     const discount = Number(invoice.discount || 0);
-const tax = Number(invoice.tax || 0);
+    const tax = Number(invoice.tax || 0);
 
-const taxBreakdown = [
-    ...(items || []).flatMap((item, index) =>
-        (item.taxes || []).map((entry, taxIndex) => {
+    const taxBreakdown = [
+        ...(items || []).flatMap((item, index) =>
+            (item.taxes || []).map((entry, taxIndex) => {
+                const calculationType = entry.calculation_type;
+                const priceMode = entry.price_mode || "exclusive";
+                const taxAmount = Number(entry.tax_amount || 0);
+
+                return {
+                    id: `item-${item.id || index}-${taxIndex}`,
+                    name: entry.name || entry.code || "Pajak",
+                    rate: Number(entry.rate || 0),
+                    calculationType,
+                    priceMode,
+                    taxAmount,
+                    adjustment:
+                        calculationType === "withholding"
+                            ? -taxAmount
+                            : priceMode === "exclusive"
+                            ? taxAmount
+                            : 0,
+                    scope:
+                        item.product_name ||
+                        item.product?.name ||
+                        item.description ||
+                        `Item ${index + 1}`,
+                };
+            })
+        ),
+        ...(invoice.taxes || []).map((entry, index) => {
             const calculationType = entry.calculation_type;
             const priceMode = entry.price_mode || "exclusive";
             const taxAmount = Number(entry.tax_amount || 0);
 
             return {
-                id: `item-${item.id || index}-${taxIndex}`,
+                id: `invoice-${entry.id || index}`,
                 name: entry.name || entry.code || "Pajak",
                 rate: Number(entry.rate || 0),
                 calculationType,
@@ -623,60 +564,22 @@ const taxBreakdown = [
                     calculationType === "withholding"
                         ? -taxAmount
                         : priceMode === "exclusive"
-                          ? taxAmount
-                          : 0,
-                scope:
-                    item.product_name ||
-                    item.product?.name ||
-                    item.description ||
-                    `Item ${index + 1}`,
+                        ? taxAmount
+                        : 0,
+                scope: "Invoice",
             };
-        })
-    ),
-    ...(invoice.taxes || []).map((entry, index) => {
-        const calculationType = entry.calculation_type;
-        const priceMode = entry.price_mode || "exclusive";
-        const taxAmount = Number(entry.tax_amount || 0);
+        }),
+    ];
 
-        return {
-            id: `invoice-${entry.id || index}`,
-            name: entry.name || entry.code || "Pajak",
-            rate: Number(entry.rate || 0),
-            calculationType,
-            priceMode,
-            taxAmount,
-            adjustment:
-                calculationType === "withholding"
-                    ? -taxAmount
-                    : priceMode === "exclusive"
-                      ? taxAmount
-                      : 0,
-            scope: "Invoice",
-        };
-    }),
-];
-
-const taxAdjustment =
-    taxBreakdown.length > 0
-        ? taxBreakdown.reduce(
-              (sum, entry) => sum + entry.adjustment,
-              0
-          )
-        : tax;
-
-
+    const taxAdjustment =
+        taxBreakdown.length > 0
+            ? taxBreakdown.reduce((sum, entry) => sum + entry.adjustment, 0)
+            : tax;
 
     const calculatedTotal =
-
-        invoice.total !== undefined &&
-
-        invoice.total !== null
-
+        invoice.total !== undefined && invoice.total !== null
             ? Number(invoice.total)
-
             : subtotal - discount + tax;
-
-
 
     const currency = invoice.currency || "IDR";
 
@@ -705,470 +608,365 @@ const taxAdjustment =
         return Math.max(0, calculatedTotal - amountPaid);
     })();
 
-    
+    const pendingProofCount = paymentProofs.filter(
+        (proof) => proof.status === "pending_review"
+    ).length;
+
+    const resolvedPaymentStatus =
+        paymentSummary?.payment_status ||
+        invoice.payment_status ||
+        (balanceDue <= 0 ? "paid" : amountPaid > 0 ? "partially_paid" : "unpaid");
+
     return (
+        <main className="invoice-detail-page space-y-6">
+            {/* HERO HEADER — SELARAS DENGAN DASHBOARD & CUSTOMERS */}
+            <section className="invoices-hero-banner rounded-3xl border border-[var(--app-border)] px-6 py-6 sm:px-7 sm:py-7">
+                <button
+                    type="button"
+                    onClick={() => navigate("/invoices")}
+                    className="mb-3 inline-flex items-center gap-2 text-xs font-semibold text-[var(--app-text-secondary)] transition hover:text-[var(--app-text)]"
+                >
+                    <ArrowLeftIcon />
+                    Back to Invoices
+                </button>
 
-        <div className="space-y-6">
+                <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+                    <div className="max-w-2xl">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--app-effective-accent)]">
+                            INVOICE DETAIL
+                        </p>
 
-            {/* Header */}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+                            <h1 className="text-2xl font-bold tracking-tight text-[var(--app-text)] sm:text-[28px]">
+                                {invoice.invoice_number || "Invoice"}
+                            </h1>
 
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                            <StatusBadge status={invoice.status} />
+                            <PaymentStatusBadge status={resolvedPaymentStatus} />
+                        </div>
 
-                <div>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[var(--app-text-secondary)] sm:text-[13px]">
+                            {invoice.customer?.name || "No customer"} • Due{" "}
+                            {formatDate(invoice.due_date)} •{" "}
+                            {balanceDue <= 0
+                                ? "Lunas"
+                                : `Sisa ${formatCurrency(balanceDue, currency)}`}
+                        </p>
 
-                    <button
+                        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                            <button
+                                type="button"
+                                onClick={handleOpenSendModal}
+                                disabled={invoice.status === "cancelled" || sending}
+                                title={
+                                    invoice.status === "cancelled"
+                                        ? "Invoice yang dibatalkan tidak dapat dikirim"
+                                        : "Kirim invoice ini ke email customer"
+                                }
+                                className={`inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition ${
+                                    invoice.status === "cancelled"
+                                        ? "cursor-not-allowed bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] opacity-60"
+                                        : sending
+                                        ? "cursor-wait bg-[var(--app-effective-accent)] text-[var(--app-accent-contrast)] opacity-80"
+                                        : "bg-[var(--app-effective-accent)] text-[var(--app-accent-contrast)] shadow-xs hover:opacity-95 active:scale-[0.98]"
+                                }`}
+                            >
+                                {sending ? (
+                                    <>
+                                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                                        <span>Mengirim...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <SendIcon className="h-4 w-4" />
+                                        <span>
+                                            {invoice.status === "draft"
+                                                ? "Send Invoice"
+                                                : "Resend Invoice"}
+                                        </span>
+                                    </>
+                                )}
+                            </button>
 
-                        type="button"
+                            <button
+                                type="button"
+                                onClick={handleDownloadPdf}
+                                disabled={downloadingPdf || loading || !invoice}
+                                title="Unduh invoice ini dalam format dokumen PDF"
+                                className={`inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-4 text-xs font-semibold transition ${
+                                    downloadingPdf
+                                        ? "cursor-wait text-[var(--app-text-secondary)] opacity-75"
+                                        : "text-[var(--app-text)] hover:bg-[var(--app-hover)] active:scale-[0.98]"
+                                }`}
+                            >
+                                {downloadingPdf ? (
+                                    <>
+                                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--app-border)] border-t-[var(--app-effective-accent)]" />
+                                        <span>Mendownload...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <DownloadIcon />
+                                        <span>Download PDF</span>
+                                    </>
+                                )}
+                            </button>
 
-                        onClick={() => navigate("/invoices")}
-
-                        className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-slate-900"
-
-                    >
-
-                        <ArrowLeftIcon />
-
-                        Back to Invoices
-
-                    </button>
-
-
-
-                    <p className="text-sm font-medium text-slate-500">
-
-                        Invoice Detail
-
-                    </p>
-
-
-
-                    <div className="mt-1 flex flex-wrap items-center gap-3">
-
-                        <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-
-                            {invoice.invoice_number ||
-
-                                "Invoice"}
-
-                        </h1>
-
-
-
-                        <StatusBadge
-
-                            status={invoice.status}
-
-                        />
-
-                    </div>
-
-
-
-                    <p className="mt-2 text-sm text-slate-500">
-
-                        Review invoice information and
-
-                        billing details.
-
-                    </p>
-
-                </div>
-
-
-
-                <div className="flex flex-wrap gap-3">                  
-                                                            <Link
-                        to={`/invoices/${invoice.id}/edit`}
-                        title="Edit invoice ini"
-                        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98]"
-                    >
-                        <span>Edit Invoice</span>
-                    </Link>
-
-                    <button
-                        type="button"
-                        onClick={handleDownloadPdf}
-                        disabled={downloadingPdf || loading || !invoice}
-                        title="Unduh invoice ini dalam format dokumen PDF"
-                        className={`inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold transition ${
-                            downloadingPdf
-                                ? "cursor-wait text-slate-400 opacity-80"
-                                : "text-slate-700 shadow-sm hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98]"
-                        }`}
-                    >
-                        {downloadingPdf ? (
-                            <>
-                                <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700" />
-                                <span>Mendownload...</span>
-                            </>
-                        ) : (
-                            <>
-                                <DownloadIcon />
-                                <span>Download PDF</span>
-                            </>
-                        )}
-                    </button>
-
-
-
-                    <button
-                        type="button"
-                        onClick={handleOpenSendModal}
-                        disabled={invoice.status === "cancelled" || sending}
-                        title={
-                            invoice.status === "cancelled"
-                                ? "Invoice yang dibatalkan tidak dapat dikirim"
-                                : "Kirim invoice ini ke email customer"
-                        }
-                        className={`inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition ${
-                            invoice.status === "cancelled"
-                                ? "cursor-not-allowed bg-slate-200 text-slate-400 opacity-60"
-                                : sending
-                                ? "cursor-wait bg-slate-800 text-white opacity-80"
-                                : "bg-slate-900 text-white shadow-sm hover:bg-slate-800 active:scale-[0.98]"
-                        }`}
-                    >
-                        {sending ? (
-                            <>
-                                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                                <span>Mengirim...</span>
-                            </>
-                        ) : (
-                            <>
-                                <SendIcon className="h-4 w-4" />
-                                <span>
-                                    {invoice.status === "draft"
-                                        ? "Send Invoice"
-                                        : "Resend Invoice"}
-                                </span>
-                            </>
-                        )}
-                    </button>
-
-                </div>
-
-            </div>
-
-
-
-            {/* Main */}
-
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-
-                {/* Invoice Preview */}
-
-                <div className="space-y-6">
-                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                        <div ref={invoicePdfRef}>
-                            <InvoicePreview
-                            invoice={invoice}
-                            config={config}
-                            items={items}
-                            subtotal={subtotal}
-                            discount={discount}
-                            tax={taxAdjustment}
-                            total={calculatedTotal}
-                            taxBreakdown={taxBreakdown}
-                            companyProfile={companyProfile}
-                            signatureBlobUrl={signatureBlobUrl}
-                        />
+                            <Link
+                                to={`/invoices/${invoice.id}/edit`}
+                                title="Edit invoice ini"
+                                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-4 text-xs font-semibold text-[var(--app-text)] transition hover:bg-[var(--app-hover)] active:scale-[0.98]"
+                            >
+                                <EditIcon />
+                                <span>Edit Invoice</span>
+                            </Link>
                         </div>
                     </div>
 
-                    <PaymentHistorySection
+                    {/* VISUAL RINGKAS DI KANAN — MIRIP CUSTOMERS/INVOICES */}
+                    <div className="invoices-hero-visual hidden shrink-0 lg:flex">
+                        <div className="invoices-doc-preview w-56 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4 shadow-sm">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-effective-accent)]">
+                                TOTAL BILLING
+                            </p>
+                            <p className="mt-1.5 truncate text-lg font-bold text-[var(--app-text)] tabular-nums">
+                                {formatCurrency(calculatedTotal, currency)}
+                            </p>
+                            <div className="mt-3 space-y-1.5 border-t border-[var(--app-border)] pt-2.5 text-[11px]">
+                                <div className="flex items-center justify-between text-[var(--app-text-secondary)]">
+                                    <span>Paid</span>
+                                    <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                        {formatCurrency(amountPaid, currency)}
+                                    </span>
+                                </div>
+                                <div className="flex items-center justify-between text-[var(--app-text-secondary)]">
+                                    <span>Remaining</span>
+                                    <span className="font-semibold text-[var(--app-text)] tabular-nums">
+                                        {balanceDue <= 0
+                                            ? "Lunas"
+                                            : formatCurrency(balanceDue, currency)}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* TATA LETAK UTAMA: DOKUMEN DI KIRI, RINGKASAN & INFO DI KANAN */}
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="space-y-6">
+                    {/* PREVIEW DOKUMEN INVOICE */}
+                    <div className="overflow-hidden rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] shadow-xs">
+                        <div ref={invoicePdfRef}>
+                            <InvoicePreview
+                                invoice={invoice}
+                                config={config}
+                                items={items}
+                                subtotal={subtotal}
+                                discount={discount}
+                                tax={taxAdjustment}
+                                total={calculatedTotal}
+                                taxBreakdown={taxBreakdown}
+                                companyProfile={companyProfile}
+                                signatureBlobUrl={signatureBlobUrl}
+                            />
+                        </div>
+                    </div>
+
+                    {/* PEMBAYARAN & BUKTI TRANSFER (TANPA BUBBLE BERLEBIH) */}
+                    <PaymentSection
+                        invoiceId={id}
                         payments={payments}
+                        proofs={paymentProofs}
+                        pendingProofCount={pendingProofCount}
                         calculatedTotal={calculatedTotal}
                         amountPaid={amountPaid}
                         balanceDue={balanceDue}
                         currency={currency}
-                                            />
-                    <PaymentProofReviewSection
-                        invoiceId={id}
-                        proofs={paymentProofs}
                         onRefresh={refreshData}
                     />
-
                 </div>
 
-
-
-                {/* Sidebar */}
-
-                <div className="space-y-4">
-
-                    <DetailCard title="Invoice Information">
-
-                        <DetailItem
-                            label="Due Date"
-                            value={formatDate(
-                                invoice.due_date
-                            )}
-                        />
-
-                        <DetailItem
-                            label="Payment Reminder"
-                            value={
-                                (invoice.auto_reminder ?? true) ? (
-                                    <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                        Aktif (ON)
-                                    </span>
-                                ) : (
-                                    <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                                        <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-                                        Nonaktif (OFF)
-                                    </span>
-                                )
-                            }
-                        />
-
-
-
-                        <DetailItem
-
-                            label="Currency"
-
-                            value={currency}
-
-                        />
-
-
-
-                        <DetailItem
-                            label="Document Status"
-                            value={
-                                <StatusBadge
-                                    status={invoice.status}
-                                />
-                            }
-                        />
-
-                        <DetailItem
-                            label="Payment Status"
-                            value={
-                                <PaymentStatusBadge
-                                    status={
-                                        paymentSummary?.payment_status ||
-                                        invoice.payment_status ||
-                                        (balanceDue <= 0 ? "paid" : amountPaid > 0 ? "partially_paid" : "unpaid")
-                                    }
-                                />
-                            }
-                        />
-
-                        <DetailItem
-                            label="Total Tagihan"
-                            value={formatCurrency(calculatedTotal, currency)}
-                        />
-
-                        <DetailItem
-                            label="Total Dibayar"
-                            value={formatCurrency(amountPaid, currency)}
-                        />
-
-                        <DetailItem
-                            label="Sisa Tagihan"
-                            value={formatCurrency(balanceDue, currency)}
-                        />
-
-                        {latestSentLog && (
-                            <DetailItem
-                                label="Last Sent"
-                                value={formatDateTime(
-                                    latestSentLog.sent_at ||
-                                        latestSentLog.attempted_at
-                                )}
-                            />
-                        )}
-
-                    </DetailCard>
-
-
-
-                    <DetailCard title="Customer">
-
-                        <div>
-
-                            <p className="text-sm font-bold text-slate-900">
-
-                                {invoice.customer?.name ||
-
-                                    "No customer"}
-
-                            </p>
-
-
-
-                            {invoice.customer?.email && (
-
-                                <p className="mt-1 text-sm text-slate-500">
-
-                                    {
-
-                                        invoice.customer
-
-                                            .email
-
-                                    }
-
-                                </p>
-
-                            )}
-
-
-
-                            {invoice.customer?.phone && (
-
-                                <p className="mt-1 text-sm text-slate-500">
-
-                                    {
-
-                                        invoice.customer
-
-                                            .phone
-
-                                    }
-
-                                </p>
-
-                            )}
-
-
-
-                            {invoice.customer?.address && (
-
-                                <p className="mt-3 text-sm leading-5 text-slate-500">
-
-                                    {
-
-                                        invoice.customer
-
-                                            .address
-
-                                    }
-
-                                </p>
-
-                            )}
-
-                        </div>
-
-                    </DetailCard>
-
-
-
-                    <DetailCard title="Template">
-
-                        <div className="flex items-center gap-3">
-
-                            {config.logo_url ? (
-
-                                <img
-
-                                    src={config.logo_url}
-
-                                    alt="Business logo"
-
-                                    className="h-11 w-11 rounded-xl border border-slate-200 object-contain p-1"
-
-                                />
-
-                            ) : (
-
-                                <div
-
-                                    className="flex h-11 w-11 items-center justify-center rounded-xl text-white"
-
-                                    style={{
-
-                                        backgroundColor:
-
-                                            config.header_color || template?.primary || config.accent_color,
-
-                                    }}
-
-                                >
-
-                                    <InvoiceIcon />
-
-                                </div>
-
-                            )}
-
-
-
-                            <div className="min-w-0">
-
-                                <p className="truncate text-sm font-bold text-slate-900">
-
-                                    {config.template_name || template?.name || "Custom Template"}
-
-                                </p>
-
-
-
-                                <p className="mt-1 text-xs text-slate-400">
-
-                                    {config.business_name}
-
-                                </p>
-
+                {/* PANEL SAMPING: SATU KARTU TERSTRUKTUR PER TOPIK */}
+                <aside className="space-y-5">
+                    <div className="rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs sm:p-6">
+                        <h2 className="text-sm font-bold text-[var(--app-text)]">
+                            Invoice & Payment Summary
+                        </h2>
+
+                        <div className="mt-4 divide-y divide-[var(--app-border)] text-xs">
+                            <div className="flex items-center justify-between py-2.5">
+                                <span className="text-[var(--app-text-secondary)]">
+                                    Total Tagihan
+                                </span>
+                                <span className="font-bold text-[var(--app-text)] tabular-nums">
+                                    {formatCurrency(calculatedTotal, currency)}
+                                </span>
                             </div>
 
+                            <div className="flex items-center justify-between py-2.5">
+                                <span className="text-[var(--app-text-secondary)]">
+                                    Total Dibayar
+                                </span>
+                                <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                    {formatCurrency(amountPaid, currency)}
+                                </span>
+                            </div>
+
+                            <div className="flex items-center justify-between py-2.5">
+                                <span className="text-[var(--app-text-secondary)]">
+                                    Sisa Tagihan
+                                </span>
+                                <span
+                                    className={`font-bold tabular-nums ${
+                                        balanceDue <= 0
+                                            ? "text-emerald-600 dark:text-emerald-400"
+                                            : "text-rose-600 dark:text-rose-400"
+                                    }`}
+                                >
+                                    {balanceDue <= 0
+                                        ? "Lunas"
+                                        : formatCurrency(balanceDue, currency)}
+                                </span>
+                            </div>
+
+                            <div className="flex items-center justify-between py-2.5">
+                                <span className="text-[var(--app-text-secondary)]">
+                                    Due Date
+                                </span>
+                                <span className="font-semibold text-[var(--app-text)]">
+                                    {formatDate(invoice.due_date)}
+                                </span>
+                            </div>
+
+                            <div className="flex items-center justify-between py-2.5">
+                                <span className="text-[var(--app-text-secondary)]">
+                                    Payment Reminder
+                                </span>
+                                <span className="font-semibold text-[var(--app-text)]">
+                                    {(invoice.auto_reminder ?? true)
+                                        ? "Aktif (ON)"
+                                        : "Nonaktif (OFF)"}
+                                </span>
+                            </div>
+
+                            <div className="flex items-center justify-between py-2.5">
+                                <span className="text-[var(--app-text-secondary)]">
+                                    Template
+                                </span>
+                                <span className="max-w-[170px] truncate font-semibold text-[var(--app-text)]">
+                                    {config.template_name ||
+                                        template?.name ||
+                                        "Custom Template"}
+                                </span>
+                            </div>
+
+                            {latestSentLog && (
+                                <div className="flex items-center justify-between gap-2 py-2.5">
+                                    <span className="text-[var(--app-text-secondary)]">
+                                        Last Sent
+                                    </span>
+                                    <span className="text-right font-medium text-[var(--app-text)]">
+                                        {formatDateTime(
+                                            latestSentLog.sent_at ||
+                                                latestSentLog.attempted_at
+                                        )}
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs sm:p-6">
+                        <h2 className="text-sm font-bold text-[var(--app-text)]">
+                            Customer
+                        </h2>
+
+                        <div className="mt-3 space-y-1 text-xs">
+                            <p className="text-sm font-bold text-[var(--app-text)]">
+                                {invoice.customer?.name || "No customer"}
+                            </p>
+                            {invoice.customer?.email && (
+                                <p className="text-[var(--app-text-secondary)]">
+                                    {invoice.customer.email}
+                                </p>
+                            )}
+                            {invoice.customer?.phone && (
+                                <p className="text-[var(--app-text-secondary)]">
+                                    {invoice.customer.phone}
+                                </p>
+                            )}
+                            {invoice.customer?.address && (
+                                <p className="pt-2 leading-relaxed text-[var(--app-text-secondary)]">
+                                    {invoice.customer.address}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+
+                    {(invoice.notes || invoice.terms) && (
+                        <div className="rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs sm:p-6">
+                            <h2 className="text-sm font-bold text-[var(--app-text)]">
+                                Notes & Terms
+                            </h2>
+
+                            <div className="mt-3 space-y-4 text-xs">
+                                {invoice.notes && (
+                                    <div>
+                                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-secondary)]">
+                                            Notes
+                                        </p>
+                                        <p className="mt-1 whitespace-pre-wrap leading-relaxed text-[var(--app-text)]">
+                                            {invoice.notes}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {invoice.terms && (
+                                    <div>
+                                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-secondary)]">
+                                            Terms
+                                        </p>
+                                        <p className="mt-1 whitespace-pre-wrap leading-relaxed text-[var(--app-text)]">
+                                            {invoice.terms}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs sm:p-6">
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 className="text-sm font-bold text-[var(--app-text)]">
+                                Email Delivery History
+                            </h2>
+                            <span className="text-xs font-bold text-[var(--app-effective-accent)] tabular-nums">
+                                {emailLogs.length}
+                            </span>
                         </div>
 
-                    </DetailCard>
-
-
-
-                    {invoice.notes && (
-
-                        <DetailCard title="Notes">
-
-                            <p className="whitespace-pre-wrap text-sm leading-6 text-slate-600">
-
-                                {invoice.notes}
-
-                            </p>
-
-                        </DetailCard>
-
-                    )}
-
-
-
-                    {invoice.terms && (
-                        <DetailCard title="Terms">
-                            <p className="whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                                {invoice.terms}
-                            </p>
-                        </DetailCard>
-                    )}
-
-                    <DetailCard title="Email Delivery History">
                         {emailLogs.length === 0 ? (
-                            <p className="text-xs text-slate-400">
+                            <p className="mt-3 text-xs text-[var(--app-text-secondary)]">
                                 Belum ada riwayat pengiriman email untuk invoice ini.
                             </p>
                         ) : (
-                            <div className="space-y-3">
+                            <div className="mt-4 divide-y divide-[var(--app-border)] text-xs">
                                 {emailLogs.map((log) => (
-                                    <div
-                                        key={log.id}
-                                        className="rounded-xl border border-slate-100 bg-slate-50/75 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/40"
-                                    >
+                                    <div key={log.id} className="py-3 first:pt-0 last:pb-0">
                                         <div className="flex items-center justify-between gap-2">
                                             <span
-                                                className="truncate font-medium text-slate-700 dark:text-slate-300"
+                                                className="truncate font-semibold text-[var(--app-text)]"
                                                 title={log.recipient_email}
                                             >
                                                 {log.recipient_email}
                                             </span>
                                             <span
-                                                className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                                className={`shrink-0 text-[11px] font-bold ${
                                                     log.status === "success"
-                                                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
-                                                        : "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-400"
+                                                        ? "text-emerald-600 dark:text-emerald-400"
+                                                        : "text-rose-600 dark:text-rose-400"
                                                 }`}
                                             >
                                                 {log.status === "success"
@@ -1176,27 +974,22 @@ const taxAdjustment =
                                                     : "Gagal"}
                                             </span>
                                         </div>
-                                        <div className="mt-2 flex flex-col gap-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                            <span>
-                                                Dicoba: {formatDateTime(log.attempted_at)}
-                                            </span>
-                                            {log.sent_at && (
-                                                <span className="text-emerald-600 dark:text-emerald-400">
-                                                    Sukses: {formatDateTime(log.sent_at)}
-                                                </span>
-                                            )}
-                                            {log.error_category && (
-                                                <span className="text-red-500 dark:text-red-400">
-                                                    Info: {log.error_category.replace(/_/g, " ")}
-                                                </span>
-                                            )}
-                                        </div>
+                                        <p className="mt-1 text-[11px] text-[var(--app-text-secondary)]">
+                                            {log.sent_at
+                                                ? `Terkirim: ${formatDateTime(log.sent_at)}`
+                                                : `Dicoba: ${formatDateTime(log.attempted_at)}`}
+                                        </p>
+                                        {log.error_category && (
+                                            <p className="mt-0.5 text-[11px] text-rose-600 dark:text-rose-400">
+                                                {log.error_category.replace(/_/g, " ")}
+                                            </p>
+                                        )}
                                     </div>
                                 ))}
                             </div>
                         )}
-                    </DetailCard>
-                </div>
+                    </div>
+                </aside>
             </div>
 
             <SendInvoiceModal
@@ -1210,7 +1003,6 @@ const taxAdjustment =
                 onConfirm={handleSendInvoice}
             />
 
-
             <ToastNotification
                 open={toast.open}
                 type={toast.type}
@@ -1223,20 +1015,13 @@ const taxAdjustment =
                     }))
                 }
             />
-        </div>
+        </main>
     );
-
 }
 
-
-
-
-
 /* =========================================================
-
    INVOICE PREVIEW
-
-\========================================================= */
+========================================================= */
 
 function InvoicePreview({
     invoice,
@@ -1250,8 +1035,6 @@ function InvoicePreview({
     companyProfile,
     signatureBlobUrl,
 }) {
-    // Gunakan renderer yang sama dengan halaman Create Invoice agar desain
-    // detail identik dengan template yang dipilih dan disimpan saat dibuat.
     const saved = config || {};
     const snapshot =
         (typeof invoice?.company_snapshot === "string"
@@ -1264,7 +1047,6 @@ function InvoicePreview({
               })()
             : invoice?.company_snapshot) || {};
 
-
     const templateIdentifier =
         saved.template_id ??
         invoice?.template_id ??
@@ -1276,21 +1058,22 @@ function InvoicePreview({
 
     const template = findTemplate(templateIdentifier);
 
-
     const companySource = {
         ...(companyProfile || {}),
         ...(snapshot || {}),
-        signature_url: signatureBlobUrl || snapshot.signature_url || companyProfile?.signature_url,
-        signature: signatureBlobUrl || snapshot.signature_url || companyProfile?.signature_url,
+        signature_url:
+            signatureBlobUrl ||
+            snapshot.signature_url ||
+            companyProfile?.signature_url,
+        signature:
+            signatureBlobUrl ||
+            snapshot.signature_url ||
+            companyProfile?.signature_url,
         logo_url: snapshot.logo_url || companyProfile?.logo_url,
         logo: snapshot.logo_url || companyProfile?.logo_url,
     };
 
-    const baseConfig = buildTemplateConfig(
-        template,
-        saved,
-        companySource
-    );
+    const baseConfig = buildTemplateConfig(template, saved, companySource);
 
     const resolvedSignature = resolveSignatureUrl(
         saved.signature_url,
@@ -1308,47 +1091,101 @@ function InvoicePreview({
         template_id: template.id,
         template_name: saved.template_name || template.name,
         template_type: saved.template_type || template.type,
-        invoice_number: invoice?.invoice_number || saved.invoice_number || baseConfig.invoice_number || "Ã¯Â¿Â½",
-        invoice_title: saved.invoice_title || baseConfig.invoice_title || "INVOICE",
-        business_name: saved.business_name || snapshot.company_name || companyProfile?.company_name || baseConfig.business_name || "Your Business",
-        business_address: saved.business_address || snapshot.address || companyProfile?.address || baseConfig.business_address || "",
-        business_phone: saved.business_phone || snapshot.phone || companyProfile?.phone || baseConfig.business_phone || "",
-        business_email: saved.business_email || snapshot.email || companyProfile?.email || baseConfig.business_email || "",
-        business_website: saved.business_website || snapshot.website || companyProfile?.website || baseConfig.business_website || "",
-        bank_name:
-            snapshot.bank_name ||
-            saved.bank_name ||
+        invoice_number:
+            invoice?.invoice_number ||
+            saved.invoice_number ||
+            baseConfig.invoice_number ||
+            "—",
+        invoice_title:
+            saved.invoice_title || baseConfig.invoice_title || "INVOICE",
+        business_name:
+            saved.business_name ||
+            snapshot.company_name ||
+            companyProfile?.company_name ||
+            baseConfig.business_name ||
+            "Your Business",
+        business_address:
+            saved.business_address ||
+            snapshot.address ||
+            companyProfile?.address ||
+            baseConfig.business_address ||
             "",
-
+        business_phone:
+            saved.business_phone ||
+            snapshot.phone ||
+            companyProfile?.phone ||
+            baseConfig.business_phone ||
+            "",
+        business_email:
+            saved.business_email ||
+            snapshot.email ||
+            companyProfile?.email ||
+            baseConfig.business_email ||
+            "",
+        business_website:
+            saved.business_website ||
+            snapshot.website ||
+            companyProfile?.website ||
+            baseConfig.business_website ||
+            "",
+        bank_name: snapshot.bank_name || saved.bank_name || "",
         bank_account_name:
-            snapshot.bank_account_name ||
-            saved.bank_account_name ||
-            "",
-
+            snapshot.bank_account_name || saved.bank_account_name || "",
         bank_account_number:
-            snapshot.bank_account_number ||
-            saved.bank_account_number ||
-            "",
+            snapshot.bank_account_number || saved.bank_account_number || "",
         logo_url: resolvedLogo,
         signature_url: resolvedSignature,
-        signature_name: saved.signature_name || snapshot.bank_account_name || companyProfile?.bank_account_name || baseConfig.signature_name || DEFAULT_CONFIG.signature_name,
-        signature_position: saved.signature_position || baseConfig.signature_position || DEFAULT_CONFIG.signature_position,
-        customer_name: invoice?.customer?.company_name || invoice?.customer?.name || saved.customer_name || baseConfig.customer_name || "Ã¢â‚¬â€",
-        customer_address: invoice?.customer?.address || saved.customer_address || baseConfig.customer_address || "",
-        customer_email: invoice?.customer?.email || saved.customer_email || baseConfig.customer_email || "",
-        issue_date: invoice?.issue_date || saved.issue_date || baseConfig.issue_date || "",
-        due_date: invoice?.due_date || saved.due_date || baseConfig.due_date || "",
-        footer_text: saved.footer_text ?? companyProfile?.invoice_footer ?? baseConfig.footer_text ?? DEFAULT_CONFIG.footer_text,
-
+        signature_name:
+            saved.signature_name ||
+            snapshot.bank_account_name ||
+            companyProfile?.bank_account_name ||
+            baseConfig.signature_name ||
+            DEFAULT_CONFIG.signature_name,
+        signature_position:
+            saved.signature_position ||
+            baseConfig.signature_position ||
+            DEFAULT_CONFIG.signature_position,
+        customer_name:
+            invoice?.customer?.company_name ||
+            invoice?.customer?.name ||
+            saved.customer_name ||
+            baseConfig.customer_name ||
+            "—",
+        customer_address:
+            invoice?.customer?.address ||
+            saved.customer_address ||
+            baseConfig.customer_address ||
+            "",
+        customer_email:
+            invoice?.customer?.email ||
+            saved.customer_email ||
+            baseConfig.customer_email ||
+            "",
+        issue_date:
+            invoice?.issue_date || saved.issue_date || baseConfig.issue_date || "",
+        due_date:
+            invoice?.due_date || saved.due_date || baseConfig.due_date || "",
+        footer_text:
+            saved.footer_text ??
+            companyProfile?.invoice_footer ??
+            baseConfig.footer_text ??
+            DEFAULT_CONFIG.footer_text,
     };
 
-        const renderItems = (items || []).map((item) => ({
+    const renderItems = (items || []).map((item) => ({
         ...item,
-        name: item.product_name || item.product?.name || item.name || item.description || "Item",
+        name:
+            item.product_name ||
+            item.product?.name ||
+            item.name ||
+            item.description ||
+            "Item",
         description: item.description || "",
         quantity: Number(item.quantity || 0),
         price: Number(item.unit_price ?? item.price ?? 0),
-        amount: Number(item.quantity || 0) * Number(item.unit_price ?? item.price ?? 0),
+        amount:
+            Number(item.quantity || 0) *
+            Number(item.unit_price ?? item.price ?? 0),
     }));
 
     const renderCustomer = invoice?.customer || {
@@ -1361,7 +1198,12 @@ function InvoicePreview({
     return (
         <section
             className="invoice-detail-template-isolated"
-            style={{ colorScheme: "light", isolation: "isolate", background: "#ffffff", color: renderConfig.text_color || "#26364D" }}
+            style={{
+                colorScheme: "light",
+                isolation: "isolate",
+                background: "#ffffff",
+                color: renderConfig.text_color || "#26364D",
+            }}
         >
             <style>{`
                 .invoice-detail-template-isolated { color-scheme: light !important; background: #fff !important; }
@@ -1374,212 +1216,39 @@ function InvoicePreview({
                 }
             `}</style>
             <InvoiceTemplatePreview
-    template={template}
-    config={renderConfig}
-    items={renderItems}
-    customer={renderCustomer}
-    subtotal={subtotal}
-    discount={discount}
-    tax={tax}
-    total={total}
-    taxBreakdown={taxBreakdown}
-/>
+                template={template}
+                config={renderConfig}
+                items={renderItems}
+                customer={renderCustomer}
+                subtotal={subtotal}
+                discount={discount}
+                tax={tax}
+                total={total}
+                taxBreakdown={taxBreakdown}
+            />
         </section>
     );
 }
 
-
 /* =========================================================
+   PAYMENT & PROOF SECTION (TABS BERSIH, TANPA BUBBLE BERLEBIH)
+========================================================= */
 
-   COMPONENTS
-
-\========================================================= */
-
-
-
-function DetailCard({ title, children }) {
-
-    return (
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-
-            <h3 className="text-sm font-bold text-slate-900">
-
-                {title}
-
-            </h3>
-
-
-
-            <div className="mt-4 space-y-4">
-
-                {children}
-
-            </div>
-
-        </div>
-
-    );
-
-}
-
-
-
-function DetailItem({ label, value }) {
-
-    return (
-
-        <div>
-
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-
-                {label}
-
-            </p>
-
-
-
-            <div className="mt-1 text-sm font-semibold text-slate-700">
-
-                {value}
-
-            </div>
-
-        </div>
-
-    );
-
-}
-
-
-
-function StatusBadge({ status }) {
-
-    const normalizedStatus =
-
-        status?.toLowerCase() || "draft";
-
-
-
-    const styles = {
-
-        paid: "bg-emerald-50 text-emerald-700",
-
-        sent: "bg-blue-50 text-blue-700",
-
-        draft: "bg-slate-100 text-slate-600",
-
-        overdue: "bg-red-50 text-red-700",
-
-        cancelled: "bg-slate-100 text-slate-500",
-
-    };
-
-
-
-    const labels = {
-
-        paid: "Paid",
-
-        sent: "Sent",
-
-        draft: "Draft",
-
-        overdue: "Overdue",
-
-        cancelled: "Cancelled",
-
-    };
-
-
-
-    return (
-
-        <span
-
-            className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold ${
-
-                styles[normalizedStatus] ||
-
-                styles.draft
-
-            }`}
-
-        >
-
-            {labels[normalizedStatus] ||
-
-                normalizedStatus}
-
-        </span>
-
-    );
-
-}
-
-
-
-
-
-/* =========================================================
-
-   LOADING
-
-\========================================================= */
-
-
-
-
-
-/* =========================================================
-
-   PAYMENT COMPONENTS
-
-\========================================================= */
-
-
-
-function CreditCardIcon({ className = "w-4 h-4" }) {
-    return (
-        <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={className}
-        >
-            <rect width="20" height="14" x="2" y="5" rx="2" />
-            <path d="M2 10h20" />
-        </svg>
-    );
-}
-
-
-
-function PaymentStatusBadge({ status }) {
-    const s = (status || "unpaid").toLowerCase();
-    const map = {
-        paid: { label: "Lunas", cls: "bg-emerald-50 text-emerald-700" },
-        partially_paid: { label: "Sebagian", cls: "bg-amber-50 text-amber-700" },
-        unpaid: { label: "Belum Dibayar", cls: "bg-red-50 text-red-600" },
-    };
-    const { label, cls } = map[s] || map.unpaid;
-    return (
-        <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold ${cls}`}>
-            {label}
-        </span>
-    );
-}
-
-
-function PaymentProofReviewSection({
+function PaymentSection({
     invoiceId,
+    payments = [],
     proofs = [],
+    pendingProofCount = 0,
+    calculatedTotal,
+    amountPaid,
+    balanceDue,
+    currency,
     onRefresh,
 }) {
+    const [activeTab, setActiveTab] = useState(
+        pendingProofCount > 0 ? "proofs" : "history"
+    );
+
     const [processing, setProcessing] = useState(null);
     const [preview, setPreview] = useState(null);
     const [previewLoading, setPreviewLoading] = useState(false);
@@ -1587,64 +1256,50 @@ function PaymentProofReviewSection({
     const [reason, setReason] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
-
     const [confirmApprove, setConfirmApprove] = useState(null);
 
-    const pendingProofs = proofs.filter(
-        (proof) => proof.status === "pending_review"
-    );
+    const fmt = (v) => formatCurrency(v, currency);
+    const isPaid = balanceDue <= 0;
 
-   const handlePreview = async (proof) => {
-    setPreviewLoading(true);
-    setError("");
+    const handlePreview = async (proof) => {
+        setPreviewLoading(true);
+        setError("");
 
-    try {
-        const originalBlob = await getInvoicePaymentProofFile(
-            invoiceId,
-            proof.id
-        );
+        try {
+            const originalBlob = await getInvoicePaymentProofFile(
+                invoiceId,
+                proof.id
+            );
 
-        const buffer = await originalBlob.arrayBuffer();
-        const bytes = new Uint8Array(buffer);
+            const buffer = await originalBlob.arrayBuffer();
+            const bytes = new Uint8Array(buffer);
 
-        // Hapus UTF-8 BOM jika ditemukan di awal file.
-        const hasBOM =
-            bytes.length >= 3 &&
-            bytes[0] === 0xef &&
-            bytes[1] === 0xbb &&
-            bytes[2] === 0xbf;
+            const hasBOM =
+                bytes.length >= 3 &&
+                bytes[0] === 0xef &&
+                bytes[1] === 0xbb &&
+                bytes[2] === 0xbf;
 
-        const cleanBlob = hasBOM
-            ? new Blob(
-                [buffer.slice(3)],
-                { type: originalBlob.type }
-            )
-            : originalBlob;
+            const cleanBlob = hasBOM
+                ? new Blob([buffer.slice(3)], { type: originalBlob.type })
+                : originalBlob;
 
-        console.log("BOM ditemukan:", hasBOM);
-        console.log("Blob type:", cleanBlob.type);
-        console.log("Blob size:", cleanBlob.size);
+            const url = URL.createObjectURL(cleanBlob);
 
-        const url = URL.createObjectURL(cleanBlob);
-
-        setPreview({
-            url,
-            type: cleanBlob.type,
-            id: proof.id,
-        });
-
-    } catch (err) {
-        console.error("Preview error:", err);
-
-        setError(
-            err.response?.data?.message ||
-            "Gagal membuka bukti transfer."
-        );
-    } finally {
-        setPreviewLoading(false);
-    }
-};
-    
+            setPreview({
+                url,
+                type: cleanBlob.type,
+                id: proof.id,
+            });
+        } catch (err) {
+            console.error("Preview error:", err);
+            setError(
+                err.response?.data?.message || "Gagal membuka bukti transfer."
+            );
+        } finally {
+            setPreviewLoading(false);
+        }
+    };
 
     const closePreview = () => {
         if (preview?.url) {
@@ -1654,30 +1309,27 @@ function PaymentProofReviewSection({
     };
 
     const handleApprove = async () => {
-    if (!confirmApprove) return;
+        if (!confirmApprove) return;
 
-    const proof = confirmApprove;
+        const proof = confirmApprove;
+        setProcessing(proof.id);
+        setError("");
+        setSuccess("");
 
-    setProcessing(proof.id);
-    setError("");
-    setSuccess("");
-
-    try {
-        await approvePaymentProof(invoiceId, proof.id);
-
-        setConfirmApprove(null);
-        setSuccess("Bukti transfer berhasil disetujui.");
-
-        await onRefresh();
-    } catch (err) {
-        setError(
-            err.response?.data?.message ||
-            "Gagal menyetujui bukti transfer."
-        );
-    } finally {
-        setProcessing(null);
-    }
-};
+        try {
+            await approvePaymentProof(invoiceId, proof.id);
+            setConfirmApprove(null);
+            setSuccess("Bukti transfer berhasil disetujui.");
+            await onRefresh();
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                    "Gagal menyetujui bukti transfer."
+            );
+        } finally {
+            setProcessing(null);
+        }
+    };
 
     const handleReject = async () => {
         if (!reason.trim()) {
@@ -1690,21 +1342,14 @@ function PaymentProofReviewSection({
         setSuccess("");
 
         try {
-            await rejectPaymentProof(
-                invoiceId,
-                rejecting,
-                reason.trim()
-            );
-
+            await rejectPaymentProof(invoiceId, rejecting, reason.trim());
             setRejecting(null);
             setReason("");
             setSuccess("Bukti transfer berhasil ditolak.");
-
             await onRefresh();
         } catch (err) {
             setError(
-                err.response?.data?.message ||
-                "Gagal menolak bukti transfer."
+                err.response?.data?.message || "Gagal menolak bukti transfer."
             );
         } finally {
             setProcessing(null);
@@ -1712,631 +1357,444 @@ function PaymentProofReviewSection({
     };
 
     return (
-        <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                        Verifikasi Bukti Transfer
-                    </h3>
-                    <p className="mt-1 text-xs text-slate-500">
-                        Periksa bukti pembayaran yang dikirim customer.
-                    </p>
+        <section className="rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--app-border)] pb-4">
+                <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab("history")}
+                        className={`invoices-filter-pill rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                            activeTab === "history"
+                                ? "bg-[var(--app-effective-accent)] text-[var(--app-accent-contrast)]"
+                                : "border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text-secondary)] hover:bg-[var(--app-hover)] hover:text-[var(--app-text)]"
+                        }`}
+                    >
+                        Riwayat Pembayaran ({payments.length})
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab("proofs")}
+                        className={`invoices-filter-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                            activeTab === "proofs"
+                                ? "bg-[var(--app-effective-accent)] text-[var(--app-accent-contrast)]"
+                                : "border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text-secondary)] hover:bg-[var(--app-hover)] hover:text-[var(--app-text)]"
+                        }`}
+                    >
+                        <span>Bukti Transfer ({proofs.length})</span>
+                        {pendingProofCount > 0 && (
+                            <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                                {pendingProofCount}
+                            </span>
+                        )}
+                    </button>
                 </div>
 
-                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
-                    {pendingProofs.length} Menunggu
+                <span
+                    className={`text-xs font-bold tabular-nums ${
+                        isPaid
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-[var(--app-text-secondary)]"
+                    }`}
+                >
+                    {isPaid ? "Lunas" : `Sisa ${fmt(balanceDue)}`}
                 </span>
             </div>
 
-            {error && (
-                <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-                    {error}
-                </div>
-            )}
+            {activeTab === "history" ? (
+                <div className="mt-4 space-y-4">
+                    <div className="grid gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 text-xs sm:grid-cols-3 sm:text-sm">
+                        <div>
+                            <p className="text-[11px] text-[var(--app-text-secondary)]">
+                                Total Tagihan
+                            </p>
+                            <p className="mt-1 font-bold text-[var(--app-text)] tabular-nums">
+                                {fmt(calculatedTotal)}
+                            </p>
+                        </div>
+                        <div>
+                            <p className="text-[11px] text-[var(--app-text-secondary)]">
+                                Total Dibayar
+                            </p>
+                            <p className="mt-1 font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                {fmt(amountPaid)}
+                            </p>
+                        </div>
+                        <div>
+                            <p className="text-[11px] text-[var(--app-text-secondary)]">
+                                Sisa Tagihan
+                            </p>
+                            <p
+                                className={`mt-1 font-bold tabular-nums ${
+                                    isPaid
+                                        ? "text-emerald-600 dark:text-emerald-400"
+                                        : "text-rose-600 dark:text-rose-400"
+                                }`}
+                            >
+                                {isPaid ? "Lunas" : fmt(balanceDue)}
+                            </p>
+                        </div>
+                    </div>
 
-            {success && (
-                <div className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-700">
-                    {success}
-                </div>
-            )}
+                    {payments.length === 0 ? (
+                        <p className="py-6 text-center text-xs text-[var(--app-text-secondary)]">
+                            Belum ada pembayaran tercatat.
+                        </p>
+                    ) : (
+                        <div className="divide-y divide-[var(--app-border)]">
+                            {payments.map((p, idx) => {
+                                const statusLower = (p.status || "").toLowerCase();
+                                const isSuccess = [
+                                    "settlement",
+                                    "capture",
+                                    "paid",
+                                    "success",
+                                ].includes(statusLower);
+                                return (
+                                    <div
+                                        key={p.id ?? idx}
+                                        className="flex items-center justify-between gap-3 py-3 text-xs first:pt-0 last:pb-0"
+                                    >
+                                        <div>
+                                            <p className="font-semibold text-[var(--app-text)]">
+                                                {p.payment_method || "Manual"}
+                                            </p>
+                                            <p className="mt-0.5 text-[11px] text-[var(--app-text-secondary)]">
+                                                {p.paid_at
+                                                    ? new Date(
+                                                          p.paid_at
+                                                      ).toLocaleDateString("id-ID", {
+                                                          day: "numeric",
+                                                          month: "short",
+                                                          year: "numeric",
+                                                      })
+                                                    : p.created_at
+                                                    ? new Date(
+                                                          p.created_at
+                                                      ).toLocaleDateString("id-ID", {
+                                                          day: "numeric",
+                                                          month: "short",
+                                                          year: "numeric",
+                                                      })
+                                                    : "–"}
+                                                {p.notes ? ` • ${p.notes}` : ""}
+                                            </p>
+                                        </div>
 
-            {proofs.length === 0 ? (
-                <div className="mt-5 rounded-xl bg-slate-50 p-6 text-center">
-                    <p className="text-sm font-medium text-slate-600">
-                        Belum ada bukti transfer.
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">
-                        Bukti transfer customer akan muncul di sini.
-                    </p>
+                                        <div className="text-right">
+                                            <p
+                                                className={`font-bold tabular-nums ${
+                                                    isSuccess
+                                                        ? "text-emerald-600 dark:text-emerald-400"
+                                                        : "text-[var(--app-text-secondary)]"
+                                                }`}
+                                            >
+                                                {fmt(p.amount)}
+                                            </p>
+                                            <span
+                                                className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                                    isSuccess
+                                                        ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                                                        : "bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)]"
+                                                }`}
+                                            >
+                                                {p.status || "unknown"}
+                                            </span>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
             ) : (
-                <div className="mt-5 space-y-3">
-                    {proofs.map((proof) => (
-                        <div
-                            key={proof.id}
-                            className="rounded-xl border border-slate-200 p-4"
-                        >
-                            <div className="flex flex-wrap justify-between gap-3">
-                                <div>
-                                    <p className="font-bold text-slate-800">
-                                        {formatCurrency(proof.amount, "IDR")}
-                                    </p>
+                <div className="mt-4 space-y-4">
+                    {error && (
+                        <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 p-3 text-xs font-medium text-rose-700 dark:text-rose-300">
+                            {error}
+                        </div>
+                    )}
 
-                                    <p className="mt-1 text-xs text-slate-500">
-                                        Tanggal transfer: {proof.transfer_date}
-                                    </p>
+                    {success && (
+                        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                            {success}
+                        </div>
+                    )}
 
-                                    <p className="mt-1 text-xs text-slate-500">
-                                        Bukti #{proof.id}
-                                    </p>
+                    {proofs.length === 0 ? (
+                        <p className="py-6 text-center text-xs text-[var(--app-text-secondary)]">
+                            Belum ada bukti transfer yang dikirim customer.
+                        </p>
+                    ) : (
+                        <div className="divide-y divide-[var(--app-border)]">
+                            {proofs.map((proof) => (
+                                <div
+                                    key={proof.id}
+                                    className="py-3.5 first:pt-0 last:pb-0"
+                                >
+                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                        <div>
+                                            <p className="text-sm font-bold text-[var(--app-text)] tabular-nums">
+                                                {fmt(proof.amount)}
+                                            </p>
+                                            <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
+                                                Bukti #{proof.id} • Tanggal transfer:{" "}
+                                                {proof.transfer_date}
+                                            </p>
+                                        </div>
+
+                                        <span
+                                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                                proof.status === "approved"
+                                                    ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                                                    : proof.status === "rejected"
+                                                    ? "bg-rose-500/12 text-rose-700 dark:text-rose-300"
+                                                    : "bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                                            }`}
+                                        >
+                                            {proof.status === "approved"
+                                                ? "Disetujui"
+                                                : proof.status === "rejected"
+                                                ? "Ditolak"
+                                                : "Menunggu Verifikasi"}
+                                        </span>
+                                    </div>
+
+                                    {proof.notes && (
+                                        <p className="mt-2 text-xs text-[var(--app-text-secondary)]">
+                                            Catatan: {proof.notes}
+                                        </p>
+                                    )}
+
+                                    {proof.rejection_reason && (
+                                        <p className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">
+                                            Alasan penolakan: {proof.rejection_reason}
+                                        </p>
+                                    )}
+
+                                    <div className="mt-3 flex flex-wrap gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => handlePreview(proof)}
+                                            disabled={previewLoading}
+                                            className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--app-text)] transition hover:bg-[var(--app-hover)] disabled:opacity-50"
+                                        >
+                                            Lihat Bukti
+                                        </button>
+
+                                        {proof.status === "pending_review" && (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setConfirmApprove(proof)
+                                                    }
+                                                    disabled={processing !== null}
+                                                    className="rounded-xl bg-[var(--app-effective-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--app-accent-contrast)] transition hover:opacity-95 disabled:opacity-50"
+                                                >
+                                                    Setujui
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setRejecting(proof.id);
+                                                        setReason("");
+                                                        setError("");
+                                                    }}
+                                                    disabled={processing !== null}
+                                                    className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/20 disabled:opacity-50 dark:text-rose-400"
+                                                >
+                                                    Tolak
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
                                 </div>
+                            ))}
+                        </div>
+                    )}
 
-                                <span className={`h-fit rounded-full px-3 py-1 text-xs font-semibold ${
-                                    proof.status === "approved"
-                                        ? "bg-green-100 text-green-700"
-                                        : proof.status === "rejected"
-                                        ? "bg-red-100 text-red-700"
-                                        : "bg-amber-100 text-amber-700"
-                                }`}>
-                                    {proof.status === "approved"
-                                        ? "Disetujui"
-                                        : proof.status === "rejected"
-                                        ? "Ditolak"
-                                        : "Menunggu Verifikasi"}
-                                </span>
-                            </div>
+                    {rejecting !== null && (
+                        <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 p-4">
+                            <h4 className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                                Alasan Penolakan
+                            </h4>
 
-                            {proof.notes && (
-                                <p className="mt-3 text-sm text-slate-600">
-                                    Catatan: {proof.notes}
-                                </p>
-                            )}
+                            <textarea
+                                value={reason}
+                                onChange={(e) => setReason(e.target.value)}
+                                maxLength={1000}
+                                rows={3}
+                                placeholder="Contoh: Nominal transfer tidak sesuai dengan tagihan."
+                                className="mt-2.5 w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-3 text-xs text-[var(--app-text)] outline-none focus:border-[var(--app-effective-accent)]"
+                            />
 
-                            {proof.rejection_reason && (
-                                <p className="mt-2 text-sm text-red-600">
-                                    Alasan penolakan: {proof.rejection_reason}
-                                </p>
-                            )}
-
-                            <div className="mt-4 flex flex-wrap gap-2">
+                            <div className="mt-3 flex gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => handlePreview(proof)}
-                                    disabled={previewLoading}
-                                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                                    onClick={handleReject}
+                                    disabled={processing !== null}
+                                    className="rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:opacity-50"
                                 >
-                                    Lihat Bukti
+                                    Kirim Penolakan
                                 </button>
 
-                                {proof.status === "pending_review" && (
-                                    <>
-                                        <button
-                                            type="button"
-                                            onClick={() => setConfirmApprove(proof)}
-                                            disabled={processing !== null}
-                                            className="..."
-                                        >
-                                            Setujui
-                                        </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setRejecting(null);
+                                        setReason("");
+                                        setError("");
+                                    }}
+                                    className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--app-text)] transition hover:bg-[var(--app-hover)]"
+                                >
+                                    Batal
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
 
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setRejecting(proof.id);
-                                                setReason("");
-                                                setError("");
-                                            }}
-                                            disabled={processing !== null}
-                                            className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-                                        >
-                                            Tolak
-                                        </button>
-                                    </>
+            {preview &&
+                createPortal(
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+                        <div className="invoices-dropdown-menu flex max-h-[90vh] w-full max-w-3xl flex-col rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-2xl">
+                            <div className="mb-3 flex items-center justify-between">
+                                <h4 className="text-sm font-bold text-[var(--app-text)]">
+                                    Bukti Transfer #{preview.id}
+                                </h4>
+
+                                <button
+                                    type="button"
+                                    onClick={closePreview}
+                                    className="rounded-xl border border-[var(--app-border)] px-3 py-1.5 text-xs font-bold text-[var(--app-text-secondary)] transition hover:bg-[var(--app-hover)] hover:text-[var(--app-text)]"
+                                >
+                                    Tutup ✕
+                                </button>
+                            </div>
+
+                            <div className="min-h-0 flex-1 overflow-auto">
+                                {preview.type === "application/pdf" ? (
+                                    <iframe
+                                        src={preview.url}
+                                        title="Bukti Transfer PDF"
+                                        className="h-[70vh] w-full rounded-2xl border border-[var(--app-border)]"
+                                    />
+                                ) : preview.type?.startsWith("image/") ? (
+                                    <img
+                                        src={preview.url}
+                                        alt="Bukti Transfer"
+                                        className="mx-auto max-h-[70vh] max-w-full rounded-xl object-contain"
+                                    />
+                                ) : (
+                                    <p className="p-6 text-center text-xs text-[var(--app-text-secondary)]">
+                                        Format file tidak dapat ditampilkan.
+                                    </p>
                                 )}
                             </div>
                         </div>
-                    ))}
-                </div>
-            )}
-
-            {rejecting !== null && (
-                <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4">
-                    <h4 className="text-sm font-bold text-red-800">
-                        Alasan Penolakan
-                    </h4>
-
-                    <textarea
-                        value={reason}
-                        onChange={(e) => setReason(e.target.value)}
-                        maxLength={1000}
-                        rows={3}
-                        placeholder="Contoh: Nominal transfer tidak sesuai dengan tagihan."
-                        className="mt-3 w-full rounded-lg border border-red-200 bg-white p-3 text-sm"
-                    />
-
-                    <div className="mt-3 flex gap-2">
-                        <button
-                            type="button"
-                            onClick={handleReject}
-                            disabled={processing !== null}
-                            className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
-                        >
-                            Kirim Penolakan
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setRejecting(null);
-                                setReason("");
-                                setError("");
-                            }}
-                            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
-                        >
-                            Batal
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {preview && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4">
-                    <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl bg-white p-4">
-                        <div className="mb-3 flex items-center justify-between">
-                            <h4 className="font-bold text-slate-800">
-                                Bukti Transfer #{preview.id}
-                            </h4>
-
-                            <button
-                                type="button"
-                                onClick={closePreview}
-                                className="rounded-lg px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100"
-                            >
-                                Tutup ✕
-                            </button>
-                        </div>
-
-                        <div className="min-h-0 flex-1 overflow-auto">
-                            {preview.type === "application/pdf" ? (
-                                <iframe
-                                    src={preview.url}
-                                    title="Bukti Transfer PDF"
-                                    className="h-[70vh] w-full rounded-lg border"
-                                />
-                            ) : preview.type?.startsWith("image/") ? (
-                                <img
-                                    src={preview.url}
-                                    alt="Bukti Transfer"
-                                    className="mx-auto max-h-[70vh] max-w-full object-contain"
-                                />
-                            ) : (
-                                <p className="p-6 text-center text-sm text-slate-500">
-                                    Format file tidak dapat ditampilkan.
-                                </p>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )}
+                    </div>,
+                    document.body
+                )}
 
             <ConfirmModal
-    open={!!confirmApprove}
-    type="success"
-    variant="payment"
-    title="Setujui Bukti Transfer?"
-    message={
-        confirmApprove
-            ? `Apakah Anda yakin ingin menyetujui bukti transfer sebesar ${formatCurrency(confirmApprove.amount, "IDR")}? Setelah disetujui, status pembayaran invoice akan diperbarui.`
-            : ""
-    }
-    confirmText="Ya, Setujui"
-    cancelText="Batal"
-    loading={processing !== null}
-    loadingText="Memproses..."
-    onCancel={() => setConfirmApprove(null)}
-    onConfirm={handleApprove}
-/>
-
+                open={!!confirmApprove}
+                type="success"
+                variant="payment"
+                title="Setujui Bukti Transfer?"
+                message={
+                    confirmApprove
+                        ? `Apakah Anda yakin ingin menyetujui bukti transfer sebesar ${fmt(
+                              confirmApprove.amount
+                          )}? Setelah disetujui, status pembayaran invoice akan diperbarui.`
+                        : ""
+                }
+                confirmText="Ya, Setujui"
+                cancelText="Batal"
+                loading={processing !== null}
+                loadingText="Memproses..."
+                onCancel={() => setConfirmApprove(null)}
+                onConfirm={handleApprove}
+            />
         </section>
     );
 }
 
+/* =========================================================
+   BADGES & MODALS
+========================================================= */
 
-function PaymentHistorySection({
-    payments = [],
-    calculatedTotal,
-    amountPaid,
-    balanceDue,
-    currency,
-   }) {
-    const fmt = (v) => formatCurrency(v, currency);
-    const isPaid = balanceDue <= 0;
+function StatusBadge({ status }) {
+    const normalizedStatus = status?.toLowerCase() || "draft";
+
+    const styles = {
+        paid: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20",
+        sent: "bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/20",
+        draft: "bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] border border-[var(--app-border)]",
+        overdue: "bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/20",
+        cancelled: "bg-[var(--app-surface-secondary)] text-[var(--app-text-secondary)] border border-[var(--app-border)]",
+    };
+
+    const labels = {
+        paid: "Paid",
+        sent: "Sent",
+        draft: "Draft",
+        overdue: "Overdue",
+        cancelled: "Cancelled",
+    };
 
     return (
-        <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-bold text-slate-900">Riwayat Pembayaran</h3>
-              
-            </div>
-
-            {/* Summary */}
-            <div className="mt-4 space-y-2 rounded-xl border border-slate-100 bg-slate-50/75 p-3 text-sm">
-                <div className="flex justify-between gap-2">
-                    <span className="text-slate-500">Total Tagihan</span>
-                    <span className="font-semibold text-slate-700">{fmt(calculatedTotal)}</span>
-                </div>
-                <div className="flex justify-between gap-2">
-                    <span className="text-slate-500">Total Dibayar</span>
-                    <span className="font-semibold text-emerald-600">{fmt(amountPaid)}</span>
-                </div>
-                <div className="flex justify-between gap-2 border-t border-slate-200 pt-2">
-                    <span className="font-semibold text-slate-700">Sisa Tagihan</span>
-                    <span className={`font-bold ${isPaid ? "text-emerald-600" : "text-red-500"}`}>
-                        {isPaid ? "Lunas" : fmt(balanceDue)}
-                    </span>
-                </div>
-            </div>
-
-            {/* Payment list */}
-            {payments.length === 0 ? (
-                <p className="mt-4 text-center text-xs text-slate-400">Belum ada pembayaran tercatat.</p>
-            ) : (
-                <ul className="mt-4 space-y-2">
-                    {payments.map((p, idx) => {
-                        const statusLower = (p.status || "").toLowerCase();
-                        const isSuccess = ["settlement", "capture", "paid", "success"].includes(statusLower);
-                        return (
-                            <li
-                                key={p.id ?? idx}
-                                className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-white px-3 py-2.5 text-xs shadow-sm"
-                            >
-                                <div className="flex flex-col gap-0.5">
-                                    <span className="font-semibold text-slate-700">
-                                        {p.payment_method || "Manual"}
-                                    </span>
-                                    <span className="text-slate-400">
-                                        {p.paid_at
-                                            ? new Date(p.paid_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
-                                            : p.created_at
-                                            ? new Date(p.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
-                                            : "â€“"}
-                                    </span>
-                                    {p.notes && (
-                                        <span className="text-slate-400 italic">{p.notes}</span>
-                                    )}
-                                </div>
-                                <div className="flex flex-col items-end gap-1">
-                                    <span className={`font-bold ${isSuccess ? "text-emerald-600" : "text-slate-500"}`}>
-                                        {fmt(p.amount)}
-                                    </span>
-                                    <span
-                                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                            isSuccess
-                                                ? "bg-emerald-50 text-emerald-700"
-                                                : "bg-slate-100 text-slate-500"
-                                        }`}
-                                    >
-                                        {p.status || "unknown"}
-                                    </span>
-                                </div>
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
-        </div>
+        <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                styles[normalizedStatus] || styles.draft
+            }`}
+        >
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+            {labels[normalizedStatus] || normalizedStatus}
+        </span>
     );
 }
 
-
-
+function PaymentStatusBadge({ status }) {
+    const s = (status || "unpaid").toLowerCase();
+    const map = {
+        paid: {
+            label: "Lunas",
+            cls: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+        },
+        partially_paid: {
+            label: "Sebagian",
+            cls: "bg-amber-500/12 text-amber-700 dark:text-amber-300",
+        },
+        unpaid: {
+            label: "Belum Dibayar",
+            cls: "bg-rose-500/12 text-rose-700 dark:text-rose-300",
+        },
+    };
+    const { label, cls } = map[s] || map.unpaid;
+    return (
+        <span
+            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${cls}`}
+        >
+            {label}
+        </span>
+    );
+}
 
 function InvoiceDetailLoading() {
-
     return (
-
-        <div className="space-y-6">
-
-            <div className="space-y-3">
-
-                <div className="h-4 w-36 animate-pulse rounded bg-slate-200" />
-
-                <div className="h-9 w-64 animate-pulse rounded-lg bg-slate-200" />
-
-                <div className="h-4 w-80 max-w-full animate-pulse rounded bg-slate-200" />
-
-            </div>
-
-
-
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-
-                <div className="h-[700px] animate-pulse rounded-2xl border border-slate-200 bg-white" />
-
-
-
-                <div className="space-y-4">
-
-                    <div className="h-56 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-
-                    <div className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-
-                    <div className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-
+        <div className="invoice-detail-page space-y-6">
+            <div className="h-44 animate-pulse rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)]" />
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="h-[640px] animate-pulse rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)]" />
+                <div className="space-y-5">
+                    <div className="h-64 animate-pulse rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)]" />
+                    <div className="h-44 animate-pulse rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)]" />
                 </div>
-
             </div>
-
         </div>
-
-    );
-
-}
-
-
-
-
-
-/* =========================================================
-
-   HELPERS
-
-\========================================================= */
-
-
-
-function formatCurrency(value, currency = "IDR") {
-
-    try {
-
-        return new Intl.NumberFormat("id-ID", {
-
-            style: "currency",
-
-            currency,
-
-            maximumFractionDigits: 0,
-
-        }).format(Number(value || 0));
-
-    } catch {
-
-        return `${currency} ${Number(
-
-            value || 0
-
-        ).toLocaleString("id-ID")}`;
-
-    }
-
-}
-
-
-
-function formatDate(value) {
-
-    if (!value) {
-
-        return "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â";
-
-    }
-
-
-
-    const date = new Date(value);
-
-
-
-    if (Number.isNaN(date.getTime())) {
-
-        return "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â";
-
-    }
-
-
-
-    return date.toLocaleDateString("id-ID", {
-
-        day: "2-digit",
-
-        month: "short",
-
-        year: "numeric",
-
-    });
-
-}
-
-
-
-
-
-/* =========================================================
-
-   ICONS
-
-\========================================================= */
-
-
-
-function ArrowLeftIcon() {
-
-    return (
-
-        <svg
-
-            width="17"
-
-            height="17"
-
-            viewBox="0 0 24 24"
-
-            fill="none"
-
-            stroke="currentColor"
-
-            strokeWidth="2"
-
-            strokeLinecap="round"
-
-            strokeLinejoin="round"
-
-        >
-
-            <path d="M19 12H5" />
-
-            <path d="m12 19-7-7 7-7" />
-
-        </svg>
-
-    );
-
-}
-
-
-
-function InvoiceIcon() {
-
-    return (
-
-        <svg
-
-            width="18"
-
-            height="18"
-
-            viewBox="0 0 24 24"
-
-            fill="none"
-
-            stroke="currentColor"
-
-            strokeWidth="1.8"
-
-            strokeLinecap="round"
-
-            strokeLinejoin="round"
-
-        >
-
-            <path d="M6 3h12v18H6z" />
-
-            <path d="M9 7h6" />
-
-            <path d="M9 11h6" />
-
-            <path d="M9 15h4" />
-
-        </svg>
-
-    );
-
-}
-
-
-
-function DownloadIcon() {
-
-    return (
-
-        <svg
-
-            width="16"
-
-            height="16"
-
-            viewBox="0 0 24 24"
-
-            fill="none"
-
-            stroke="currentColor"
-
-            strokeWidth="1.8"
-
-            strokeLinecap="round"
-
-            strokeLinejoin="round"
-
-        >
-
-            <path d="M12 3v12" />
-
-            <path d="m7 10 5 5 5-5" />
-
-            <path d="M5 21h14" />
-
-        </svg>
-
-    );
-
-}
-
-
-
-function AlertIcon() {
-
-    return (
-
-        <svg
-
-            width="20"
-
-            height="20"
-
-            viewBox="0 0 24 24"
-
-            fill="none"
-
-            stroke="currentColor"
-
-            strokeWidth="1.8"
-
-            strokeLinecap="round"
-
-            strokeLinejoin="round"
-
-        >
-
-            <path d="M12 9v4" />
-
-            <path d="M12 17h.01" />
-
-            <path d="M10.3 3.8 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0Z" />
-
-        </svg>
-
-    );
-
-}
-function formatDateTime(value) {
-    if (!value) return "-";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "-";
-    return date.toLocaleString("id-ID", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-    });
-}
-
-function SendIcon({ className = "w-4 h-4" }) {
-    return (
-        <svg
-            className={className}
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        >
-            <path d="m22 2-7 20-4-9-9-4Z" />
-            <path d="M22 2 11 13" />
-        </svg>
     );
 }
 
@@ -2356,7 +1814,7 @@ function SendInvoiceModal({
 
     return createPortal(
         <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[4px]"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
             onMouseDown={(e) => {
                 if (e.target === e.currentTarget && !loading) {
                     onClose?.();
@@ -2364,60 +1822,74 @@ function SendInvoiceModal({
             }}
         >
             <div
-                className="w-full max-w-[480px] rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+                className="invoices-dropdown-menu w-full max-w-[480px] rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-6 shadow-2xl"
                 onMouseDown={(e) => e.stopPropagation()}
             >
-                {/* Header with icon */}
                 <div className="flex items-start gap-4">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
-                        <SendIcon className="h-6 w-6" />
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--app-accent-soft)] text-[var(--app-effective-accent)]">
+                        <SendIcon className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                        <h2 className="text-lg font-bold text-[var(--app-text)]">
                             Kirim Invoice via Email
                         </h2>
-                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--app-text-secondary)] sm:text-sm">
                             PDF invoice akan dikirim melalui Gmail yang Anda hubungkan.
                         </p>
                     </div>
                 </div>
 
-                {/* Details Box */}
-                <div className="mt-5 space-y-3 rounded-xl border border-slate-100 bg-slate-50/75 p-4 text-sm dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="mt-5 space-y-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 text-xs sm:text-sm">
                     <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500 dark:text-slate-400">No. Invoice:</span>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        <span className="text-[var(--app-text-secondary)]">
+                            No. Invoice:
+                        </span>
+                        <span className="font-semibold text-[var(--app-text)]">
                             #{invoice.invoice_number}
                         </span>
                     </div>
 
                     <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500 dark:text-slate-400">Customer:</span>
-                        <span className="truncate font-semibold text-slate-800 dark:text-slate-200">
+                        <span className="text-[var(--app-text-secondary)]">
+                            Customer:
+                        </span>
+                        <span className="truncate font-semibold text-[var(--app-text)]">
                             {customer?.name || "-"}
                         </span>
                     </div>
 
                     <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500 dark:text-slate-400">Dari (Gmail):</span>
-                        <span className="truncate font-medium text-slate-800 dark:text-slate-200">
-                            {gmailStatus?.loading ? "Memeriksa koneksi..." : gmailStatus?.connected ? gmailStatus.email : "Belum terhubung"}
+                        <span className="text-[var(--app-text-secondary)]">
+                            Dari (Gmail):
+                        </span>
+                        <span className="truncate font-medium text-[var(--app-text)]">
+                            {gmailStatus?.loading
+                                ? "Memeriksa koneksi..."
+                                : gmailStatus?.connected
+                                ? gmailStatus.email
+                                : "Belum terhubung"}
                         </span>
                     </div>
+
                     <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500 dark:text-slate-400">Lampiran:</span>
-                        <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                        <span className="text-[var(--app-text-secondary)]">
+                            Lampiran:
+                        </span>
+                        <span className="truncate font-medium text-[var(--app-text)]">
                             {`Invoice-${invoice.invoice_number || "invoice"}.pdf`}
                         </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 border-t border-slate-200/60 pt-2 dark:border-slate-700/60">
-                        <span className="text-slate-500 dark:text-slate-400">Email Tujuan:</span>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-[var(--app-border)] pt-2.5">
+                        <span className="text-[var(--app-text-secondary)]">
+                            Email Tujuan:
+                        </span>
                         {hasEmail ? (
-                            <span className="truncate font-medium text-blue-600 dark:text-blue-400">
+                            <span className="truncate font-semibold text-[var(--app-effective-accent)]">
                                 {customerEmail}
                             </span>
                         ) : (
-                            <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-400">
+                            <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
                                 Belum ada email
                             </span>
                         )}
@@ -2425,34 +1897,37 @@ function SendInvoiceModal({
                 </div>
 
                 {!gmailStatus?.loading && !gmailStatus?.connected && (
-                    <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                        {gmailStatus?.error || "Gmail belum terhubung. Buka Company Settings Ã¢â€ â€™ Koneksi Gmail untuk menghubungkan akun sebelum mengirim."}
+                    <p className="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
+                        {gmailStatus?.error ||
+                            "Gmail belum terhubung. Buka Company Settings → Koneksi Gmail untuk menghubungkan akun sebelum mengirim."}
                     </p>
                 )}
-                {/* Warning if no email */}
+
                 {!hasEmail ? (
-                    <div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-5 text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-300">
+                    <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs leading-5 text-amber-800 dark:text-amber-300">
                         <AlertIcon />
                         <div>
                             <strong>Email customer belum diisi.</strong>
                             <p className="mt-0.5">
-                                Silakan lengkapi email customer pada menu <strong>Customers</strong> terlebih dahulu agar invoice dapat dikirimkan.
+                                Silakan lengkapi email customer pada menu{" "}
+                                <strong>Customers</strong> terlebih dahulu agar
+                                invoice dapat dikirimkan.
                             </p>
                         </div>
                     </div>
                 ) : (
-                    <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-                        Pastikan email tujuan benar. Isi email memuat rincian tagihan dan lampiran PDF sesuai template invoice tersimpan.
+                    <p className="mt-4 text-xs text-[var(--app-text-secondary)]">
+                        Pastikan email tujuan benar. Isi email memuat rincian tagihan
+                        dan lampiran PDF sesuai template invoice tersimpan.
                     </p>
                 )}
 
-                {/* Buttons */}
                 <div className="mt-6 flex items-center justify-end gap-3">
                     <button
                         type="button"
                         onClick={onClose}
                         disabled={loading}
-                        className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                        className="inline-flex h-10 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-4 text-xs font-semibold text-[var(--app-text-secondary)] transition hover:bg-[var(--app-hover)] hover:text-[var(--app-text)] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         Batal
                     </button>
@@ -2460,8 +1935,13 @@ function SendInvoiceModal({
                     <button
                         type="button"
                         onClick={onConfirm}
-                        disabled={!hasEmail || loading || !gmailStatus?.connected || gmailStatus?.loading}
-                        className="inline-flex h-10 min-w-[120px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                        disabled={
+                            !hasEmail ||
+                            loading ||
+                            !gmailStatus?.connected ||
+                            gmailStatus?.loading
+                        }
+                        className="inline-flex h-10 min-w-[120px] items-center justify-center gap-2 rounded-xl bg-[var(--app-effective-accent)] px-5 text-xs font-semibold text-[var(--app-accent-contrast)] shadow-xs transition hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {loading ? (
                             <>
@@ -2479,5 +1959,138 @@ function SendInvoiceModal({
             </div>
         </div>,
         document.body
+    );
+}
+
+/* =========================================================
+   HELPERS & ICONS
+========================================================= */
+
+function formatCurrency(value, currency = "IDR") {
+    try {
+        return new Intl.NumberFormat("id-ID", {
+            style: "currency",
+            currency,
+            maximumFractionDigits: 0,
+        }).format(Number(value || 0));
+    } catch {
+        return `${currency} ${Number(value || 0).toLocaleString("id-ID")}`;
+    }
+}
+
+function formatDate(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+    return date.toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+    });
+}
+
+function formatDateTime(value) {
+    if (!value) return "-";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "-";
+    return date.toLocaleString("id-ID", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+}
+
+function ArrowLeftIcon() {
+    return (
+        <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            <path d="M19 12H5" />
+            <path d="m12 19-7-7 7-7" />
+        </svg>
+    );
+}
+
+function EditIcon() {
+    return (
+        <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+    );
+}
+
+function DownloadIcon() {
+    return (
+        <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            <path d="M12 3v12" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M5 21h14" />
+        </svg>
+    );
+}
+
+function AlertIcon() {
+    return (
+        <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            <path d="M12 9v4" />
+            <path d="M12 17h.01" />
+            <path d="M10.3 3.8 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0Z" />
+        </svg>
+    );
+}
+
+function SendIcon({ className = "w-4 h-4" }) {
+    return (
+        <svg
+            className={className}
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            <path d="m22 2-7 20-4-9-9-4Z" />
+            <path d="M22 2 11 13" />
+        </svg>
     );
 }

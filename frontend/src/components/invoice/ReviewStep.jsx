@@ -22,24 +22,24 @@ export default function ReviewStep({
     }, [customers, form?.customer_id]);
 
     const selectedTemplate = useMemo(() => {
-    let templateConfig = form?.template_config;
+        let templateConfig = form?.template_config;
 
-    if (typeof templateConfig === "string") {
-        try {
-            templateConfig = JSON.parse(templateConfig);
-        } catch {
-            templateConfig = {};
+        if (typeof templateConfig === "string") {
+            try {
+                templateConfig = JSON.parse(templateConfig);
+            } catch {
+                templateConfig = {};
+            }
         }
-    }
 
-    return findTemplate(
-        templateConfig?.template_id ??
-        form?.template_id ??
-        templateConfig?.template_type ??
-        templateConfig?.template_name ??
-        1
-    );
-}, [form?.template_config, form?.template_id]);
+        return findTemplate(
+            templateConfig?.template_id ??
+            form?.template_id ??
+            templateConfig?.template_type ??
+            templateConfig?.template_name ??
+            1
+        );
+    }, [form?.template_config, form?.template_id]);
 
     const reviewConfig = useMemo(() => {
         let templateConfig = form?.template_config;
@@ -112,31 +112,31 @@ export default function ReviewStep({
         };
     }, [selectedCustomer, reviewConfig]);
 
-const taxCalculation = useMemo(
-    () =>
-        calculateInvoiceTaxes({
+    const taxCalculation = useMemo(
+        () =>
+            calculateInvoiceTaxes({
+                items,
+                taxTypes,
+                invoiceTaxes: form?.taxes || [],
+                discount: form?.discount || 0,
+                issueDate: form?.issue_date || "",
+            }),
+        [
             items,
             taxTypes,
-            invoiceTaxes: form?.taxes || [],
-            discount: form?.discount || 0,
-            issueDate: form?.issue_date || "",
-        }),
-    [
-        items,
-        taxTypes,
-        form?.taxes,
-        form?.discount,
-        form?.issue_date,
-    ]
-);
-const {
-    subtotal,
-    discount,
-    tax,
-    netTaxAdjustment,
-    total,
-    taxBreakdown,
-} = taxCalculation;
+            form?.taxes,
+            form?.discount,
+            form?.issue_date,
+        ]
+    );
+
+    const {
+        subtotal,
+        discount,
+        netTaxAdjustment,
+        total,
+        taxBreakdown,
+    } = taxCalculation;
 
     const currency = form?.currency || "IDR";
     const invoiceNumber = form?.invoice_number || "DRAFT";
@@ -150,36 +150,36 @@ const {
     const recurringInterval = form?.recurring_interval || "monthly";
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-6">
             {/* HEADER */}
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-2 rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] px-5 py-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
-                    <h2 className="text-xl font-bold tracking-tight text-slate-900">
+                    <h2 className="text-base font-bold text-[var(--app-text)]">
                         Review Invoice
                     </h2>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
                         Periksa kembali detail invoice sebelum disimpan atau dikirim.
                     </p>
                 </div>
 
-                <div className="inline-flex w-fit items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5">
+                <div className="inline-flex w-fit items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1">
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                    <span className="text-[10px] font-semibold text-amber-700">
+                    <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
                         Draft
                     </span>
                 </div>
             </div>
 
             {/* MAIN */}
-            <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_285px]">
+            <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
                 {/* PREVIEW */}
-                <section className="min-w-0">
-                    <div className="mb-3 flex items-center justify-between gap-3">
+                <section className="min-w-0 rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs sm:p-6">
+                    <div className="mb-4 flex items-center justify-between gap-3">
                         <div>
-                            <h3 className="text-sm font-bold text-slate-900">
+                            <h3 className="text-sm font-bold text-[var(--app-text)]">
                                 Invoice Preview
                             </h3>
-                            <p className="mt-0.5 text-[10px] text-slate-400">
+                            <p className="mt-0.5 text-xs text-[var(--app-text-secondary)]">
                                 Tampilan akhir invoice.
                             </p>
                         </div>
@@ -187,13 +187,13 @@ const {
                         <button
                             type="button"
                             onClick={onEditTemplate}
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                            className="cursor-pointer rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--app-text)] transition hover:bg-[var(--app-hover)]"
                         >
                             Edit Template
                         </button>
                     </div>
 
-                    <div className="overflow-auto rounded-2xl border border-slate-200 bg-[#F4F5F7] p-4">
+                    <div className="overflow-auto rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4">
                         <div className="mx-auto w-full max-w-[794px]">
                             <section
                                 className="invoice-detail-template-isolated"
@@ -215,16 +215,16 @@ const {
                                     }
                                 `}</style>
                                 <InvoiceTemplatePreview
-    template={selectedTemplate}
-    config={reviewConfig}
-    items={items}
-    customer={renderCustomer}
-    subtotal={subtotal}
-    discount={discount}
-    tax={netTaxAdjustment}
-    total={total}
-    taxBreakdown={taxBreakdown}
-/>
+                                    template={selectedTemplate}
+                                    config={reviewConfig}
+                                    items={items}
+                                    customer={renderCustomer}
+                                    subtotal={subtotal}
+                                    discount={discount}
+                                    tax={netTaxAdjustment}
+                                    total={total}
+                                    taxBreakdown={taxBreakdown}
+                                />
                             </section>
                         </div>
                     </div>
@@ -239,11 +239,17 @@ const {
                         <SummaryRow label="Jatuh tempo" value={formatDate(form?.due_date)} />
                         <SummaryRow
                             label="Auto Reminder"
-                            value={(form?.auto_reminder ?? true) ? "Aktif (ON)" : "Nonaktif (OFF)"}
+                            value={
+                                (form?.auto_reminder ?? true)
+                                    ? "Aktif (ON)"
+                                    : "Nonaktif (OFF)"
+                            }
                         />
                         <SummaryRow
                             label="Item"
-                            value={`${items.length} ${items.length === 1 ? "item" : "items"}`}
+                            value={`${items.length} ${
+                                items.length === 1 ? "item" : "items"
+                            }`}
                         />
                     </ReviewCard>
 
@@ -253,14 +259,15 @@ const {
                                 <img
                                     src={reviewConfig.logo_url}
                                     alt="Logo"
-                                    className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-1"
+                                    className="h-10 w-10 shrink-0 rounded-xl border border-[var(--app-border)] bg-white object-contain p-1"
                                 />
                             ) : (
                                 <div
-                                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white"
+                                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
                                     style={{
                                         backgroundColor:
-                                            reviewConfig.header_color || selectedTemplate.primary,
+                                            reviewConfig.header_color ||
+                                            selectedTemplate.primary,
                                     }}
                                 >
                                     <InvoiceIcon />
@@ -268,10 +275,10 @@ const {
                             )}
 
                             <div className="min-w-0">
-                                <p className="truncate text-xs font-bold text-slate-800">
+                                <p className="truncate text-xs font-bold text-[var(--app-text)]">
                                     {selectedTemplate.name}
                                 </p>
-                                <p className="mt-0.5 truncate text-[10px] text-slate-400">
+                                <p className="mt-0.5 truncate text-[11px] text-[var(--app-text-secondary)]">
                                     {reviewConfig.business_name || "InvoicePro"}
                                 </p>
                             </div>
@@ -290,51 +297,85 @@ const {
                     </ReviewCard>
 
                     <ReviewCard title="Total">
-                        <div className="space-y-1.5">
+                        <div className="space-y-2">
                             <AmountRow
                                 label="Subtotal"
                                 value={formatCurrency(subtotal, currency)}
                             />
+
                             {discount > 0 && (
                                 <div className="flex items-center justify-between gap-4">
-                                    <span className="text-[10px] text-slate-400">Diskon</span>
-                                    <span className="text-[10px] font-semibold text-rose-600">
+                                    <span className="text-[11px] text-[var(--app-text-secondary)]">
+                                        Diskon
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-rose-600 tabular-nums dark:text-rose-400">
                                         -{formatCurrency(discount, currency)}
                                     </span>
                                 </div>
                             )}
-                           {taxBreakdown.map((entry) => {
-    let value;
 
-    if (entry.adjustment < 0) {
-        value = `-${formatCurrency(
-            Math.abs(entry.adjustment),
-            currency
-        )}`;
-    } else if (entry.adjustment > 0) {
-        value = `+${formatCurrency(
-            entry.adjustment,
-            currency
-        )}`;
-    } else {
-        value = `${formatCurrency(
-            entry.taxAmount,
-            currency
-        )} (termasuk harga)`;
-    }
+                            {Object.values(
+                                taxBreakdown.reduce((groups, entry) => {
+                                    const key = [
+                                        entry.name,
+                                        Number(entry.rate),
+                                        entry.calculationType,
+                                        entry.priceMode || "exclusive",
+                                    ].join("|");
 
-    return (
-        <AmountRow
-            key={entry.id}
-            label={`${entry.name} (${entry.rate}%) · ${entry.scope}`}
-            value={value}
-        />
-    );
-})}
-                            <div className="my-2 border-t border-slate-100" />
+                                    if (!groups[key]) {
+                                        groups[key] = {
+                                            ...entry,
+                                            taxAmount: 0,
+                                            adjustment: 0,
+                                        };
+                                    }
+
+                                    groups[key].taxAmount += Number(
+                                        entry.taxAmount || 0
+                                    );
+                                    groups[key].adjustment += Number(
+                                        entry.adjustment || 0
+                                    );
+
+                                    return groups;
+                                }, {})
+                            ).map((entry) => {
+                                let value;
+
+                                if (entry.adjustment < 0) {
+                                    value = `-${formatCurrency(
+                                        Math.abs(entry.adjustment),
+                                        currency
+                                    )}`;
+                                } else if (entry.adjustment > 0) {
+                                    value = `+${formatCurrency(
+                                        entry.adjustment,
+                                        currency
+                                    )}`;
+                                } else {
+                                    value = `${formatCurrency(
+                                        entry.taxAmount,
+                                        currency
+                                    )} (termasuk harga)`;
+                                }
+
+                                return (
+                                    <AmountRow
+                                        key={entry.id}
+                                        label={`${entry.name} (${entry.rate}%)`}
+                                        value={value}
+                                    />
+                                );
+                            })}
+
+                            <div className="my-2 border-t border-[var(--app-border)]" />
+
                             <div className="flex items-center justify-between gap-4">
-                                <span className="text-xs font-bold text-slate-900">Total</span>
-                                <span className="text-sm font-black text-slate-900">
+                                <span className="text-xs font-bold text-[var(--app-text)]">
+                                    Total
+                                </span>
+                                <span className="text-sm font-bold text-[var(--app-effective-accent)] tabular-nums">
                                     {formatCurrency(total, currency)}
                                 </span>
                             </div>
@@ -348,9 +389,11 @@ const {
 
 function ReviewCard({ title, children }) {
     return (
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs">
             {title && (
-                <h3 className="mb-3 text-xs font-bold text-slate-900">{title}</h3>
+                <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-[var(--app-text-secondary)]">
+                    {title}
+                </h3>
             )}
             {children}
         </div>
@@ -359,10 +402,12 @@ function ReviewCard({ title, children }) {
 
 function SummaryRow({ label, value }) {
     return (
-        <div className="flex items-center justify-between gap-4 py-1">
-            <span className="shrink-0 text-[10px] text-slate-400">{label}</span>
-            <span className="max-w-[165px] truncate text-right text-[10px] font-semibold text-slate-700">
-                {value || "�"}
+        <div className="flex items-center justify-between gap-4 py-1.5">
+            <span className="shrink-0 text-[11px] text-[var(--app-text-secondary)]">
+                {label}
+            </span>
+            <span className="max-w-[165px] truncate text-right text-[11px] font-semibold text-[var(--app-text)] tabular-nums">
+                {value || "-"}
             </span>
         </div>
     );
@@ -371,8 +416,12 @@ function SummaryRow({ label, value }) {
 function AmountRow({ label, value }) {
     return (
         <div className="flex items-center justify-between gap-4">
-            <span className="text-[10px] text-slate-400">{label}</span>
-            <span className="text-[10px] font-semibold text-slate-700">{value}</span>
+            <span className="text-[11px] text-[var(--app-text-secondary)]">
+                {label}
+            </span>
+            <span className="text-[11px] font-semibold text-[var(--app-text)] tabular-nums">
+                {value}
+            </span>
         </div>
     );
 }
@@ -397,7 +446,7 @@ function InvoiceIcon() {
 }
 
 function capitalize(value) {
-    if (!value) return "�";
+    if (!value) return "-";
     return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
@@ -414,9 +463,9 @@ function formatCurrency(value, currency = "IDR") {
 }
 
 function formatDate(value) {
-    if (!value) return "�";
+    if (!value) return "-";
     const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "�";
+    if (Number.isNaN(date.getTime())) return "-";
     return date.toLocaleDateString("id-ID", {
         day: "numeric",
         month: "short",

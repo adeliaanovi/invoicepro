@@ -4,42 +4,34 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext.jsx";
 
 export default function MainLayout() {
-    const { user } = useAuth();
-    const { mode, layout } = useTheme();
+  const { user } = useAuth();
+  const { mode, layout } = useTheme();
 
-    return (
-        <div
-            data-layout={layout}
-            className="app-page min-h-screen transition-colors duration-200"
-            style={{
-                background: "var(--app-bg)",
-                color: "var(--app-text)",
-            }}
-        >
-            <Sidebar user={user} />
+  return (
+    <div
+      data-layout={layout}
+      className="app-page min-h-screen"
+      style={{
+        background: "var(--app-bg)",
+        color: "var(--app-text)",
+      }}
+    >
+      <Sidebar user={user} />
 
-            {/* Area konten utama menyesuaikan sidebar w-44 */}
-            <main
-                className="min-h-screen pl-[208px] transition-all duration-200"
-                style={{
-                    background: "var(--app-bg)",
-                    color: "var(--app-text)",
-                }}
-                data-theme-mode={mode}
-            >
-                <div
-                    className="
-                        min-w-0
-                        overflow-x-hidden
-                        px-6
-                        py-8
-                        lg:px-10
-                        lg:py-10
-                    "
-                >
-                    <Outlet />
-                </div>
-            </main>
+      <main
+        className="min-h-screen transition-colors duration-200"
+        style={{
+          // ikut lebar sidebar (--sb-width di index.css)
+          paddingLeft: "calc(var(--sb-width, 184px) + var(--sb-offset, 12px))",
+          background: "var(--app-bg)",
+          color: "var(--app-text)",
+        }}
+        data-theme-mode={mode}
+      >
+        <div className="min-w-0 overflow-x-hidden px-6 py-7 lg:px-9 lg:py-9">
+          <Outlet />
         </div>
-    );
+      </main>
+    </div>
+  );
 }

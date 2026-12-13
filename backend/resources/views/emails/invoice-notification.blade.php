@@ -127,7 +127,7 @@ $statusColor = match ($statusLabel) {
                                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFF7ED" style="width:100%; border-collapse:collapse; background-color:#FFF7ED; border:1px solid #FED7AA;">
                                     <tr>
                                         <td style="padding:13px 15px; color:#9A3412; font-size:13px; line-height:20px;">
-                                            <strong>Perhatian: jatuh tempo segera.</strong><br>
+                                            <strong>Perhatian: Batas Waktu Pembayaran 1 Hari</strong><br>
                                             Batas pembayaran invoice ini adalah 1 hari (jatuh tempo: <strong>{{ $formattedDueDate ?? $formatInvoiceDate($invoice->due_date) }}</strong>).
                                         </td>
                                     </tr>
@@ -222,7 +222,7 @@ $statusColor = match ($statusLabel) {
                             <td align="right" style="padding:18px 32px 8px 32px;">
                                 <table role="presentation" width="270" cellpadding="0" cellspacing="0" border="0" align="right" style="width:100%; max-width:270px; border-collapse:collapse;">
                                     <tr>
-                                        <td style="padding:6px 0; font-size:12px; line-height:18px; color:#64748B;">Subtotal</td>
+                                        <td style="padding:6px 0; font-size:12px; line-height:18px; color:#64748B;">Subtotal:</td>
                                         <td align="right" style="padding:6px 0; font-size:12px; line-height:18px; color:#1E293B;">{{ $formattedSubtotal }}</td>
                                     </tr>
                                     @if ((float) $invoice->discount > 0)
@@ -233,7 +233,7 @@ $statusColor = match ($statusLabel) {
                                     @endif
                                     @if ((float) $invoice->tax > 0)
                                         <tr>
-                                            <td style="padding:6px 0; font-size:12px; line-height:18px; color:#64748B;">Pajak</td>
+                                            <td style="padding:6px 0; font-size:12px; line-height:18px; color:#64748B;">Pajak:</td>
                                             <td align="right" style="padding:6px 0; font-size:12px; line-height:18px; color:#1E293B;">+{{ $formattedTax }}</td>
                                         </tr>
                                     @endif
@@ -241,7 +241,7 @@ $statusColor = match ($statusLabel) {
                                         <td colspan="2" style="padding-top:8px; border-top:1px solid #CBD5E1;"></td>
                                     </tr>
                                     <tr>
-                                        <td style="padding:9px 0; font-size:14px; line-height:20px; font-weight:700; color:#0F172A;">Total</td>
+                                        <td style="padding:9px 0; font-size:14px; line-height:20px; font-weight:700; color:#0F172A;">Total:</td>
                                         <td align="right" style="padding:9px 0; font-size:17px; line-height:22px; font-weight:700; color:#0F172A;">{{ $formattedTotal }}</td>
                                     </tr>
                                 </table>
@@ -254,7 +254,7 @@ $statusColor = match ($statusLabel) {
                                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#EFF6FF" style="width:100%; border-collapse:collapse; background-color:#EFF6FF; border:1px solid #BFDBFE;">
                                     <tr>
                                         <td style="padding:16px;">
-                                            <div style="font-size:13px; line-height:20px; font-weight:700; color:#1E3A8A; padding-bottom:8px;">Informasi transfer bank</div>
+                                            <div style="font-size:13px; line-height:20px; font-weight:700; color:#1E3A8A; padding-bottom:8px;">Informasi Transfer Bank</div>
                                             @if (!empty($bankDetails['bank_name']))
                                                 <div style="font-size:12px; line-height:19px; color:#1E293B;">Bank: <strong>{{ $bankDetails['bank_name'] }}</strong></div>
                                             @endif

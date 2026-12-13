@@ -119,6 +119,7 @@ function readSavedSettings() {
 export function ThemeProvider({ children }) {
   const [settings, setSettings] = useState(readSavedSettings);
 
+  // Mengubah mode tampilan.
   const setMode = useCallback((mode) => {
     setSettings((current) => ({
       ...current,
@@ -128,6 +129,7 @@ export function ThemeProvider({ children }) {
 
   const setTheme = setMode;
 
+  // Beralih antara Light dan Dark Mode.
   const toggleMode = useCallback(() => {
     setSettings((current) => ({
       ...current,
@@ -135,6 +137,7 @@ export function ThemeProvider({ children }) {
     }));
   }, []);
 
+  // Mengubah warna aksen.
   const setAccent = useCallback((color) => {
     if (!isValidHex(color)) {
       return;
@@ -146,10 +149,16 @@ export function ThemeProvider({ children }) {
     }));
   }, []);
 
+  // RESET KE DEFAULT TANPA MENGUBAH LIGHT/DARK MODE.
   const resetTheme = useCallback(() => {
-    setSettings({ ...DEFAULT_SETTINGS });
+    setSettings((current) => ({
+      ...current,
+      accent: DEFAULT_SETTINGS.accent,
+      layout: DEFAULT_SETTINGS.layout,
+    }));
   }, []);
 
+  // Terapkan tema dan simpan pengaturan.
   useEffect(() => {
     const root = document.documentElement;
 
@@ -164,15 +173,15 @@ export function ThemeProvider({ children }) {
         preset.value.toUpperCase() === accent.toUpperCase()
     );
 
-    // Atur atribut tema pada elemen HTML utama.
     root.dataset.theme = mode;
     root.dataset.accent = matchedPreset
       ? matchedPreset.name.toLowerCase()
       : "custom";
+
     root.dataset.layout = "original";
     root.style.colorScheme = mode;
 
-    // Hitung warna turunan dari aksen yang dipilih.
+    // Warna turunan aksen.
     const accentHover = mixColors(accent, "#000000", 0.16);
 
     const accentSoft = mixColors(
@@ -187,7 +196,6 @@ export function ThemeProvider({ children }) {
 
     const accentContrast = getAccentContrast(accent);
 
-    // Variabel ini dapat digunakan oleh CSS dan komponen React.
     const variables = {
       "--app-accent": accent,
       "--app-accent-hover": accentHover,
@@ -205,7 +213,7 @@ export function ThemeProvider({ children }) {
       root.style.setProperty(name, value);
     });
 
-    // Simpan pengaturan agar tetap digunakan setelah refresh.
+    // Simpan pengaturan terbaru ke localStorage.
     try {
       window.localStorage.setItem(
         STORAGE_KEY,

@@ -35,7 +35,7 @@ class InvoiceController extends Controller
                 'payments',
                 'recurringPayment',
                 'taxes',
-'items.taxes',
+                'items.taxes',
             ]);
 
         if ($request->filled('status') && $request->input('status') !== 'all') {
@@ -57,10 +57,10 @@ class InvoiceController extends Controller
      * Membuat invoice baru beserta items.
      */
     public function store(
-    Request $request,
-    PlanLimitService $planLimitService,
-    InvoiceTaxService $invoiceTaxService
-): JsonResponse {
+        Request $request,
+        PlanLimitService $planLimitService,
+        InvoiceTaxService $invoiceTaxService
+    ): JsonResponse {
         $validated = $request->validate([
             'customer_id' => [
                 'required',
@@ -116,21 +116,21 @@ class InvoiceController extends Controller
                 'numeric',
                 'min:0',
             ],
-'taxes' => [
-    'nullable',
-    'array',
-],
+            'taxes' => [
+                'nullable',
+                'array',
+            ],
 
-'taxes.*.tax_type_id' => [
-    'required',
-    'integer',
-    'min:1',
-],
+            'taxes.*.tax_type_id' => [
+                'required',
+                'integer',
+                'min:1',
+            ],
 
-'taxes.*.price_mode' => [
-    'required',
-    'in:inclusive,exclusive',
-],
+            'taxes.*.price_mode' => [
+                'required',
+                'in:inclusive,exclusive',
+            ],
             'currency' => [
                 'nullable',
                 'string',
@@ -190,10 +190,7 @@ class InvoiceController extends Controller
                 'string',
             ],
 
-            'template_config' => [
-                'nullable',
-                'array',
-            ],
+            ...$this->templateConfigRules(),
 
             /*
              * ITEMS
@@ -240,26 +237,21 @@ class InvoiceController extends Controller
             ],
 
             'items.*.discount' => [
-    'nullable',
-    'numeric',
-    'min:0',
-],
-'items.*.taxes' => [
-    'nullable',
-    'array',
-],
-'items.*.taxes.*.tax_type_id' => [
-    'required',
-    'integer',
-],
-'items.*.taxes.*.price_mode' => [
-    'required',
-    'in:inclusive,exclusive',
-],
-            'items.*.discount' => [
                 'nullable',
                 'numeric',
                 'min:0',
+            ],
+            'items.*.taxes' => [
+                'nullable',
+                'array',
+            ],
+            'items.*.taxes.*.tax_type_id' => [
+                'required',
+                'integer',
+            ],
+            'items.*.taxes.*.price_mode' => [
+                'required',
+                'in:inclusive,exclusive',
             ],
         ]);
 
@@ -278,28 +270,27 @@ class InvoiceController extends Controller
         );
 
         /*
-|--------------------------------------------------------------------------
-| RECURRING INVOICE ACCESS — PRO ONLY
-|--------------------------------------------------------------------------
-*/
+        |--------------------------------------------------------------------------
+        | RECURRING INVOICE ACCESS — PRO ONLY
+        |--------------------------------------------------------------------------
+        */
 
-if (($validated['payment_type'] ?? 'one_time') === 'recurring') {
+        if (($validated['payment_type'] ?? 'one_time') === 'recurring') {
+            $subscription = $planLimitService
+                ->getActiveSubscription($user);
 
-    $subscription = $planLimitService
-        ->getActiveSubscription($user);
-
-    if (
-        !$subscription ||
-        !$subscription->plan ||
-        $subscription->plan->slug !== 'pro'
-    ) {
-        return response()->json([
-            'message' => 'Recurring invoices are only available on the Pro plan.',
-            'plan' => $subscription?->plan?->name ?? 'None',
-            'feature' => 'recurring_invoice',
-        ], 403);
-    }
-}
+            if (
+                !$subscription ||
+                !$subscription->plan ||
+                $subscription->plan->slug !== 'pro'
+            ) {
+                return response()->json([
+                    'message' => 'Recurring invoices are only available on the Pro plan.',
+                    'plan' => $subscription?->plan?->name ?? 'None',
+                    'feature' => 'recurring_invoice',
+                ], 403);
+            }
+        }
 
         /*
         |--------------------------------------------------------------------------
@@ -326,22 +317,11 @@ if (($validated['payment_type'] ?? 'one_time') === 'recurring') {
         |--------------------------------------------------------------------------
         | TEMPLATE
         |--------------------------------------------------------------------------
-        |
-        | Template bersifat global.
-        | Template premium hanya dapat digunakan oleh user Pro.
-        |
         */
 
         $template = null;
 
         if (!empty($validated['template_id'])) {
-
-            /*
-            |--------------------------------------------------------------------------
-            | Ambil template aktif
-            |--------------------------------------------------------------------------
-            */
-
             $template = Template::where(
                 'id',
                 $validated['template_id']
@@ -352,12 +332,6 @@ if (($validated['payment_type'] ?? 'one_time') === 'recurring') {
                 })
                 ->first();
 
-            /*
-            |--------------------------------------------------------------------------
-            | Template tidak tersedia
-            |--------------------------------------------------------------------------
-            */
-
             if (!$template) {
                 throw ValidationException::withMessages([
                     'template_id' => [
@@ -366,22 +340,9 @@ if (($validated['payment_type'] ?? 'one_time') === 'recurring') {
                 ]);
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Cek Premium Template
-            |--------------------------------------------------------------------------
-            */
-
             if ($template->is_premium) {
-
                 $subscription = $planLimitService
                     ->getActiveSubscription($user);
-
-                /*
-                |--------------------------------------------------------------------------
-                | Premium template hanya untuk Pro
-                |--------------------------------------------------------------------------
-                */
 
                 if (
                     !$subscription ||
@@ -411,7 +372,6 @@ if (($validated['payment_type'] ?? 'one_time') === 'recurring') {
             ->values();
 
         if ($productIds->isNotEmpty()) {
-
             $userProductCount = Product::where(
                 'user_id',
                 $user->id
@@ -454,41 +414,35 @@ if (($validated['payment_type'] ?? 'one_time') === 'recurring') {
             ]);
         }
 
-/*
-|--------------------------------------------------------------------------
-| COMPANY PROFILE
-|--------------------------------------------------------------------------
-*/
+        /*
+        |--------------------------------------------------------------------------
+        | COMPANY PROFILE
+        |--------------------------------------------------------------------------
+        */
 
-$companyProfile = $user->companyProfile;
+        $companyProfile = $user->companyProfile;
 
-if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
-    throw ValidationException::withMessages([
-        'company_profile' => [
-            'Lengkapi profil perusahaan terlebih dahulu sebelum membuat invoice.',
-        ],
-    ]);
-}
+        if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
+            throw ValidationException::withMessages([
+                'company_profile' => [
+                    'Lengkapi profil perusahaan terlebih dahulu sebelum membuat invoice.',
+                ],
+            ]);
+        }
 
-/*
-|--------------------------------------------------------------------------
-| TRANSACTION
-|--------------------------------------------------------------------------
-*/
-    $invoice = DB::transaction(function () use (
-    $validated,
-    $user,
-    $companyProfile,
-    $request,
-    $invoiceTaxService
-) {
+        /*
+        |--------------------------------------------------------------------------
+        | TRANSACTION
+        |--------------------------------------------------------------------------
+        */
+        $invoice = DB::transaction(function () use (
+            $validated,
+            $user,
+            $companyProfile,
+            $request,
+            $invoiceTaxService
+        ) {
             $paymentType = $validated['payment_type'];
-
-            /*
-            |--------------------------------------------------------------------------
-            | Currency fallback
-            |--------------------------------------------------------------------------
-            */
 
             $currency = strtoupper(
                 $validated['currency']
@@ -496,22 +450,10 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                     ?? 'IDR'
             );
 
-            /*
-            |--------------------------------------------------------------------------
-            | Payment terms fallback
-            |--------------------------------------------------------------------------
-            */
-
             $terms =
                 $validated['terms']
                     ?? $companyProfile?->default_payment_terms
                     ?? null;
-
-            /*
-            |--------------------------------------------------------------------------
-            | Tax
-            |--------------------------------------------------------------------------
-            */
 
             $explicitTaxProvided =
                 array_key_exists(
@@ -524,17 +466,6 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 $companyProfile?->default_tax_rate ?? 0
             );
 
-            /*
-            |--------------------------------------------------------------------------
-            | Invoice status
-            |--------------------------------------------------------------------------
-            |
-            | Invoice baru selalu dianggap belum dibayar.
-            | Pembayaran akan mengubah status menjadi paid
-            | melalui payment/callback.
-            |
-            */
-
             $invoiceStatus =
                 $validated['status'] ?? 'draft';
 
@@ -542,14 +473,7 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 $invoiceStatus = 'sent';
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Buat invoice
-            |--------------------------------------------------------------------------
-            */
-
             $invoice = $user->invoices()->create([
-
                 'customer_id' =>
                     $validated['customer_id'],
 
@@ -585,12 +509,6 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
 
                 'status' => $invoiceStatus,
 
-                /*
-                |--------------------------------------------------------------------------
-                | PAYMENT
-                |--------------------------------------------------------------------------
-                */
-
                 'payment_type' =>
                     $paymentType,
 
@@ -610,12 +528,6 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 'template_config' =>
                     $validated['template_config']
                     ?? null,
-
-                /*
-                |--------------------------------------------------------------------------
-                | COMPANY SNAPSHOT
-                |--------------------------------------------------------------------------
-                */
 
                 'company_snapshot' =>
                     $companyProfile
@@ -637,80 +549,38 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
 
             /*
             |--------------------------------------------------------------------------
-            | INVOICE ITEMS
+            | INVOICE ITEMS & POTONG STOK PRODUK
             |--------------------------------------------------------------------------
             */
+
+            if ($invoiceStatus !== 'cancelled') {
+                $this->deductInvoiceStock($validated['items'], $user->id);
+            }
 
             $subtotal = 0;
             $itemSelections = [];
 
-            foreach (
-                $validated['items']
-                as $itemData
-            ) {
+            foreach ($validated['items'] as $itemData) {
+                $quantity = (float) $itemData['quantity'];
+                $unitPrice = (float) $itemData['unit_price'];
+                $itemDiscount = (float) ($itemData['discount'] ?? 0);
 
-                $quantity =
-                    (float) $itemData['quantity'];
-
-                $unitPrice =
-                    (float) $itemData['unit_price'];
-
-                $itemDiscount =
-                    (float) (
-                        $itemData['discount'] ?? 0
-                    );
-
-                /*
-                | Item discount tidak boleh
-                | melebihi nilai item.
-                */
-
-                $grossItemTotal =
-                    $quantity * $unitPrice;
-
-                $itemDiscount =
-                    min(
-                        $itemDiscount,
-                        $grossItemTotal
-                    );
-
-                $itemSubtotal = max(
-                    0,
-                    $grossItemTotal - $itemDiscount
-                );
+                $grossItemTotal = $quantity * $unitPrice;
+                $itemDiscount = min($itemDiscount, $grossItemTotal);
+                $itemSubtotal = max(0, $grossItemTotal - $itemDiscount);
 
                 $createdItem = $invoice->items()->create([
-
-                    'product_id' =>
-                        $itemData['product_id']
-                        ?? null,
-
-                    'product_name' =>
-                        $itemData['product_name'],
-
-                    'description' =>
-                        $itemData['description']
-                        ?? null,
-
-                    'quantity' =>
-                        $quantity,
-
-                    'unit' =>
-                        $itemData['unit']
-                        ?? 'unit',
-
-                    'unit_price' =>
-                        $unitPrice,
-
-                    'discount' =>
-                        $itemDiscount,
-
-                    'subtotal' =>
-                        $itemSubtotal,
+                    'product_id' => $itemData['product_id'] ?? null,
+                    'product_name' => $itemData['product_name'],
+                    'description' => $itemData['description'] ?? null,
+                    'quantity' => $quantity,
+                    'unit' => $itemData['unit'] ?? 'unit',
+                    'unit_price' => $unitPrice,
+                    'discount' => $itemDiscount,
+                    'subtotal' => $itemSubtotal,
                 ]);
-                $itemSelections[$createdItem->id] =
-                    $itemData['taxes'] ?? [];
 
+                $itemSelections[$createdItem->id] = $itemData['taxes'] ?? [];
                 $subtotal += $itemSubtotal;
             }
 
@@ -720,30 +590,16 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
             |--------------------------------------------------------------------------
             */
 
-            $discount =
-                (float) (
-                    $validated['discount'] ?? 0
-                );
+            $discount = (float) ($validated['discount'] ?? 0);
+            $discount = min($discount, $subtotal);
 
             /*
-            | Discount invoice tidak boleh
-            | melebihi subtotal.
-            */
-
-            $discount = min(
-                $discount,
-                $subtotal
-            );
-
-                        /*
             |--------------------------------------------------------------------------
             | TAX SELECTION
             |--------------------------------------------------------------------------
             */
 
-            $invoiceTaxSelections =
-                $validated['taxes'] ?? [];
-
+            $invoiceTaxSelections = $validated['taxes'] ?? [];
             $hasItemTaxSelections = false;
 
             foreach ($itemSelections as $selections) {
@@ -757,42 +613,22 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 !empty($invoiceTaxSelections)
                 || $hasItemTaxSelections;
 
-            /*
-            |--------------------------------------------------------------------------
-            | NEW TAX CALCULATION
-            |--------------------------------------------------------------------------
-            */
-
             if ($hasNewTaxSelections) {
-
                 $invoiceTaxService->sync(
                     $invoice,
                     $invoiceTaxSelections,
                     $itemSelections
                 );
-
             } else {
-
-                /*
-                |--------------------------------------------------------------------------
-                | LEGACY TAX FALLBACK
-                |--------------------------------------------------------------------------
-                */
-
                 $totalBeforeTax = max(
                     0,
                     $subtotal - $discount
                 );
 
                 if ($explicitTaxProvided) {
-
                     $tax = (float) $validated['tax'];
-
                 } else {
-
-                    $tax =
-                        $totalBeforeTax
-                        * ($defaultTaxRate / 100);
+                    $tax = $totalBeforeTax * ($defaultTaxRate / 100);
                 }
 
                 $total = $totalBeforeTax + $tax;
@@ -811,64 +647,33 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
             |--------------------------------------------------------------------------
             */
 
-            if (
-                $paymentType === 'recurring'
-            ) {
-
-                $startDate =
-                    $validated[
-                        'recurring_start_date'
-                    ];
+            if ($paymentType === 'recurring') {
+                $startDate = $validated['recurring_start_date'];
 
                 $invoice->recurringPayment()->create([
-
-                    'interval' =>
-                        $validated[
-                            'recurring_interval'
-                        ],
-
-                    'start_date' =>
-                        $startDate,
-
-                    'end_date' =>
-                        $validated[
-                            'recurring_end_date'
-                        ] ?? null,
-
-                    'next_payment_date' =>
-                        $startDate,
-
-                    'status' =>
-                        'active',
+                    'interval' => $validated['recurring_interval'],
+                    'start_date' => $startDate,
+                    'end_date' => $validated['recurring_end_date'] ?? null,
+                    'next_payment_date' => $startDate,
+                    'status' => 'active',
                 ]);
             }
 
             return $invoice;
         });
 
-        /*
-        |--------------------------------------------------------------------------
-        | RESPONSE
-        |--------------------------------------------------------------------------
-        */
-
         return response()->json([
-
-            'message' =>
-                'Invoice created successfully.',
-
-            'invoice' =>
-                $invoice->load([
-                    'customer',
-                    'template',
-                    'items.product',
-                    'payments',
-                    'recurringPayment',
-                    'emailLogs',
-                    'taxes',
-'items.taxes',
-                ]),
-
+            'message' => 'Invoice created successfully.',
+            'invoice' => $invoice->load([
+                'customer',
+                'template',
+                'items.product',
+                'payments',
+                'recurringPayment',
+                'emailLogs',
+                'taxes',
+                'items.taxes',
+            ]),
         ], 201);
     }
 
@@ -879,41 +684,34 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
         Request $request,
         Invoice $invoice
     ): JsonResponse {
-
         $this->authorizeInvoice(
             $request,
             $invoice
         );
 
         return response()->json([
-
-            'invoice' =>
-                $invoice->load([
-                    'customer',
-                    'template',
-                    'items.product',
-                    'payments',
-                    'recurringPayment',
-                    'emailLogs',
-                    'taxes',
-'items.taxes',
-                ]),
-
+            'invoice' => $invoice->load([
+                'customer',
+                'template',
+                'items.product',
+                'payments',
+                'recurringPayment',
+                'emailLogs',
+                'taxes',
+                'items.taxes',
+            ]),
         ]);
     }
 
     /**
-     * Invoice tidak dapat diedit setelah dibuat.
-     *
-     * Perubahan payment/status dilakukan melalui
-     * payment gateway dan callback.
+     * Memperbarui invoice dan menyesuaikan stok produk jika item atau status berubah.
      */
-   public function update(
-    Request $request,
-    Invoice $invoice,
-    PlanLimitService $planLimitService,
-    InvoiceTaxService $invoiceTaxService
-): JsonResponse {
+    public function update(
+        Request $request,
+        Invoice $invoice,
+        PlanLimitService $planLimitService,
+        InvoiceTaxService $invoiceTaxService
+    ): JsonResponse {
         $this->authorizeInvoice(
             $request,
             $invoice
@@ -921,26 +719,25 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
 
         $validated = $request->validate([
             'taxes' => ['sometimes', 'array'],
-'taxes.*.tax_type_id' => [
-    'required',
-    'integer',
-    'min:1',
-],
-'taxes.*.price_mode' => [
-    'required',
-    'in:inclusive,exclusive',
-],
+            'taxes.*.tax_type_id' => [
+                'required',
+                'integer',
+                'min:1',
+            ],
+            'taxes.*.price_mode' => [
+                'required',
+                'in:inclusive,exclusive',
+            ],
 
-'items.*.taxes' => ['nullable', 'array'],
-'items.*.taxes.*.tax_type_id' => [
-    'required',
-    'integer',
-    'min:1',
-],
-'items.*.taxes.*.price_mode' => [
-    'required',
-    'in:inclusive,exclusive',
-],
+            'items.*.taxes' => ['nullable', 'array'],
+            'items.*.taxes.*.tax_type_id' => [
+                'required',
+                'integer',
+            ],
+            'items.*.taxes.*.price_mode' => [
+                'required',
+                'in:inclusive,exclusive',
+            ],
             'due_date' => [
                 'nullable',
                 'date',
@@ -962,10 +759,10 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 'string',
             ],
             'status' => [
-    'nullable',
-    'string',
-    'in:draft,sent,overdue,cancelled',
-],
+                'nullable',
+                'string',
+                'in:draft,sent,overdue,cancelled',
+            ],
             'discount' => [
                 'nullable',
                 'numeric',
@@ -976,7 +773,6 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 'numeric',
                 'min:0',
             ],
-
             'currency' => [
                 'nullable',
                 'string',
@@ -987,10 +783,7 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
                 'integer',
                 'exists:templates,id',
             ],
-            'template_config' => [
-                'nullable',
-                'array',
-            ],
+            ...$this->templateConfigRules(),
             'items' => [
                 'nullable',
                 'array',
@@ -1099,162 +892,163 @@ if (!$companyProfile || empty(trim($companyProfile->company_name ?? ''))) {
             $updates['template_config'] = $validated['template_config'];
         }
 
+        DB::transaction(function () use (
+            $invoice,
+            $request,
+            &$updates,
+            $invoiceTaxService,
+            $validated
+        ) {
+            $lockedInvoice = Invoice::whereKey($invoice->id)
+                ->with('items')
+                ->lockForUpdate()
+                ->firstOrFail();
 
-DB::transaction(function () use (
-    $invoice,
-    $request,
-    &$updates,
-    $invoiceTaxService,
-    $validated
-) {
-    // Kunci invoice agar proses edit tidak bertabrakan
-    // dengan pembuatan atau persetujuan pembayaran.
-    $lockedInvoice = Invoice::whereKey($invoice->id)
-        ->lockForUpdate()
-        ->firstOrFail();
+            $previousStatus = $lockedInvoice->status;
+            $nextStatus = $updates['status'] ?? $previousStatus;
 
-    // Periksa transaksi Midtrans yang masih pending.
-    $hasPendingPayment = $lockedInvoice->payments()
-        ->where('status', 'pending')
-        ->exists();
+            $hasPendingPayment = $lockedInvoice->payments()
+                ->where('status', 'pending')
+                ->exists();
 
-    // Periksa bukti transfer yang menunggu verifikasi.
-    $hasPendingProof = $lockedInvoice->paymentProofs()
-        ->where('status', 'pending_review')
-        ->exists();
+            $hasPendingProof = $lockedInvoice->paymentProofs()
+                ->where('status', 'pending_review')
+                ->exists();
 
-    // Periksa pembayaran yang sudah berhasil.
-    $hasSuccessfulPayment = $lockedInvoice->payments()
-        ->whereIn('status', ['settlement', 'capture'])
-        ->exists();
+            $hasSuccessfulPayment = $lockedInvoice->payments()
+                ->whereIn('status', ['settlement', 'capture'])
+                ->exists();
 
-    if (
-        $hasPendingPayment ||
-        $hasPendingProof ||
-        $hasSuccessfulPayment
-    ) {
-        throw ValidationException::withMessages([
-            'invoice' => [
-                'Invoice tidak dapat diedit karena memiliki pembayaran aktif, bukti transfer yang menunggu verifikasi, atau pembayaran yang sudah berhasil.',
-            ],
-        ]);
-    }
-
-    $itemSelections = [];
-    $hasItemTaxSelections = false;
-
-    // Perbarui item jika dikirim oleh frontend.
-    if (
-        $request->has('items') &&
-        is_array($request->input('items'))
-    ) {
-        $subtotal = 0;
-        $itemsData = [];
-        $itemTaxSelectionsByIndex = [];
-
-        foreach ($validated['items'] ?? [] as $index => $item) {
-            $qty = (float) ($item['quantity'] ?? 1);
-            $unitPrice = (float) ($item['unit_price'] ?? 0);
-
-            $itemTotal = round($qty * $unitPrice, 2);
-
-            $itemDiscount = min(
-                (float) ($item['discount'] ?? 0),
-                $itemTotal
-            );
-
-            $itemSubtotal = round(
-                max(0, $itemTotal - $itemDiscount),
-                2
-            );
-
-            $subtotal += $itemSubtotal;
-
-            $itemsData[] = [
-                'product_id' => $item['product_id'] ?? null,
-                'product_name' => $item['product_name'] ?? 'Item',
-                'description' => $item['description'] ?? null,
-                'quantity' => $qty,
-                'unit' => $item['unit'] ?? 'unit',
-                'unit_price' => $unitPrice,
-                'discount' => $itemDiscount,
-                'subtotal' => $itemSubtotal,
-            ];
-
-            $itemTaxSelections = $item['taxes'] ?? [];
-
-            $itemTaxSelectionsByIndex[$index] = $itemTaxSelections;
-
-            if (!empty($itemTaxSelections)) {
-                $hasItemTaxSelections = true;
+            if (
+                $hasPendingPayment ||
+                $hasPendingProof ||
+                $hasSuccessfulPayment
+            ) {
+                throw ValidationException::withMessages([
+                    'invoice' => [
+                        'Invoice tidak dapat diedit karena memiliki pembayaran aktif, bukti transfer yang menunggu verifikasi, atau pembayaran yang sudah berhasil.',
+                    ],
+                ]);
             }
-        }
 
-        // Hitung nilai awal sebelum kalkulasi pajak.
-        $discount = (float) (
-            $updates['discount'] ?? $lockedInvoice->discount ?? 0
-        );
+            $itemSelections = [];
+            $hasItemTaxSelections = false;
+            $itemsUpdated = $request->has('items') && is_array($request->input('items'));
 
-        $tax = (float) (
-            $updates['tax'] ?? $lockedInvoice->tax ?? 0
-        );
+            if ($itemsUpdated) {
+                $subtotal = 0;
+                $itemsData = [];
+                $itemTaxSelectionsByIndex = [];
 
-        $total = max(0, $subtotal - min($discount, $subtotal) + $tax);
+                foreach ($validated['items'] ?? [] as $index => $item) {
+                    $qty = (float) ($item['quantity'] ?? 1);
+                    $unitPrice = (float) ($item['unit_price'] ?? 0);
 
-        $updates['subtotal'] = $subtotal;
-        $updates['total'] = $total;
+                    $itemTotal = round($qty * $unitPrice, 2);
 
-        // Hapus item lama. Snapshot pajak item ikut terhapus
-        // melalui foreign key cascadeOnDelete().
-        $lockedInvoice->items()->delete();
+                    $itemDiscount = min(
+                        (float) ($item['discount'] ?? 0),
+                        $itemTotal
+                    );
 
-        // Buat item baru dan hubungkan pilihan pajak
-        // dengan ID item yang baru dibuat.
-        $createdItems = $lockedInvoice->items()->createMany($itemsData);
+                    $itemSubtotal = round(
+                        max(0, $itemTotal - $itemDiscount),
+                        2
+                    );
 
-        foreach ($createdItems as $index => $createdItem) {
-            $itemSelections[$createdItem->id] =
-                $itemTaxSelectionsByIndex[$index] ?? [];
-        }
-    }
+                    $subtotal += $itemSubtotal;
 
-    // Simpan perubahan invoice terlebih dahulu agar
-    // InvoiceTaxService membaca diskon dan subtotal terbaru.
-    if (!empty($updates)) {
-        $lockedInvoice->update($updates);
-    }
+                    $itemsData[] = [
+                        'product_id' => $item['product_id'] ?? null,
+                        'product_name' => $item['product_name'] ?? 'Item',
+                        'description' => $item['description'] ?? null,
+                        'quantity' => $qty,
+                        'unit' => $item['unit'] ?? 'unit',
+                        'unit_price' => $unitPrice,
+                        'discount' => $itemDiscount,
+                        'subtotal' => $itemSubtotal,
+                    ];
 
-    // Periksa apakah invoice sebelumnya memiliki snapshot pajak.
-    $hasExistingTaxSnapshots =
-        $lockedInvoice->taxes()->exists() ||
-        $lockedInvoice->items()->whereHas('taxes')->exists();
+                    $itemTaxSelections = $item['taxes'] ?? [];
+                    $itemTaxSelectionsByIndex[$index] = $itemTaxSelections;
 
-    $invoiceTaxSelections = $validated['taxes'] ?? [];
+                    if (!empty($itemTaxSelections)) {
+                        $hasItemTaxSelections = true;
+                    }
+                }
 
-    // Jalankan kalkulasi pajak jika:
-    // 1. Ada pilihan pajak invoice baru.
-    // 2. Ada pilihan pajak item baru.
-    // 3. Snapshot pajak lama ada dan payload mengirim pilihan pajak.
-    $hasTaxSelectionPayload =
-        $request->has('taxes') ||
-        $request->has('items');
+                // Kembalikan stok item lama jika sebelumnya tidak cancelled
+                if ($previousStatus !== 'cancelled') {
+                    $this->restoreInvoiceStock($lockedInvoice, $request->user()->id);
+                }
 
-    $shouldSyncTaxes =
-        !empty($invoiceTaxSelections) ||
-        $hasItemTaxSelections ||
-        (
-            $hasExistingTaxSnapshots &&
-            $hasTaxSelectionPayload
-        );
+                // Potong stok item baru jika status baru tidak cancelled
+                if ($nextStatus !== 'cancelled') {
+                    $this->deductInvoiceStock($itemsData, $request->user()->id);
+                }
 
-    if ($shouldSyncTaxes) {
-        $invoiceTaxService->sync(
-            $lockedInvoice,
-            $invoiceTaxSelections,
-            $itemSelections
-        );
-    }
-});
+                $discount = (float) (
+                    $updates['discount'] ?? $lockedInvoice->discount ?? 0
+                );
+
+                $tax = (float) (
+                    $updates['tax'] ?? $lockedInvoice->tax ?? 0
+                );
+
+                $total = max(0, $subtotal - min($discount, $subtotal) + $tax);
+
+                $updates['subtotal'] = $subtotal;
+                $updates['total'] = $total;
+
+                $lockedInvoice->items()->delete();
+                $createdItems = $lockedInvoice->items()->createMany($itemsData);
+
+                foreach ($createdItems as $index => $createdItem) {
+                    $itemSelections[$createdItem->id] =
+                        $itemTaxSelectionsByIndex[$index] ?? [];
+                }
+            } elseif ($previousStatus !== 'cancelled' && $nextStatus === 'cancelled') {
+                // Jika items tidak dikirim tapi status berubah jadi cancelled, kembalikan stok
+                $this->restoreInvoiceStock($lockedInvoice, $request->user()->id);
+            } elseif ($previousStatus === 'cancelled' && $nextStatus !== 'cancelled') {
+                // Jika status diaktifkan kembali dari cancelled, potong stok lagi
+                $currentItems = $lockedInvoice->items->map(fn ($i) => [
+                    'product_id' => $i->product_id,
+                    'quantity' => $i->quantity,
+                ])->all();
+                $this->deductInvoiceStock($currentItems, $request->user()->id);
+            }
+
+            if (!empty($updates)) {
+                $lockedInvoice->update($updates);
+            }
+
+            $hasExistingTaxSnapshots =
+                $lockedInvoice->taxes()->exists() ||
+                $lockedInvoice->items()->whereHas('taxes')->exists();
+
+            $invoiceTaxSelections = $validated['taxes'] ?? [];
+
+            $hasTaxSelectionPayload =
+                $request->has('taxes') ||
+                $request->has('items');
+
+            $shouldSyncTaxes =
+                !empty($invoiceTaxSelections) ||
+                $hasItemTaxSelections ||
+                (
+                    $hasExistingTaxSnapshots &&
+                    $hasTaxSelectionPayload
+                );
+
+            if ($shouldSyncTaxes) {
+                $invoiceTaxService->sync(
+                    $lockedInvoice,
+                    $invoiceTaxSelections,
+                    $itemSelections
+                );
+            }
+        });
 
         return response()->json([
             'message' => 'Invoice updated successfully.',
@@ -1265,83 +1059,55 @@ DB::transaction(function () use (
                 'payments',
                 'recurringPayment',
                 'taxes',
-'items.taxes',
+                'items.taxes',
             ]),
         ]);
     }
 
     /**
-     * Menghapus invoice.
+     * Menghapus invoice dan mengembalikan stok jika invoice belum dibatalkan.
      */
     public function destroy(
         Request $request,
         Invoice $invoice
     ): JsonResponse {
-
         $this->authorizeInvoice(
             $request,
             $invoice
         );
 
-        /*
-        |--------------------------------------------------------------------------
-        | Jangan hapus invoice yang sudah dibayar.
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            $invoice->payment_status === 'paid'
-        ) {
-
+        if ($invoice->payment_status === 'paid') {
             return response()->json([
-
-                'message' =>
-                    'Paid invoice cannot be deleted.',
-
+                'message' => 'Paid invoice cannot be deleted.',
             ], 422);
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Jangan hapus invoice jika sudah ada
-        | payment settlement.
-        |--------------------------------------------------------------------------
-        */
 
         $hasSuccessfulPayment =
             $invoice->payments()
-                ->whereIn(
-                    'status',
-                    [
-                        'settlement',
-                        'capture',
-                    ]
-                )
+                ->whereIn('status', ['settlement', 'capture'])
                 ->exists();
 
         if ($hasSuccessfulPayment) {
-
             return response()->json([
-
-                'message' =>
-                    'Invoice with successful payment cannot be deleted.',
-
+                'message' => 'Invoice with successful payment cannot be deleted.',
             ], 422);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Hapus invoice
-        |--------------------------------------------------------------------------
-        */
+        DB::transaction(function () use ($request, $invoice) {
+            $lockedInvoice = Invoice::whereKey($invoice->id)
+                ->with('items')
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $invoice->delete();
+            if ($lockedInvoice->status !== 'cancelled') {
+                $this->restoreInvoiceStock($lockedInvoice, $request->user()->id);
+            }
+
+            $lockedInvoice->delete();
+        });
 
         return response()->json([
-
-            'message' =>
-                'Invoice deleted successfully.',
-
+            'message' => 'Invoice deleted successfully.',
         ]);
     }
 
@@ -1395,8 +1161,6 @@ DB::transaction(function () use (
                 'error_category' => null,
             ]);
 
-            // Perbarui Document Status ke 'sent' hanya jika masih 'draft'.
-            // Payment Status tidak mempengaruhi Document Status.
             if ($invoice->status === 'draft') {
                 $invoice->update([
                     'status' => 'sent',
@@ -1447,14 +1211,12 @@ DB::transaction(function () use (
     }
 
     /**
-     * Memastikan invoice memang milik user
-     * yang sedang login.
+     * Memastikan invoice memang milik user yang sedang login.
      */
     private function authorizeInvoice(
         Request $request,
         Invoice $invoice
     ): void {
-
         abort_unless(
             $invoice->user_id ===
             $request->user()->id,
@@ -1463,8 +1225,80 @@ DB::transaction(function () use (
     }
 
     /**
+     * Mengembalikan stok produk dari item invoice.
+     */
+    private function restoreInvoiceStock(Invoice $invoice, int $userId): void
+    {
+        $restores = [];
+
+        foreach ($invoice->items as $item) {
+            if (!empty($item->product_id)) {
+                $pid = (int) $item->product_id;
+                $restores[$pid] = ($restores[$pid] ?? 0) + (float) $item->quantity;
+            }
+        }
+
+        if (empty($restores)) {
+            return;
+        }
+
+        $products = Product::where('user_id', $userId)
+            ->whereIn('id', array_keys($restores))
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        foreach ($restores as $pid => $qty) {
+            if ($product = $products->get($pid)) {
+                $product->increment('stock', $qty);
+            }
+        }
+    }
+
+    /**
+     * Memvalidasi dan mengurangi stok produk berdasarkan daftar item.
+     */
+    private function deductInvoiceStock(array $items, int $userId): void
+    {
+        $deductions = [];
+
+        foreach ($items as $item) {
+            if (!empty($item['product_id'])) {
+                $pid = (int) $item['product_id'];
+                $deductions[$pid] = ($deductions[$pid] ?? 0) + (float) $item['quantity'];
+            }
+        }
+
+        if (empty($deductions)) {
+            return;
+        }
+
+        $products = Product::where('user_id', $userId)
+            ->whereIn('id', array_keys($deductions))
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        foreach ($deductions as $pid => $neededQty) {
+            $product = $products->get($pid);
+            if ($product && (float) $product->stock < $neededQty) {
+                throw ValidationException::withMessages([
+                    'items' => [
+                        "Stok produk \"{$product->name}\" tidak mencukupi (tersisa {$product->stock}, diminta {$neededQty}).",
+                    ],
+                ]);
+            }
+        }
+
+        foreach ($deductions as $pid => $neededQty) {
+            if ($product = $products->get($pid)) {
+                $product->decrement('stock', $neededQty);
+            }
+        }
+    }
+
+    /**
      * Ekspor daftar invoice ke file CSV.
-     * Fitur eksklusif paket Pro.
      */
     public function export(
         Request $request,
@@ -1543,5 +1377,141 @@ DB::transaction(function () use (
         };
 
         return response()->stream($callback, 200, $headers);
+    }
+
+    private function templateConfigRules(): array
+    {
+        $textFields = [
+            'business_name' => 255,
+            'business_address' => 1000,
+            'business_phone' => 50,
+            'business_email' => 255,
+            'business_website' => 255,
+            'invoice_title' => 100,
+            'invoice_subtitle' => 255,
+            'invoice_number' => 255,
+            'customer_name' => 255,
+            'customer_address' => 1000,
+            'customer_email' => 255,
+            'footer_title' => 150,
+            'footer_text' => 2000,
+            'signature_name' => 255,
+            'signature_position' => 255,
+            'bank_name' => 255,
+            'bank_account_name' => 255,
+            'bank_account_number' => 100,
+        ];
+
+        $rules = [
+            'template_config' => ['nullable', 'array', 'max:50'],
+
+            'template_config.template_id' => ['nullable', 'integer', 'min:1'],
+            'template_config.template_name' => ['nullable', 'string', 'max:100'],
+            'template_config.template_category' => ['nullable', 'string', 'max:50'],
+            'template_config.template_type' => [
+                'nullable',
+                'string',
+                'in:aurora,skyline,minimalist,corporate,blossom,elegant,modern-pro,gradient,classic,premium,bold,simple,business,artistic,dark,colorful,editorial,luxury,modernist,geometric,organic,abstract,vintage,tech,neon,clean,template-x,wave,magazine,elite',
+            ],
+
+            'template_config.header_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'template_config.accent_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'template_config.text_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'template_config.table_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+
+            'template_config.header_align' => ['nullable', 'in:left,center,right'],
+            'template_config.density' => ['nullable', 'in:compact,comfortable,spacious'],
+            'template_config.border_radius' => ['nullable', 'in:small,medium,large'],
+            'template_config.table_style' => ['nullable', 'in:striped,bordered,clean'],
+
+            'template_config.show_logo' => ['nullable', 'boolean'],
+            'template_config.show_signature' => ['nullable', 'boolean'],
+            'template_config.show_customer' => ['nullable', 'boolean'],
+            'template_config.show_items' => ['nullable', 'boolean'],
+            'template_config.show_totals' => ['nullable', 'boolean'],
+            'template_config.show_notes' => ['nullable', 'boolean'],
+            'template_config.show_footer' => ['nullable', 'boolean'],
+
+            'template_config.logo_url' => [
+                'nullable',
+                'string',
+                'max:2800000',
+                function ($attribute, $value, $fail) {
+                    $this->validateTemplateImage($attribute, $value, $fail);
+                },
+            ],
+
+            'template_config.signature_url' => [
+                'nullable',
+                'string',
+                'max:2800000',
+                function ($attribute, $value, $fail) {
+                    $this->validateTemplateImage($attribute, $value, $fail);
+                },
+            ],
+        ];
+
+        foreach ($textFields as $field => $max) {
+            $rules["template_config.$field"] = [
+                'nullable',
+                'string',
+                "max:$max",
+            ];
+        }
+
+        return $rules;
+    }
+
+    private function validateTemplateImage(
+        string $attribute,
+        mixed $value,
+        \Closure $fail
+    ): void {
+        if ($value === null || $value === '') {
+            return;
+        }
+
+        if (preg_match(
+            '/^data:image\/(png|jpeg|webp);base64,([a-zA-Z0-9+\/=]+)$/',
+            $value,
+            $matches
+        )) {
+            $decoded = base64_decode($matches[2], true);
+
+            if ($decoded === false || strlen($decoded) > 2 * 1024 * 1024) {
+                $fail('Ukuran gambar maksimal 2 MB atau format gambar tidak valid.');
+                return;
+            }
+
+            $imageInfo = @getimagesizefromstring($decoded);
+
+            $allowedMime = [
+                'png' => 'image/png',
+                'jpeg' => 'image/jpeg',
+                'webp' => 'image/webp',
+            ];
+
+            if (
+                !$imageInfo ||
+                ($allowedMime[$matches[1]] ?? null) !== ($imageInfo['mime'] ?? null)
+            ) {
+                $fail('Isi gambar tidak sesuai dengan format yang diizinkan.');
+            }
+
+            return;
+        }
+
+        if (
+            filter_var($value, FILTER_VALIDATE_URL) &&
+            in_array(
+                strtolower(parse_url($value, PHP_URL_SCHEME) ?? ''),
+                ['http', 'https'],
+                true
+            )
+        ) {
+            return;
+        }
+
+        $fail('URL gambar harus berupa HTTP/HTTPS atau Data URL PNG, JPEG, WEBP yang valid.');
     }
 }

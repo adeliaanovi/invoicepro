@@ -17,13 +17,13 @@ import CustomerStep from "../../components/invoice/CustomerStep";
 import ItemsStep from "../../components/invoice/ItemsStep";
 import TemplateStep, {
     TEMPLATES,
-    DEFAULT_CONFIG,
     findTemplate,
     buildTemplateConfig,
 } from "../../components/invoice/TemplateStep";
 import ReviewStep from "../../components/invoice/ReviewStep";
 import ConfirmModal from "../../components/ConfirmModal";
 import { getTaxTypes } from "../../api/taxes";
+
 /*
 |--------------------------------------------------------------------------
 | Generate invoice number
@@ -70,7 +70,6 @@ function generateInvoiceNumber(invoices = []) {
     return `${prefix}${String(nextNumber).padStart(3, "0")}`;
 }
 
-
 /*
 |--------------------------------------------------------------------------
 | Initial Form
@@ -86,9 +85,9 @@ const initialForm = {
     due_date: "",
     auto_reminder: true,
     discount: 0,
-tax: 0,
-taxes: [],
-currency: "IDR",
+    tax: 0,
+    taxes: [],
+    currency: "IDR",
     status: "draft",
     notes: "",
     template_id: defaultTemplate.id,
@@ -104,27 +103,25 @@ currency: "IDR",
         signature: null,
     },
 
-
     /*
-     * Payment
-     */
+    - Payment
+    */
     payment_type: "one_time",
     payment_gateway: null,
 
     /*
-     * Recurring
-     */
+    - Recurring
+    */
     recurring_interval: "monthly",
     recurring_start_date: "",
     recurring_end_date: "",
 
     /*
-     * Frontend-only customer contact information.
-     */
+    - Frontend-only customer contact information.
+    */
     customer_email: "",
     customer_phone: "",
 };
-
 
 function readLocalProductImages(userId) {
     const images = {};
@@ -159,11 +156,10 @@ function readLocalProductImages(userId) {
 
 export default function CreateInvoice() {
     const navigate = useNavigate();
-const location = useLocation();
-const { id } = useParams();
-const isEditMode = Boolean(id);
-const { user } = useAuth();
-
+    const location = useLocation();
+    const { id } = useParams();
+    const isEditMode = Boolean(id);
+    const { user } = useAuth();
 
     /*
     |--------------------------------------------------------------------------
@@ -174,7 +170,7 @@ const { user } = useAuth();
     const [step, setStep] = useState(1);
 
     const [customers, setCustomers] = useState([]);
-const [taxTypes, setTaxTypes] = useState([]);
+    const [taxTypes, setTaxTypes] = useState([]);
     const [products, setProducts] = useState([]);
 
     const [loadingData, setLoadingData] = useState(true);
@@ -182,57 +178,57 @@ const [taxTypes, setTaxTypes] = useState([]);
     const [saving, setSaving] = useState(false);
 
     const [validationModal, setValidationModal] = useState({
-    open: false,
-    title: "",
-    message: "",
+        open: false,
+        title: "",
+        message: "",
     });
 
     // Mencegah halaman scroll saat popup validasi terbuka
-// Tanpa mengubah position, width, atau overflow halaman
-useEffect(() => {
-    if (!validationModal.open) return;
+    // Tanpa mengubah position, width, atau overflow halaman
+    useEffect(() => {
+        if (!validationModal.open) return;
 
-    const preventScroll = (event) => {
-        event.preventDefault();
-    };
-
-    const preventScrollKeys = (event) => {
-        const blockedKeys = [
-            "ArrowUp",
-            "ArrowDown",
-            "PageUp",
-            "PageDown",
-            "Home",
-            "End",
-            " ",
-        ];
-
-        if (
-            blockedKeys.includes(event.key) &&
-            !["INPUT", "TEXTAREA", "SELECT"].includes(
-                document.activeElement?.tagName
-            )
-        ) {
+        const preventScroll = (event) => {
             event.preventDefault();
-        }
-    };
+        };
 
-    window.addEventListener("wheel", preventScroll, {
-        passive: false,
-    });
+        const preventScrollKeys = (event) => {
+            const blockedKeys = [
+                "ArrowUp",
+                "ArrowDown",
+                "PageUp",
+                "PageDown",
+                "Home",
+                "End",
+                " ",
+            ];
 
-    window.addEventListener("touchmove", preventScroll, {
-        passive: false,
-    });
+            if (
+                blockedKeys.includes(event.key) &&
+                !["INPUT", "TEXTAREA", "SELECT"].includes(
+                    document.activeElement?.tagName
+                )
+            ) {
+                event.preventDefault();
+            }
+        };
 
-    window.addEventListener("keydown", preventScrollKeys);
+        window.addEventListener("wheel", preventScroll, {
+            passive: false,
+        });
 
-    return () => {
-        window.removeEventListener("wheel", preventScroll);
-        window.removeEventListener("touchmove", preventScroll);
-        window.removeEventListener("keydown", preventScrollKeys);
-    };
-}, [validationModal.open]);
+        window.addEventListener("touchmove", preventScroll, {
+            passive: false,
+        });
+
+        window.addEventListener("keydown", preventScrollKeys);
+
+        return () => {
+            window.removeEventListener("wheel", preventScroll);
+            window.removeEventListener("touchmove", preventScroll);
+            window.removeEventListener("keydown", preventScrollKeys);
+        };
+    }, [validationModal.open]);
 
     const showValidation = (message, title = "Validasi Invoice") => {
         setValidationModal({
@@ -300,7 +296,6 @@ useEffect(() => {
         navigate,
     ]);
 
-
     /*
     |--------------------------------------------------------------------------
     | Load Customers, Products, Invoices
@@ -322,56 +317,53 @@ useEffect(() => {
         );
     }, [user?.id]);
 
-
     async function loadData() {
         try {
             setLoadingData(true);
 
-const [
-    customerData,
-    productData,
-    invoiceData,
-    taxTypeData,
-] = await Promise.all([
-    getCustomers(),
-    getProducts(),
-    getInvoices(),
-    getTaxTypes().catch((error) => {
-        console.warn(
-            "Failed to load tax types. Continuing without tax options.",
-            error
-        );
-        return [];
-    }),
-]);
+            const [
+                customerData,
+                productData,
+                invoiceData,
+                taxTypeData,
+            ] = await Promise.all([
+                getCustomers(),
+                getProducts(),
+                getInvoices(),
+                getTaxTypes().catch((error) => {
+                    console.warn(
+                        "Failed to load tax types. Continuing without tax options.",
+                        error
+                    );
+                    return [];
+                }),
+            ]);
 
-let companyData = {
-    company_profile: {}
-};
+            let companyData = {
+                company_profile: {},
+            };
 
-try {
-    companyData = await getCompanyProfile();
-} catch (error) {
-    console.warn(
-        "Company profile not found, using empty data."
-    );
-}
+            try {
+                companyData = await getCompanyProfile();
+            } catch (error) {
+                console.warn(
+                    "Company profile not found, using empty data."
+                );
+            }
 
+            // Ambil blob URL signature dari backend (private Supabase Storage)
+            let signatureBlobUrl = null;
 
-// Ambil blob URL signature dari backend (private Supabase Storage)
-let signatureBlobUrl = null;
-
-if (companyData?.company_profile?.signature_url) {
-    try {
-        signatureBlobUrl = await getCompanySignatureImage();
-    } catch (error) {
-        console.warn(
-            "Signature image not found or failed to load.",
-            error
-        );
-    }
-}
-
+            if (companyData?.company_profile?.signature_url) {
+                try {
+                    signatureBlobUrl = await getCompanySignatureImage();
+                } catch (error) {
+                    console.warn(
+                        "Signature image not found or failed to load.",
+                        error
+                    );
+                }
+            }
 
             const customerList =
                 customerData?.customers ??
@@ -388,13 +380,10 @@ if (companyData?.company_profile?.signature_url) {
                 invoiceData ??
                 [];
 
-
-
-
             setCustomers(customerList);
             setTaxTypes(
-    Array.isArray(taxTypeData) ? taxTypeData : []
-);
+                Array.isArray(taxTypeData) ? taxTypeData : []
+            );
 
             // Inject gambar dari localStorage (diunggah di halaman Products)
             const localImages = readLocalProductImages(user?.id);
@@ -446,24 +435,21 @@ if (companyData?.company_profile?.signature_url) {
                 };
             });
 
-
             /*
-             * Automatically generate
-             * the next invoice number.
-             */
+            - Automatically generate
+            - the next invoice number.
+            */
             const nextInvoiceNumber =
                 generateInvoiceNumber(invoiceList);
 
-
             /*
-             * Set today's date
-             * if not already available.
-             */
+            - Set today's date
+            - if not already available.
+            */
             const today =
                 new Date()
                     .toISOString()
                     .split("T")[0];
-
 
             setForm((current) => ({
                 ...current,
@@ -480,116 +466,116 @@ if (companyData?.company_profile?.signature_url) {
                     current.recurring_start_date ||
                     today,
             }));
+
             // Load detail invoice ketika halaman dibuka dalam mode edit.
-if (isEditMode && id) {
-    const detailResponse = await getInvoice(id);
-    const invoice = detailResponse?.invoice;
+            if (isEditMode && id) {
+                const detailResponse = await getInvoice(id);
+                const invoice = detailResponse?.invoice;
 
-    if (!invoice) {
-        throw new Error("Detail invoice tidak ditemukan.");
-    }
+                if (!invoice) {
+                    throw new Error("Detail invoice tidak ditemukan.");
+                }
 
-    const templateId =
-        invoice.template_id ??
-        invoice.template_config?.template_id ??
-        defaultTemplate.id;
+                const templateId =
+                    invoice.template_id ??
+                    invoice.template_config?.template_id ??
+                    defaultTemplate.id;
 
-    const selectedTemplate =
-        findTemplate(templateId) || defaultTemplate;
+                const selectedTemplate =
+                    findTemplate(templateId) || defaultTemplate;
 
-    const invoiceItems = (invoice.items || []).map((item) => ({
-        ...item,
+                const invoiceItems = (invoice.items || []).map((item) => ({
+                    ...item,
 
-        product_id: item.product_id ?? null,
+                    product_id: item.product_id ?? null,
 
-        product_name:
-            item.product_name ||
-            item.product?.name ||
-            item.description ||
-            "Item",
+                    product_name:
+                        item.product_name ||
+                        item.product?.name ||
+                        item.description ||
+                        "Item",
 
-        description:
-            item.description ||
-            item.product_name ||
-            item.product?.name ||
-            "Item",
+                    description:
+                        item.description ||
+                        item.product_name ||
+                        item.product?.name ||
+                        "Item",
 
-        quantity: Number(item.quantity ?? 1),
+                    quantity: Number(item.quantity ?? 1),
 
-        unit_price: Number(item.unit_price ?? 0),
-        taxes: (item.taxes || []).map((tax) => ({
-    tax_type_id: Number(tax.tax_type_id),
-    price_mode: tax.price_mode || "exclusive",
-})),
-    }));
+                    unit_price: Number(item.unit_price ?? 0),
+                    taxes: (item.taxes || []).map((tax) => ({
+                        tax_type_id: Number(tax.tax_type_id),
+                        price_mode: tax.price_mode || "exclusive",
+                    })),
+                }));
 
-    const recurring =
-        invoice.recurring_payment ||
-        invoice.recurringPayment ||
-        {};
+                const recurring =
+                    invoice.recurring_payment ||
+                    invoice.recurringPayment ||
+                    {};
 
-    setForm((current) => ({
-        ...current,
+                setForm((current) => ({
+                    ...current,
 
-        customer_id: invoice.customer_id ?? "",
+                    customer_id: invoice.customer_id ?? "",
 
-        invoice_number: invoice.invoice_number ?? "",
+                    invoice_number: invoice.invoice_number ?? "",
 
-        issue_date: invoice.issue_date?.slice(0, 10) ?? "",
+                    issue_date: invoice.issue_date?.slice(0, 10) ?? "",
 
-        due_date: invoice.due_date?.slice(0, 10) ?? "",
+                    due_date: invoice.due_date?.slice(0, 10) ?? "",
 
-        auto_reminder: invoice.auto_reminder ?? true,
+                    auto_reminder: invoice.auto_reminder ?? true,
 
-discount: Number(invoice.discount ?? 0),
-tax: Number(invoice.tax ?? 0),
+                    discount: Number(invoice.discount ?? 0),
+                    tax: Number(invoice.tax ?? 0),
 
-taxes: (invoice.taxes || []).map((tax) => ({
-    tax_type_id: Number(tax.tax_type_id),
-    price_mode: tax.price_mode || "exclusive",
-})),
+                    taxes: (invoice.taxes || []).map((tax) => ({
+                        tax_type_id: Number(tax.tax_type_id),
+                        price_mode: tax.price_mode || "exclusive",
+                    })),
 
-        currency: invoice.currency || "IDR",
+                    currency: invoice.currency || "IDR",
 
-        status: invoice.status || "draft",
+                    status: invoice.status || "draft",
 
-        notes: invoice.notes || "",
+                    notes: invoice.notes || "",
 
-        template_id: selectedTemplate.id,
+                    template_id: selectedTemplate.id,
 
-        template_config: buildTemplateConfig(
-            selectedTemplate,
-            invoice.template_config || {},
-            current.company_profile
-        ),
+                    template_config: buildTemplateConfig(
+                        selectedTemplate,
+                        invoice.template_config || {},
+                        current.company_profile
+                    ),
 
-        items: invoiceItems,
+                    items: invoiceItems,
 
-        payment_type: invoice.payment_type || "one_time",
+                    payment_type: invoice.payment_type || "one_time",
 
-        payment_gateway: invoice.payment_gateway ?? null,
+                    payment_gateway: invoice.payment_gateway ?? null,
 
-        recurring_interval:
-            invoice.recurring_interval ||
-            recurring.interval ||
-            "monthly",
+                    recurring_interval:
+                        invoice.recurring_interval ||
+                        recurring.interval ||
+                        "monthly",
 
-        recurring_start_date:
-            invoice.recurring_start_date ||
-            recurring.start_date ||
-            "",
+                    recurring_start_date:
+                        invoice.recurring_start_date ||
+                        recurring.start_date ||
+                        "",
 
-        recurring_end_date:
-            invoice.recurring_end_date ||
-            recurring.end_date ||
-            "",
+                    recurring_end_date:
+                        invoice.recurring_end_date ||
+                        recurring.end_date ||
+                        "",
 
-        customer_email: invoice.customer?.email || "",
+                    customer_email: invoice.customer?.email || "",
 
-        customer_phone: invoice.customer?.phone || "",
-    }));
-}
-
+                    customer_phone: invoice.customer?.phone || "",
+                }));
+            }
         } catch (error) {
             console.error(
                 "Failed to load invoice data:",
@@ -599,12 +585,10 @@ taxes: (invoice.taxes || []).map((tax) => ({
             window.alert(
                 "Failed to load customers, products, or invoice data."
             );
-
         } finally {
             setLoadingData(false);
         }
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -614,18 +598,16 @@ taxes: (invoice.taxes || []).map((tax) => ({
 
     function validatePayment() {
         /*
-         * One-time payment
-         */
+        - One-time payment
+        */
         if (form.payment_type === "one_time") {
             return true;
         }
 
-
         /*
-         * Recurring payment
-         */
+        - Recurring payment
+        */
         if (form.payment_type === "recurring") {
-
             if (!form.recurring_interval) {
                 window.alert(
                     "Please select a recurring interval."
@@ -634,7 +616,6 @@ taxes: (invoice.taxes || []).map((tax) => ({
                 return false;
             }
 
-
             if (!form.recurring_start_date) {
                 window.alert(
                     "Please select a recurring start date."
@@ -642,7 +623,6 @@ taxes: (invoice.taxes || []).map((tax) => ({
 
                 return false;
             }
-
 
             if (
                 form.recurring_end_date &&
@@ -659,14 +639,12 @@ taxes: (invoice.taxes || []).map((tax) => ({
             return true;
         }
 
-
         window.alert(
             "Please select a valid payment type."
         );
 
         return false;
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -675,24 +653,22 @@ taxes: (invoice.taxes || []).map((tax) => ({
     */
 
     async function saveInvoice(status = "draft") {
+        /*
+        - Customer validation
+        */
+        if (!form.customer_id) {
+            showValidation(
+                "Silakan pilih customer terlebih dahulu sebelum melanjutkan pembuatan invoice.",
+                "Customer Belum Dipilih"
+            );
 
-    /*
-    * Customer validation
-    */
-    if (!form.customer_id) {
-        showValidation(
-            "Silakan pilih customer terlebih dahulu sebelum melanjutkan pembuatan invoice.",
-            "Customer Belum Dipilih"
-        );
+            setStep(1);
 
-        setStep(1);
-
-        return;
-    }
-
+            return;
+        }
 
         /*
-        * Items
+        - Items
         */
         if (
             step === 2 &&
@@ -705,10 +681,9 @@ taxes: (invoice.taxes || []).map((tax) => ({
             return;
         }
 
-
         /*
-         * Invoice number validation
-         */
+        - Invoice number validation
+        */
         if (
             !form.invoice_number ||
             !form.invoice_number.trim()
@@ -722,179 +697,158 @@ taxes: (invoice.taxes || []).map((tax) => ({
             return;
         }
 
-
         /*
-         * Payment validation
-         */
+        - Payment validation
+        */
         if (!validatePayment()) {
             return;
         }
 
-
         try {
             setSaving(true);
 
+            /*
+            - Normalize invoice items
+            - before sending to Laravel.
+            */
+            const normalizedItems = form.items.map((item) => ({
+                ...item,
+
+                product_id: item.product_id ? Number(item.product_id) : null,
+
+                product_name:
+                    item.product_name ||
+                    item.description ||
+                    "Item",
+
+                description:
+                    item.description ||
+                    item.product_name ||
+                    "Item",
+
+                quantity: Number(item.quantity || 0),
+
+                unit_price: Number(item.unit_price || 0),
+            }));
 
             /*
-             * Normalize invoice items
-             * before sending to Laravel.
-             */
-            const normalizedItems =
-                form.items.map((item) => ({
-                    ...item,
-
-                    product_name:
-                        item.product_name ||
-                        item.description ||
-                        "Item",
-
-                    description:
-                        item.description ||
-                        item.product_name ||
-                        "Item",
-
-                    quantity:
-                        Number(
-                            item.quantity || 0
-                        ),
-
-                    unit_price:
-                        Number(
-                            item.unit_price || 0
-                        ),
-                }));
-
-
-            /*
-             * Payment gateway is currently
-             * not being used.
-             *
-             * Keep it null until a real
-             * payment gateway is integrated.
-             */
+            - Payment gateway is currently
+            - not being used.
+            *
+            - Keep it null until a real
+            - payment gateway is integrated.
+            */
             const paymentGateway =
                 form.payment_type === "one_time" ||
                 form.payment_type === "recurring"
                     ? null
                     : null;
 
+            const selectedTmpl = findTemplate(
+                form.template_config?.template_id ??
+                form.template_id ??
+                1
+            );
 
+            // Periksa paket user
+            const isPro = user?.subscription?.plan?.slug === "pro";
 
-const selectedTmpl = findTemplate(
-    form.template_config?.template_id ??
-    form.template_id ??
-    1
-);
+            // User Free hanya boleh menggunakan template 01–03
+            if (!isPro && Number(selectedTmpl.id) > 3) {
+                showValidation(
+                    "Template ini hanya tersedia untuk pengguna Pro. Silakan pilih Template 01, 02, atau 03.",
+                    "Template Premium"
+                );
+                return;
+            }
 
-// Periksa paket user
-const isPro = user?.subscription?.plan?.slug === "pro";
+            const finalTemplateConfig = buildTemplateConfig(
+                selectedTmpl,
+                form.template_config,
+                form.company_profile
+            );
 
-// User Free hanya boleh menggunakan template 01–03
-if (!isPro && Number(selectedTmpl.id) > 3) {
-    showValidation(
-        "Template ini hanya tersedia untuk pengguna Pro. Silakan pilih Template 01, 02, atau 03.",
-        "Template Premium"
-    );
-    return;
-}
+            const payload = {
+                ...form,
 
-const finalTemplateConfig = buildTemplateConfig(
-    selectedTmpl,
-    form.template_config,
-    form.company_profile
-);
+                invoice_number: form.invoice_number.trim(),
+                status,
 
-const payload = {
-    ...form,
+                // Gunakan ID template yang benar-benar dipilih
+                template_id: selectedTmpl.id,
 
-    invoice_number: form.invoice_number.trim(),
-    status,
+                template_config: finalTemplateConfig,
 
-    // Gunakan ID template yang benar-benar dipilih
-    template_id: selectedTmpl.id,
+                tax: Number(form.tax || 0),
+                discount: Number(form.discount || 0),
 
-    template_config: finalTemplateConfig,
+                payment_type: form.payment_type,
+                payment_gateway: paymentGateway,
 
-    tax: Number(form.tax || 0),
-    discount: Number(form.discount || 0),
+                recurring_interval:
+                    form.payment_type === "recurring"
+                        ? form.recurring_interval
+                        : null,
 
-    payment_type: form.payment_type,
-    payment_gateway: paymentGateway,
+                recurring_start_date:
+                    form.payment_type === "recurring"
+                        ? form.recurring_start_date
+                        : null,
 
-    recurring_interval:
-        form.payment_type === "recurring"
-            ? form.recurring_interval
-            : null,
+                recurring_end_date:
+                    form.payment_type === "recurring"
+                        ? form.recurring_end_date || null
+                        : null,
 
-    recurring_start_date:
-        form.payment_type === "recurring"
-            ? form.recurring_start_date
-            : null,
+                items: normalizedItems,
+            };
 
-    recurring_end_date:
-        form.payment_type === "recurring"
-            ? form.recurring_end_date || null
-            : null,
+            console.log("DEBUG TEMPLATE:", {
+                userPlan: user?.subscription?.plan?.slug,
+                selectedTemplateId: selectedTmpl.id,
+                payloadTemplateId: payload.template_id,
+                configTemplateId: payload.template_config?.template_id,
+            });
 
-    items: normalizedItems,
-};
-
-console.log("DEBUG TEMPLATE:", {
-    userPlan: user?.subscription?.plan?.slug,
-    selectedTemplateId: selectedTmpl.id,
-    payloadTemplateId: payload.template_id,
-    configTemplateId: payload.template_config?.template_id,
-});
             /*
-             * Create invoice
-             */
+            - Create or update invoice
+            */
             const response = isEditMode
-    ? await updateInvoice(id, payload)
-    : await createInvoice(payload);
-
-console.log(
-    isEditMode ? "Invoice updated:" : "Invoice created:",
-    response
-);
-
+                ? await updateInvoice(id, payload)
+                : await createInvoice(payload);
 
             console.log(
-                "Invoice created:",
+                isEditMode ? "Invoice updated:" : "Invoice created:",
                 response
             );
 
-
             /*
-            * Go to invoice list + kirim state untuk toast
+            - Go to invoice list + kirim state untuk toast
             */
             navigate("/invoices", {
-    replace: true,
-    state: {
-        invoiceCreated: !isEditMode,
-        invoiceUpdated: isEditMode,
-        invoiceType: form.payment_type,
-    },
-});
-
+                replace: true,
+                state: {
+                    invoiceCreated: !isEditMode,
+                    invoiceUpdated: isEditMode,
+                    invoiceType: form.payment_type,
+                },
+            });
         } catch (error) {
             console.error(
                 "Failed to create invoice:",
                 error
             );
 
-
             const backendMessage =
                 error?.response?.data
                     ?.message || "";
 
-
             /*
-             * Laravel validation errors
-             */
+            - Laravel validation errors
+            */
             const validationErrors =
                 error?.response?.data
                     ?.errors;
-
 
             if (
                 validationErrors &&
@@ -919,13 +873,12 @@ console.log(
                 }
             }
 
-
             /*
-             * Duplicate invoice number
-             *
-             * Automatically generate
-             * a new number.
-             */
+            - Duplicate invoice number
+            *
+            - Automatically generate
+            - a new number.
+            */
             if (
                 backendMessage
                     .toLowerCase()
@@ -947,7 +900,6 @@ console.log(
                             invoiceList
                         );
 
-
                     setForm(
                         (current) => ({
                             ...current,
@@ -957,13 +909,11 @@ console.log(
                         })
                     );
 
-
                     window.alert(
                         `Invoice number already exists.\n\nA new invoice number has been generated:\n${newInvoiceNumber}\n\nPlease click Create Invoice again.`
                     );
 
                     setStep(1);
-
                 } catch {
                     window.alert(
                         "Invoice number already exists. Please enter another invoice number."
@@ -974,7 +924,6 @@ console.log(
 
                 return;
             }
-
 
             const message =
                 backendMessage ||
@@ -990,12 +939,10 @@ console.log(
                     ? "Profil Perusahaan Belum Lengkap"
                     : "Gagal Membuat Invoice"
             );
-
         } finally {
             setSaving(false);
         }
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -1004,9 +951,8 @@ console.log(
     */
 
     function goNext() {
-
         /*
-        * Customer
+        - Customer
         */
         if (
             step === 1 &&
@@ -1020,10 +966,9 @@ console.log(
             return;
         }
 
-
         /*
-         * Items
-         */
+        - Items
+        */
         if (
             step === 2 &&
             (
@@ -1039,10 +984,9 @@ console.log(
             return;
         }
 
-
         /*
-         * Template
-         */
+        - Template
+        */
         if (
             step === 3 &&
             !form.template_id
@@ -1055,16 +999,14 @@ console.log(
             return;
         }
 
-
         /*
-         * Payment validation
-         */
+        - Payment validation
+        */
         if (step === 4) {
             if (!validatePayment()) {
                 return;
             }
         }
-
 
         if (step < 4) {
             setStep(
@@ -1073,7 +1015,6 @@ console.log(
             );
         }
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -1092,88 +1033,51 @@ console.log(
         }
     }
 
-
     /*
     |--------------------------------------------------------------------------
-    | Step Titles
+    | Step Titles & Labels
     |--------------------------------------------------------------------------
     */
 
     function getStepTitle() {
-        if (step === 1) {
-            return "Customer";
-        }
-
-        if (step === 2) {
-            return "Items";
-        }
-
-        if (step === 3) {
-            return "Template";
-        }
-
+        if (step === 1) return "Customer";
+        if (step === 2) return "Items";
+        if (step === 3) return "Template";
         return "Review";
     }
-
 
     function getStepDescription() {
         if (step === 1) {
             return "Select the customer who will receive this invoice.";
         }
-
         if (step === 2) {
             return "Add the products or services included in this invoice.";
         }
-
         if (step === 3) {
             return "Choose and customize the invoice template you want to use.";
         }
-
-        return "Review all invoice details before creating the invoice.";
+        return "Review all invoice details and payment schedule before saving.";
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | Navigation Text
-    |--------------------------------------------------------------------------
-    */
-
     function getBackText() {
-        if (step === 2) {
-            return "Back to Customer";
-        }
-
-        if (step === 3) {
-            return "Back to Items";
-        }
-
-        if (step === 4) {
-            return "Back to Template";
-        }
-
+        if (step === 2) return "Back to Customer";
+        if (step === 3) return "Back to Items";
+        if (step === 4) return "Back to Template";
         return "Cancel";
     }
 
-
     function getNextText() {
-        if (step === 1) {
-            return "Continue to Items";
-        }
-
-        if (step === 2) {
-            return "Continue to Template";
-        }
-
-        if (step === 3) {
-            return "Continue to Review";
-        }
-
+        if (step === 1) return "Continue to Items";
+        if (step === 2) return "Continue to Template";
+        if (step === 3) return "Continue to Review";
         return saving
-            ? "Creating..."
+            ? isEditMode
+                ? "Saving..."
+                : "Creating..."
+            : isEditMode
+            ? "Save Changes"
             : "Create Invoice";
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -1183,18 +1087,13 @@ console.log(
 
     if (loadingData) {
         return (
-            <div className="mx-auto w-full max-w-7xl space-y-6">
-
-                <div className="h-8 w-64 animate-pulse rounded-lg bg-slate-200" />
-
-                <div className="h-20 animate-pulse rounded-2xl bg-slate-200" />
-
-                <div className="h-[500px] animate-pulse rounded-2xl bg-slate-200" />
-
+            <div className="create-invoice-page mx-auto w-full max-w-7xl space-y-6">
+                <div className="h-36 animate-pulse rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)]" />
+                <div className="h-20 animate-pulse rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)]" />
+                <div className="h-[460px] animate-pulse rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)]" />
             </div>
         );
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -1202,71 +1101,44 @@ console.log(
     |--------------------------------------------------------------------------
     */
 
+    const pageTitle = isEditMode ? "Edit Invoice" : "Create Invoice";
+    const pageSubtitle = isEditMode
+        ? `Update invoice ${form.invoice_number || ""} step by step.`
+        : "Create a professional invoice in a few simple steps.";
+
     return (
-        <div className="mx-auto w-full max-w-7xl space-y-6">
+        <div className="create-invoice-page mx-auto w-full max-w-7xl space-y-6 pb-20">
+            {/* HERO HEADER + STEP INFO MENYATU (TANPA BUBBLE BERLEBIH) */}
+            {/* HERO HEADER RINGKAS */}
+            <section className="invoices-hero-banner rounded-3xl border border-[var(--app-border)] px-6 py-6 sm:px-7 sm:py-7">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--app-effective-accent)]">
+                            INVOICE MANAGEMENT
+                        </p>
 
-            {/* =================================================
-                PAGE HEADER
-            ================================================= */}
+                        <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-[var(--app-text)] sm:text-[28px]">
+                            {pageTitle}
+                        </h1>
 
-            <div>
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--app-text-secondary)] sm:text-[13px]">
+                            {pageSubtitle}
+                        </p>
+                    </div>
 
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Invoice Management
-                </p>
-
-                <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-                    Create Invoice
-                </h1>
-
-                <p className="mt-1 text-sm text-slate-500">
-                    Create a professional invoice in a few simple steps.
-                </p>
-
-            </div>
-
-
-            {/* =================================================
-                STEPPER
-            ================================================= */}
-
-            <InvoiceStepper
-                step={step}
-            />
-
-
-            {/* =================================================
-                STEP INFORMATION
-            ================================================= */}
-
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Step {step} of 4
-                </p>
-
-
-                <div className="mt-1 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-
-                    <h2 className="text-xl font-bold text-slate-900">
-                        {getStepTitle()}
-                    </h2>
-
-                    <p className="text-sm text-slate-500">
-                        {getStepDescription()}
-                    </p>
-
+                    <div className="self-start rounded-full border border-[var(--app-border)] bg-[var(--app-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--app-text)] sm:self-center">
+                        Step {step}/4
+                    </div>
                 </div>
+            </section>
 
+            {/* STEPPER */}
+            <div className="rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4 shadow-xs sm:p-5">
+                <InvoiceStepper step={step} />
             </div>
 
-
-            {/* =================================================
-                STEP CONTENT
-            ================================================= */}
-
+            {/* STEP CONTENT */}
             <div>
-
                 {step === 1 && (
                     <CustomerStep
                         customers={customers}
@@ -1275,66 +1147,52 @@ console.log(
                     />
                 )}
 
-
                 {step === 2 && (
-    <ItemsStep
-        products={products}
-        taxTypes={taxTypes}
-        form={form}
-        setForm={setForm}
-    />
-)}
-
-                {step === 3 && (
-    <TemplateStep
-    customers={customers}
-    form={form}
-    setForm={setForm}
-    customer={selectedCustomer}
-    taxTypes={taxTypes}
-/>
+                    <ItemsStep
+                        products={products}
+                        taxTypes={taxTypes}
+                        form={form}
+                        setForm={setForm}
+                    />
                 )}
 
+                {step === 3 && (
+                    <TemplateStep
+                        customers={customers}
+                        form={form}
+                        setForm={setForm}
+                        customer={selectedCustomer}
+                        taxTypes={taxTypes}
+                    />
+                )}
 
                 {step === 4 && (
                     <div className="space-y-6">
-
                         <ReviewStep
-    form={form}
-    setForm={setForm}
-    customers={customers}
-    taxTypes={taxTypes}
-    onEditTemplate={() =>
-        setStep(3)
-    }
-/>
+                            form={form}
+                            setForm={setForm}
+                            customers={customers}
+                            taxTypes={taxTypes}
+                            onEditTemplate={() => setStep(3)}
+                        />
 
-
-                        {/* =================================================
-                            PAYMENT TYPE
-                        ================================================= */}
-
-                        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-
+                        {/* PAYMENT TYPE */}
+                        <div className="rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 shadow-xs sm:p-6">
                             <div>
-                                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                                    Payment
+                                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--app-effective-accent)]">
+                                    PAYMENT SCHEDULE
                                 </p>
 
-                                <h3 className="mt-1 text-lg font-bold text-slate-900">
+                                <h3 className="mt-1 text-lg font-bold text-[var(--app-text)]">
                                     Payment Type
                                 </h3>
 
-                                <p className="mt-1 text-sm text-slate-500">
+                                <p className="mt-1 text-xs text-[var(--app-text-secondary)] sm:text-sm">
                                     Choose whether this invoice is paid once or repeated on a schedule.
                                 </p>
                             </div>
 
-
-                            {/* PAYMENT TYPE */}
-
                             <div className="mt-5 grid gap-4 md:grid-cols-2">
-
                                 <button
                                     type="button"
                                     onClick={() =>
@@ -1343,37 +1201,32 @@ console.log(
                                             payment_type: "one_time",
                                         }))
                                     }
-                                    className={`rounded-xl border p-5 text-left transition ${
+                                    className={`rounded-2xl border p-5 text-left transition ${
                                         form.payment_type === "one_time"
-                                            ? "border-slate-900 bg-slate-50 ring-2 ring-slate-900"
-                                            : "border-slate-200 bg-white hover:border-slate-400"
+                                            ? "border-[var(--app-effective-accent)] bg-[var(--app-accent-soft)]/50 ring-1 ring-[var(--app-effective-accent)]"
+                                            : "border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-hover)]"
                                     }`}
                                 >
-
                                     <div className="flex items-start gap-3">
-
                                         <div
-                                            className={`mt-1 h-4 w-4 rounded-full border ${
+                                            className={`mt-1 h-4 w-4 shrink-0 rounded-full border transition ${
                                                 form.payment_type === "one_time"
-                                                    ? "border-slate-900 bg-slate-900"
-                                                    : "border-slate-300 bg-white"
+                                                    ? "border-[var(--app-effective-accent)] bg-[var(--app-effective-accent)]"
+                                                    : "border-[var(--app-border)] bg-[var(--app-surface)]"
                                             }`}
                                         />
 
                                         <div>
-                                            <p className="font-bold text-slate-900">
+                                            <p className="font-bold text-[var(--app-text)]">
                                                 One Time
                                             </p>
 
-                                            <p className="mt-1 text-sm text-slate-500">
+                                            <p className="mt-1 text-xs text-[var(--app-text-secondary)] sm:text-sm">
                                                 Customer pays this invoice once.
                                             </p>
                                         </div>
-
                                     </div>
-
                                 </button>
-
 
                                 <button
                                     type="button"
@@ -1383,60 +1236,46 @@ console.log(
                                             payment_type: "recurring",
                                         }))
                                     }
-                                    className={`rounded-xl border p-5 text-left transition ${
+                                    className={`rounded-2xl border p-5 text-left transition ${
                                         form.payment_type === "recurring"
-                                            ? "border-slate-900 bg-slate-50 ring-2 ring-slate-900"
-                                            : "border-slate-200 bg-white hover:border-slate-400"
+                                            ? "border-[var(--app-effective-accent)] bg-[var(--app-accent-soft)]/50 ring-1 ring-[var(--app-effective-accent)]"
+                                            : "border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-hover)]"
                                     }`}
                                 >
-
                                     <div className="flex items-start gap-3">
-
                                         <div
-                                            className={`mt-1 h-4 w-4 rounded-full border ${
+                                            className={`mt-1 h-4 w-4 shrink-0 rounded-full border transition ${
                                                 form.payment_type === "recurring"
-                                                    ? "border-slate-900 bg-slate-900"
-                                                    : "border-slate-300 bg-white"
+                                                    ? "border-[var(--app-effective-accent)] bg-[var(--app-effective-accent)]"
+                                                    : "border-[var(--app-border)] bg-[var(--app-surface)]"
                                             }`}
                                         />
 
                                         <div>
-                                            <p className="font-bold text-slate-900">
+                                            <p className="font-bold text-[var(--app-text)]">
                                                 Recurring
                                             </p>
 
-                                            <p className="mt-1 text-sm text-slate-500">
+                                            <p className="mt-1 text-xs text-[var(--app-text-secondary)] sm:text-sm">
                                                 Repeat this invoice weekly, monthly, or yearly.
                                             </p>
                                         </div>
-
                                     </div>
-
                                 </button>
-
                             </div>
 
-
-                            {/* =================================================
-                                RECURRING OPTIONS
-                            ================================================= */}
-
+                            {/* RECURRING OPTIONS */}
                             {form.payment_type === "recurring" && (
-                                <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
-
+                                <div className="mt-6 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-5">
                                     <div className="grid gap-5 md:grid-cols-3">
-
                                         {/* INTERVAL */}
-
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-xs font-semibold text-[var(--app-text)] sm:text-sm">
                                                 Interval
                                             </label>
 
                                             <select
-                                                value={
-                                                    form.recurring_interval
-                                                }
+                                                value={form.recurring_interval}
                                                 onChange={(event) =>
                                                     setForm((current) => ({
                                                         ...current,
@@ -1444,7 +1283,7 @@ console.log(
                                                             event.target.value,
                                                     }))
                                                 }
-                                                className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                                                className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-4 py-2.5 text-sm text-[var(--app-text)] outline-none transition focus:border-[var(--app-effective-accent)]"
                                             >
                                                 <option value="weekly">
                                                     Weekly
@@ -1460,19 +1299,15 @@ console.log(
                                             </select>
                                         </div>
 
-
                                         {/* START DATE */}
-
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-xs font-semibold text-[var(--app-text)] sm:text-sm">
                                                 Start Date
                                             </label>
 
                                             <input
                                                 type="date"
-                                                value={
-                                                    form.recurring_start_date
-                                                }
+                                                value={form.recurring_start_date}
                                                 min={
                                                     form.issue_date ||
                                                     undefined
@@ -1484,23 +1319,19 @@ console.log(
                                                             event.target.value,
                                                     }))
                                                 }
-                                                className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                                                className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-4 py-2.5 text-sm text-[var(--app-text)] outline-none transition focus:border-[var(--app-effective-accent)]"
                                             />
                                         </div>
 
-
                                         {/* END DATE */}
-
                                         <div>
-                                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                                            <label className="mb-2 block text-xs font-semibold text-[var(--app-text)] sm:text-sm">
                                                 End Date
                                             </label>
 
                                             <input
                                                 type="date"
-                                                value={
-                                                    form.recurring_end_date
-                                                }
+                                                value={form.recurring_end_date}
                                                 min={
                                                     form.recurring_start_date ||
                                                     form.issue_date ||
@@ -1513,86 +1344,60 @@ console.log(
                                                             event.target.value,
                                                     }))
                                                 }
-                                                className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                                                className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-4 py-2.5 text-sm text-[var(--app-text)] outline-none transition focus:border-[var(--app-effective-accent)]"
                                             />
 
-                                            <p className="mt-2 text-xs text-slate-400">
+                                            <p className="mt-2 text-xs text-[var(--app-text-secondary)]">
                                                 Optional. Leave empty for an ongoing recurring invoice.
                                             </p>
                                         </div>
-
                                     </div>
-
                                 </div>
                             )}
-
                         </div>
-
                     </div>
                 )}
-
             </div>
 
-
-            {/* =================================================
-                BOTTOM NAVIGATION
-            ================================================= */}
-
+            {/* BOTTOM NAVIGATION */}
             <div className="sticky bottom-4 z-20">
-
-                <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between">
-
+                <div className="flex flex-col gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)]/95 p-4 shadow-lg backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
                     {/* BACK */}
-
                     <button
                         type="button"
                         onClick={goBack}
                         disabled={saving}
-                        className="rounded-lg border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-5 py-2.5 text-xs font-semibold text-[var(--app-text-secondary)] transition hover:bg-[var(--app-hover)] hover:text-[var(--app-text)] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                     >
                         {getBackText()}
                     </button>
 
-
                     {/* NEXT / CREATE */}
-
                     <div className="flex flex-col gap-2 sm:flex-row">
-
                         {step === 4 ? (
-
                             <button
                                 type="button"
-                                onClick={() =>
-                                    saveInvoice("draft")
-                                }
+                                onClick={() => saveInvoice("draft")}
                                 disabled={saving}
-                                className="rounded-lg bg-slate-900 px-6 py-3 text-sm font-bold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="rounded-xl bg-[var(--app-effective-accent)] px-6 py-2.5 text-xs font-bold text-[var(--app-accent-contrast)] shadow-xs transition hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                             >
-                                {saving
-                                    ? "Creating..."
-                                    : "Create Invoice"}
+                                {getNextText()}
                             </button>
-
                         ) : (
-
                             <button
                                 type="button"
                                 onClick={goNext}
                                 disabled={saving}
-                                className="rounded-lg bg-slate-900 px-6 py-3 text-sm font-bold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="rounded-xl bg-[var(--app-effective-accent)] px-6 py-2.5 text-xs font-bold text-[var(--app-accent-contrast)] shadow-xs transition hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                             >
                                 {getNextText()}
                             </button>
-
                         )}
-
                     </div>
-
                 </div>
-
             </div>
 
-            {/* POPUP VALIDASI CUSTOMER */}
+            {/* POPUP VALIDASI */}
             <ConfirmModal
                 open={validationModal.open}
                 type="error"
@@ -1603,8 +1408,6 @@ console.log(
                 onConfirm={closeValidation}
                 onCancel={closeValidation}
             />
-
         </div>
-
     );
 }

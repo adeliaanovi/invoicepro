@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 export default function PaymentModal({
     open,
     plan,
@@ -6,6 +8,16 @@ export default function PaymentModal({
     onCancel,
     onClose,
 }) {
+    const { i18n } = useTranslation();
+
+    const isEnglish = (
+        i18n.resolvedLanguage ||
+        i18n.language ||
+        "id"
+    ).startsWith("en");
+
+    const tr = (id, en) => (isEnglish ? en : id);
+
     if (!open || !plan) {
         return null;
     }
@@ -47,10 +59,14 @@ export default function PaymentModal({
                 <div className="flex items-start justify-between">
                     <div>
                         <h2 className="text-lg font-bold text-[#17335E]">
-                            Upgrade to {plan.name}
+                            {tr("Upgrade ke", "Upgrade to")} {plan.name}
                         </h2>
+
                         <p className="mt-2 text-sm leading-6 text-slate-500">
-                            Selesaikan pembayaran untuk mengaktifkan paket {plan.name}.
+                            {tr(
+                                `Selesaikan pembayaran untuk mengaktifkan paket ${plan.name}.`,
+                                `Complete your payment to activate the ${plan.name} plan.`
+                            )}
                         </p>
                     </div>
 
@@ -59,6 +75,7 @@ export default function PaymentModal({
                         onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
+
                             if (!loading && handleClose) {
                                 handleClose();
                             }
@@ -75,21 +92,30 @@ export default function PaymentModal({
                             hover:text-slate-600
                             disabled:cursor-not-allowed
                         "
-                        aria-label="Tutup modal"
+                        aria-label={tr("Tutup modal", "Close modal")}
                     >
-                        <span className="text-xl leading-none">&times;</span>
+                        <span className="text-xl leading-none">
+                            &times;
+                        </span>
                     </button>
                 </div>
 
                 {/* PRICE */}
                 <div className="mt-5 rounded-xl bg-slate-50 p-4">
-                    <p className="text-xs text-slate-400">Total pembayaran</p>
+                    <p className="text-xs text-slate-400">
+                        {tr("Total Pembayaran", "Total Payment")}
+                    </p>
+
                     <p className="mt-1 text-2xl font-bold text-[#17335E]">
                         Rp {Number(plan.price).toLocaleString("id-ID")}
                     </p>
+
                     {plan.billing_cycle && (
                         <p className="mt-1 text-xs text-slate-400">
-                            / {plan.billing_cycle === "monthly" ? "bulan" : plan.billing_cycle}
+                            /{" "}
+                            {plan.billing_cycle === "monthly"
+                                ? tr("bulan", "month")
+                                : plan.billing_cycle}
                         </p>
                     )}
                 </div>
@@ -97,14 +123,21 @@ export default function PaymentModal({
                 {/* PAYMENT INFO */}
                 <div className="mt-5 rounded-xl border border-slate-200 p-4">
                     <p className="text-sm font-semibold text-slate-700">
-                        Metode Pembayaran
+                        {tr("Metode Pembayaran", "Payment Method")}
                     </p>
+
                     <p className="mt-2 text-sm leading-6 text-slate-500">
-                        Pembayaran akan diproses melalui Midtrans. Setelah menekan{" "}
+                        {tr(
+                            "Pembayaran akan diproses melalui Midtrans. Setelah menekan",
+                            "Your payment will be processed through Midtrans. After clicking"
+                        )}{" "}
                         <span className="font-semibold text-slate-700">
-                            Bayar Sekarang
+                            {tr("Bayar Sekarang", "Pay Now")}
                         </span>
-                        , Anda akan diarahkan ke halaman pembayaran aman Midtrans untuk memilih metode yang diinginkan.
+                        {tr(
+                            ", Anda akan diarahkan ke halaman pembayaran aman Midtrans untuk memilih metode yang diinginkan.",
+                            ", you will be redirected to Midtrans' secure payment page to choose your preferred payment method."
+                        )}
                     </p>
                 </div>
 
@@ -115,6 +148,7 @@ export default function PaymentModal({
                         onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
+
                             if (!loading && handleClose) {
                                 handleClose();
                             }
@@ -135,7 +169,7 @@ export default function PaymentModal({
                             disabled:opacity-50
                         "
                     >
-                        Cancel
+                        {tr("Batal", "Cancel")}
                     </button>
 
                     <button
@@ -143,6 +177,7 @@ export default function PaymentModal({
                         onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
+
                             if (!loading && onConfirm) {
                                 onConfirm();
                             }
@@ -162,7 +197,9 @@ export default function PaymentModal({
                             disabled:opacity-60
                         "
                     >
-                        {loading ? "Processing..." : "Bayar Sekarang"}
+                        {loading
+                            ? tr("Memproses...", "Processing...")
+                            : tr("Bayar Sekarang", "Pay Now")}
                     </button>
                 </div>
             </div>
