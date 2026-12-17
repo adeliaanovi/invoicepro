@@ -1,7 +1,8 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     getCompanyProfile,
     uploadCompanyLogo,
+    deleteCompanyLogo,
 } from "../../api/company";
 
 
@@ -21,27 +22,31 @@ export default function Logo() {
     // =========================================================
 
     useEffect(() => {
-        loadLogo();
-    }, []);
+        let isMounted = true;
 
-
-    async function loadLogo() {
-        setLoading(true);
-        setError("");
-
-        try {
-            const data = await getCompanyProfile();
-            const url = data?.company_profile?.logo_url ?? null;
-            setLogoUrl(url);
-        } catch (err) {
-            // 404 = belum ada company profile, bukan error fatal
-            if (err?.response?.status !== 404) {
-                setError("Gagal memuat logo. Silakan refresh halaman.");
+        async function fetchLogo() {
+            try {
+                const data = await getCompanyProfile();
+                if (isMounted) {
+                    setLogoUrl(data?.company_profile?.logo_url ?? null);
+                }
+            } catch (err) {
+                if (isMounted && err?.response?.status !== 404) {
+                    setError("Gagal memuat logo. Silakan refresh halaman.");
+                }
+            } finally {
+                if (isMounted) {
+                    setLoading(false);
+                }
             }
-        } finally {
-            setLoading(false);
         }
-    }
+
+        fetchLogo();
+
+        return () => {
+            isMounted = false;
+        };
+    }, []);
 
 
     // =========================================================
@@ -109,11 +114,24 @@ export default function Logo() {
     // HAPUS LOGO (hanya reset tampilan, endpoint delete opsional)
     // =========================================================
 
-    function handleRemove() {
-        setLogoUrl(null);
-        setPreview(null);
+    async function handleRemove() {
+        setUploading(true);
         setError("");
         setSuccess("");
+
+        try {
+            await deleteCompanyLogo();
+            setLogoUrl(null);
+            setPreview(null);
+            setSuccess("Logo berhasil dihapus!");
+        } catch (err) {
+            const msg =
+                err?.response?.data?.message ||
+                "Gagal menghapus logo. Coba lagi.";
+            setError(msg);
+        } finally {
+            setUploading(false);
+        }
     }
 
 

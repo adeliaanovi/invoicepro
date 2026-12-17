@@ -207,10 +207,10 @@ export default function AlertModal({
                         </button>
                     )}
 
-                    <button
-                        type="button"
-                        disabled={loading}
-                        onClick={onConfirm}
+                   <button
+    type="button"
+    disabled={loading}
+    onClick={onConfirm || onCancel}
                         className={`
                             rounded-lg
                             px-4

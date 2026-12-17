@@ -407,9 +407,9 @@ function Header() {
 ========================================================= */
 
 const HERO_LINES = [
-  ["Brand identity", "12 hrs", "$1,440"],
-  ["Landing page design", "9 hrs", "$1,080"],
-  ["Revisions", "3 hrs", "$360"],
+  ["Brand identity", "12 hrs", "Rp1.440.000"],
+  ["Landing page design", "9 hrs", "Rp1.080.000"],
+  ["Revisions", "3 hrs", "Rp360.000"],
 ];
 
 function HeroDocument() {
@@ -427,12 +427,12 @@ function HeroDocument() {
             </div>
 
             <div className="mt-2 text-[11px] tabular-nums text-[#8A8578]">
-              0248 · issued 18 Sep
+              INV-0248 · issued 18 Sep
             </div>
           </div>
 
           <div className="hero-paid-stamp">
-            Paid
+            Awaiting payment
           </div>
         </div>
 
@@ -459,11 +459,11 @@ function HeroDocument() {
             </div>
 
             <div className="mt-1.5 text-[13px] font-semibold tabular-nums">
-              2 Oct 2026
+              26 Sep 2026
             </div>
 
-            <div className="mt-1 text-[10.5px] text-[#0E7C66]">
-              Settled 26 Sep
+            <div className="mt-1 text-[10.5px] text-[#C9852A]">
+              Payment due soon
             </div>
           </div>
         </div>
@@ -496,7 +496,7 @@ function HeroDocument() {
           </div>
 
           <div className="display-font text-[31px] leading-none tabular-nums">
-            $2,880
+            Rp2.880.000
           </div>
         </div>
 
@@ -507,7 +507,7 @@ function HeroDocument() {
 
       <div className="hero-document-note">
         <span />
-        Northlight paid 6 days early
+        Payment due in 6 days
       </div>
     </div>
   );
@@ -542,10 +542,10 @@ function Hero() {
           </h1>
 
           <p className="hero-reveal hero-delay-3 mt-7 max-w-[540px] text-[16px] leading-[1.75] text-[#5C6270] sm:text-[17px]">
-            Clients, line items, templates and payment status
-            live in one workspace. Build a proper invoice in
-            about two minutes, then see exactly who has paid
-            and who hasn&apos;t.
+            Manage customers, products, branded templates and
+            invoice documents in one workspace. Create an invoice,
+            download its PDF and send it to your customer by email
+            without rebuilding the same details every time.
           </p>
 
           <div className="hero-reveal hero-delay-4 mt-9 flex flex-wrap items-center gap-3">
@@ -559,7 +559,7 @@ function Hero() {
           </div>
 
           <p className="hero-reveal hero-delay-5 mt-4 text-[11.5px] text-[#8A8578]">
-            Free for your first 5 invoices a month. No card needed.
+            Start free with 10 invoices. No payment card needed.
           </p>
         </div>
 
@@ -576,9 +576,9 @@ function Hero() {
 ========================================================= */
 
 const FIGURES = [
-  ["2 min", "to build and send an invoice"],
-  ["9 days", "sooner clients pay, on average"],
-  ["1 place", "for clients, items and payments"],
+  ["10 invoices", "included in the Free plan"],
+  ["2 templates", "included in the Free plan"],
+  ["10 customers", "can be saved on Free"],
 ];
 
 function Figures() {
@@ -735,9 +735,9 @@ function SwatchArt() {
 
 function StatusArt() {
   const statuses = [
-    ["0248", "Paid", "#0E7C66", "#E8F2EE"],
-    ["0246", "Due in 4 days", "#C9852A", "#F8EFDF"],
-    ["0243", "Overdue", "#B4462F", "#F7E9E5"],
+    ["0248", "Sent", "#C9852A", "#F8EFDF"],
+    ["0246", "Due soon", "#C9852A", "#F8EFDF"],
+    ["0243", "Reminder planned", "#17335E", "#EBEFF6"],
   ];
 
   return (
@@ -777,13 +777,13 @@ const FEATURES = [
     art: <LineEditorArt />,
   },
   {
-    title: "Invoices that look like your studio sent them",
-    text: "Set your colour, upload a logo, choose a layout. Every invoice you send after that is consistent without you thinking about it again.",
+    title: "Invoices that carry your business identity",
+    text: "Save your company details, upload a logo and signature, and choose a layout. Keep the documents you create consistent with your business identity.",
     art: <SwatchArt />,
   },
   {
-    title: "Payment status you can read at a glance",
-    text: "Paid, due, overdue. Record part payments, keep recurring retainers on schedule, and see the outstanding balance for each client.",
+    title: "Payment tools designed for the next step",
+    text: "The planned payment workflow brings together payment records, customer reminders and online Virtual Account payments for Pro users. These tools should only be advertised as available after their release.",
     art: <StatusArt />,
   },
 ];
@@ -862,8 +862,8 @@ function Templates() {
       <div className="mx-auto max-w-[1200px]">
         <SectionHeader
           eyebrow="Templates"
-          title="30 templates. One invoice that still feels like yours."
-          note="Choose a layout that fits your business, then keep your logo, colours and invoice details consistent across every document you send."
+          title="30 templates. Two included in Free."
+          note="Choose a layout that fits your business, then keep your company details, logo and signature consistent across the invoices you create."
         />
 
         <div className="mt-16 grid gap-12 lg:grid-cols-[.7fr_1.3fr] lg:items-center lg:gap-20">
@@ -879,16 +879,16 @@ function Templates() {
 
               <p className="mt-5 max-w-[46ch] text-[14px] leading-[1.75] text-[#5C6270]">
                 From clean and corporate to warmer studio styles,
-                InvoicePro gives you 30 ready-to-use invoice
-                templates without making you design one from scratch.
+                InvoicePro offers 30 invoice templates. Two are included
+                in Free, while the full collection is part of Pro.
               </p>
 
               <ul className="mt-8 space-y-3">
                 {[
-                  "30 ready-to-use invoice templates",
-                  "Your logo, colours and footer across every template",
-                  "Tax lines, including PPN, and multiple currencies",
-                  "Download as PDF or share a payment link",
+                  "30 invoice templates across the collection",
+                  "2 free templates; full collection with Pro",
+                  "Company details, logo and signature",
+                  "Download invoice documents as PDF",
                 ].map((item) => (
                   <li
                     key={item}
@@ -942,7 +942,7 @@ function Templates() {
 
                 <div className="template-gallery-footer">
                   <span>
-                    One collection. Thirty different looks.
+                    Two free styles. More with Pro.
                   </span>
 
                   <span className="font-semibold text-[#17335E]">
@@ -963,31 +963,11 @@ function Templates() {
 ========================================================= */
 
 function Money() {
-  const payments = [
-    [
-      "0248",
-      "Northlight Studio",
-      "$2,880",
-      "Paid",
-    ],
-    [
-      "0247",
-      "Meridian Co.",
-      "$1,280",
-      "Paid",
-    ],
-    [
-      "0246",
-      "Sembilan Studio",
-      "$820",
-      "Due 22 Sep",
-    ],
-    [
-      "0243",
-      "Barre & Wells",
-      "$1,420",
-      "Overdue",
-    ],
+  const paymentStages = [
+    ["Invoice sent", "Customer receives the invoice by email", "Sent"],
+    ["Payment recorded", "Record a bank transfer received offline", "Manual"],
+    ["Online payment", "Dynamic Virtual Account through Midtrans", "Pro"],
+    ["Payment reminders", "Reminders adapt to each invoice due date", "Pro"],
   ];
 
   return (
@@ -998,33 +978,31 @@ function Money() {
             <div>
               <div className="mb-4 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8A8578]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#0E7C66]" />
-
                 Payments
               </div>
 
               <h2 className="display-font max-w-[16ch] text-[40px] leading-[1.03] tracking-[-0.04em] text-[#14181F] sm:text-[50px]">
-                Know what you&apos;re owed without opening a spreadsheet.
+                Keep every invoice and its payment journey connected.
               </h2>
 
               <p className="mt-6 max-w-[50ch] text-[15px] leading-[1.75] text-[#5C6270]">
-                Every payment you record is attached to the invoice
-                it settles, so the outstanding balance is always the
-                real one. Retainers repeat on their own schedule,
-                and overdue invoices surface before the client forgets.
+                Keep invoice details in one place. InvoicePro is being
+                extended with manual payment records, online Virtual Account
+                payments and due-date reminders. These payment tools should
+                be enabled only when their implementation is complete.
               </p>
 
               <ul className="mt-8 space-y-3">
                 {[
-                  "Part payments and deposits, tracked against one invoice",
-                  "Recurring retainers generated on the date you set",
-                  "A payment history per client, ready for your accountant",
+                  "Keep customer, invoice and payment details connected",
+                  "Payment recording for offline bank transfers",
+                  "Pro automation: Virtual Account and due-date reminders",
                 ].map((item) => (
                   <li
                     key={item}
                     className="flex gap-2.5 text-[13px] leading-[1.6] text-[#4A5160]"
                   >
                     <Tick tone="#0E7C66" />
-
                     {item}
                   </li>
                 ))}
@@ -1032,88 +1010,46 @@ function Money() {
             </div>
           </Enter>
 
-          <Enter
-            direction="right"
-            delay={120}
-          >
+          <Enter direction="right" delay={120}>
             <div className="payment-panel">
               <div className="flex items-center justify-between border-b border-white/10 pb-5">
                 <div className="text-[12px] font-medium text-white/70">
-                  September statement
+                  Invoice payment workflow
                 </div>
-
-                <div className="rounded-full bg-white/8 px-3 py-1.5 text-[10px] text-white/40">
-                  32 invoices
-                </div>
-              </div>
-
-              <div className="grid gap-8 py-8 sm:grid-cols-2">
-                <div>
-                  <div className="text-[11px] text-white/40">
-                    Settled
-                  </div>
-
-                  <div className="display-font mt-2 text-[39px] leading-none tabular-nums text-[#7FD3B6]">
-                    $18,420
-                  </div>
-
-                  <div className="mt-2 text-[10px] text-white/40">
-                    24 invoices
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] text-white/40">
-                    Outstanding
-                  </div>
-
-                  <div className="display-font mt-2 text-[39px] leading-none tabular-nums text-[#F0C079]">
-                    $6,400
-                  </div>
-
-                  <div className="mt-2 text-[10px] text-white/40">
-                    8 invoices, 2 overdue
-                  </div>
+                <div className="rounded-full bg-white/8 px-3 py-1.5 text-[10px] text-white/50">
+                  InvoicePro
                 </div>
               </div>
 
-              <div className="border-t border-white/10">
-                {payments.map(
-                  ([id, client, amount, status]) => (
-                    <div
-                      key={id}
-                      className="payment-row flex items-center justify-between border-b border-white/7 py-4 last:border-b-0"
-                    >
+              <div className="py-5">
+                {paymentStages.map(([title, description, tag], index) => (
+                  <div
+                    key={title}
+                    className="payment-row flex items-start justify-between gap-4 border-b border-white/7 py-4 last:border-b-0"
+                  >
+                    <div className="flex gap-3">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] text-white/70">
+                        {index + 1}
+                      </span>
                       <div>
                         <div className="text-[12px] font-medium text-white">
-                          {client}
+                          {title}
                         </div>
-
-                        <div className="mt-1 text-[10px] text-white/30">
-                          Invoice {id}
+                        <div className="mt-1 max-w-[32ch] text-[10px] leading-[1.6] text-white/40">
+                          {description}
                         </div>
-                      </div>
-
-                      <div className="flex items-center gap-4">
-                        <span className="text-[11px] font-semibold tabular-nums">
-                          {amount}
-                        </span>
-
-                        <span
-                          className={`text-[10px] ${
-                            status === "Paid"
-                              ? "text-[#7FD3B6]"
-                              : status === "Overdue"
-                              ? "text-[#E8917A]"
-                              : "text-[#F0C079]"
-                          }`}
-                        >
-                          {status}
-                        </span>
                       </div>
                     </div>
-                  )
-                )}
+                    <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[9px] font-semibold text-white/65">
+                      {tag}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t border-white/10 pt-4 text-[10px] leading-[1.6] text-white/40">
+                Online payment and automated reminder availability depends on
+                the active InvoicePro plan and payment-service readiness.
               </div>
             </div>
           </Enter>
@@ -1129,20 +1065,20 @@ function Money() {
 
 const STEPS = [
   [
-    "Add the client",
-    "Name, address, terms and tax rate. You only do this once per client.",
+    "Choose the customer",
+    "Select a saved customer or add their billing details.",
   ],
   [
-    "Pull in your work",
-    "Choose saved services or type new lines. Hours and rates do the maths.",
+    "Add products and quantities",
+    "Choose saved products, set quantities and review the totals.",
   ],
   [
-    "Pick the template",
-    "Your branding is already applied; the layout is the only choice left.",
+    "Customize the invoice",
+    "Choose a template and apply your company details and branding.",
   ],
   [
-    "Send and track",
-    "Email it or share a link, then mark it paid when the money lands.",
+    "Download and send",
+    "Download the PDF or send the invoice to your customer by email.",
   ],
 ];
 
@@ -1201,52 +1137,41 @@ function Workflow() {
 
 const PLANS = [
   {
-    name: "Solo",
-    monthly: 0,
-    yearly: 0,
-    line: "For the first invoices you send.",
-    cta: "Start free",
+    name: "Free",
+    price: "Rp0",
+    period: "selamanya",
+    line: "Untuk mulai membuat dan mengirim invoice.",
+    cta: "Mulai gratis",
     features: [
-      "5 invoices a month",
-      "1 template",
-      "10 saved clients",
-      "PDF download",
+      "10 invoice selama masa akun Free",
+      "10 kali download PDF selama masa akun Free",
+      "2 template gratis",
+      "Maksimal 10 produk",
+      "Maksimal 10 customer",
+      "Informasi rekening dan pencatatan pembayaran manual",
+      "Data lama tetap dapat diakses",
     ],
   },
   {
-    name: "Studio",
-    monthly: 18,
-    yearly: 14,
-    line: "For freelancers billing every week.",
-    cta: "Choose Studio",
+    name: "Pro",
+    price: "Upgrade",
+    period: "lihat pilihan di aplikasi",
+    line: "Untuk bisnis yang membutuhkan kapasitas dan otomatisasi.",
+    cta: "Lihat Pro",
     highlight: true,
     features: [
-      "Unlimited invoices and clients",
-      "All templates, your branding",
-      "Recurring invoices and reminders",
-      "Payment tracking and part payments",
-      "Multi-currency and tax lines",
-    ],
-  },
-  {
-    name: "Firm",
-    monthly: 42,
-    yearly: 34,
-    line: "For a team sharing one ledger.",
-    cta: "Choose Firm",
-    features: [
-      "Everything in Studio",
-      "5 team members with roles",
-      "Client statements and exports",
-      "Approval before an invoice sends",
-      "Priority support",
+      "Invoice dan download PDF dengan batas lebih besar",
+      "Semua template premium",
+      "Produk dan customer dengan batas lebih besar",
+      "Recurring invoice automation (coming soon)",
+      "Automatic due-date reminders (coming soon)",
+      "Customer payments through Midtrans Virtual Account (coming soon)",
+      "Payment history and expanded reports",
     ],
   },
 ];
 
 function Pricing() {
-  const [yearly, setYearly] = useState(true);
-
   return (
     <section
       id="pricing"
@@ -1255,115 +1180,79 @@ function Pricing() {
       <div className="mx-auto max-w-[1200px]">
         <SectionHeader
           eyebrow="Pricing"
-          title="Priced like a tool, not a percentage."
-          note="No cut of what you invoice, no per-document fee. Change or cancel whenever the work changes."
+          title="Start free. Upgrade when your workflow grows."
+          note="Free includes one-time usage limits. Pro is designed for businesses that need more capacity and automation. Features marked “coming soon” will be advertised as available only after release."
         />
 
-        <div className="mt-10 flex items-center gap-3">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={yearly}
-            onClick={() =>
-              setYearly((value) => !value)
-            }
-            className={`pricing-switch ${
-              yearly ? "active" : ""
-            }`}
-          >
-            <span />
-          </button>
-
-          <span className="text-[13px] text-[#4A5160]">
-            Billed yearly
-
-            <span className="ml-2 rounded-full bg-[#E8F2EE] px-2.5 py-1 text-[10px] font-semibold text-[#0E7C66]">
-              save 20%
-            </span>
-          </span>
-        </div>
-
         <div className="pricing-grid mt-10">
-          {PLANS.map((plan, index) => {
-            const price = yearly
-              ? plan.yearly
-              : plan.monthly;
-
-            return (
-              <Enter
-                key={plan.name}
-                delay={index * 100}
-                direction="up"
+          {PLANS.map((plan, index) => (
+            <Enter
+              key={plan.name}
+              delay={index * 100}
+              direction="up"
+            >
+              <div
+                className={`pricing-card ${
+                  plan.highlight ? "pricing-featured" : ""
+                }`}
               >
-                <div
-                  className={`pricing-card ${
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[17px] font-semibold">
+                    {plan.name}
+                  </h3>
+
+                  {plan.highlight && (
+                    <span className="rounded-full bg-[#EBEFF6] px-2.5 py-1 text-[9px] font-semibold text-[#17335E]">
+                      For growing businesses
+                    </span>
+                  )}
+                </div>
+
+                <p className="mt-2 text-[12px] text-[#8A8578]">
+                  {plan.line}
+                </p>
+
+                <div className="mt-8">
+                  <div className="display-font text-[38px] leading-none tracking-[-0.03em]">
+                    {plan.price}
+                  </div>
+                  <div className="mt-2 text-[11px] text-[#8A8578]">
+                    {plan.period}
+                  </div>
+                </div>
+
+                <ul className="mt-8 flex-1 space-y-3">
+                  {plan.features.map((feature) => (
+                    <li
+                      key={feature}
+                      className="flex gap-2.5 text-[12.5px] leading-[1.5] text-[#4A5160]"
+                    >
+                      <Tick tone={plan.highlight ? "#17335E" : "#8A8578"} />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+
+                <Link
+                  to="/register"
+                  className={`mt-9 block rounded-full px-5 py-3 text-center text-[12px] font-semibold transition-all duration-300 ${
                     plan.highlight
-                      ? "pricing-featured"
-                      : ""
+                      ? "bg-[#17335E] text-white hover:-translate-y-0.5 hover:bg-[#10294C] hover:shadow-lg"
+                      : "border border-[#D8D3C7] text-[#14181F] hover:border-[#17335E] hover:text-[#17335E]"
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-[17px] font-semibold">
-                      {plan.name}
-                    </h3>
-
-                    {plan.highlight && (
-                      <span className="rounded-full bg-[#EBEFF6] px-2.5 py-1 text-[9px] font-semibold text-[#17335E]">
-                        Most chosen
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="mt-2 text-[12px] text-[#8A8578]">
-                    {plan.line}
-                  </p>
-
-                  <div className="mt-8 flex items-baseline gap-1.5">
-                    <span className="display-font text-[45px] leading-none tabular-nums">
-                      ${price}
-                    </span>
-
-                    <span className="text-[11px] text-[#8A8578]">
-                      {price === 0
-                        ? "forever"
-                        : "/ month"}
-                    </span>
-                  </div>
-
-                  <ul className="mt-8 flex-1 space-y-3">
-                    {plan.features.map((feature) => (
-                      <li
-                        key={feature}
-                        className="flex gap-2.5 text-[12.5px] leading-[1.5] text-[#4A5160]"
-                      >
-                        <Tick
-                          tone={
-                            plan.highlight
-                              ? "#17335E"
-                              : "#8A8578"
-                          }
-                        />
-
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-
-                  <Link
-                    to="/register"
-                    className={`mt-9 block rounded-full px-5 py-3 text-center text-[12px] font-semibold transition-all duration-300 ${
-                      plan.highlight
-                        ? "bg-[#17335E] text-white hover:-translate-y-0.5 hover:bg-[#10294C] hover:shadow-lg"
-                        : "border border-[#D8D3C7] text-[#14181F] hover:border-[#17335E] hover:text-[#17335E]"
-                    }`}
-                  >
-                    {plan.cta}
-                  </Link>
-                </div>
-              </Enter>
-            );
-          })}
+                  {plan.cta}
+                </Link>
+              </div>
+            </Enter>
+          ))}
         </div>
+
+        <p className="mt-6 text-center text-[11px] leading-[1.7] text-[#8A8578]">
+          Free quotas are lifetime limits, not monthly resets. Invoice edits do
+          not use another invoice credit; failed PDF downloads should not use a
+          download credit.
+        </p>
       </div>
     </section>
   );
@@ -1375,24 +1264,24 @@ function Pricing() {
 
 const FAQS = [
   [
-    "Can clients pay directly from the invoice?",
-    "Yes. Share a payment link alongside the PDF and the invoice updates itself when the transfer clears. You can also record a payment by hand if a client pays offline.",
+    "How many invoices can I create on Free?",
+    "Free includes 10 invoices for the lifetime of the Free account. The quota is not reset monthly. Editing an existing invoice does not use another invoice credit.",
   ],
   [
-    "Does it handle Indonesian tax and currency?",
-    "Invoices support PPN and other tax lines, and you can bill in IDR, USD, SGD or EUR — the totals and any exchange note print on the document.",
+    "How many PDF downloads are included?",
+    "Free includes 10 successful PDF downloads for the lifetime of the Free account. A failed download should not consume a download credit.",
   ],
   [
-    "What happens to my invoices if I stop paying?",
-    "Nothing disappears. Your account drops to the Solo limits, and every invoice you have already sent stays readable and downloadable.",
+    "What happens when I reach a Free limit?",
+    "You can continue viewing and managing your existing records. To create more invoices, add more products or customers beyond the Free limits, or use Pro features, you will need to upgrade.",
   ],
   [
-    "Can I import the clients I already have?",
-    "Upload a CSV of clients and saved services on your first day, or add them as you go. Nothing has to be ready before you send your first invoice.",
+    "Can customers pay an invoice online?",
+    "InvoicePro is being prepared for customer payments through Midtrans Virtual Account. Availability depends on the merchant account and the release of the payment feature. Manual payment recording and bank-transfer details are part of the planned invoice workflow.",
   ],
   [
-    "Is my data shared with anyone?",
-    "No. Your invoices and client records are yours; you can export everything to CSV or PDF at any point, including on the free plan.",
+    "What happens to my data if I downgrade?",
+    "Your existing invoices, customers and products should remain available. The Free limits apply to creating new records; existing data should not be deleted because of a downgrade.",
   ],
 ];
 
@@ -1517,8 +1406,8 @@ function Closing() {
           >
             <div>
               <p className="max-w-[44ch] text-[14px] leading-[1.75] text-white/50">
-                Start on the free plan, send five invoices,
-                and move up only when the work does.
+                Start with 10 free invoices. Upgrade when you need
+                more capacity and payment automation.
               </p>
 
               <div className="mt-8 flex flex-wrap gap-3">

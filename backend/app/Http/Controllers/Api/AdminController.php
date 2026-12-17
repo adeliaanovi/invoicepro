@@ -53,11 +53,12 @@ class AdminController extends Controller
             ->select('id', 'name', 'email', 'role', 'created_at');
 
         if ($request->filled('search')) {
-            $search = $request->input('search');
+            $search = (string) $request->input('search');
+            $term = '%' . mb_strtolower($search, 'UTF-8') . '%';
 
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'ILIKE', "%{$search}%")
-                    ->orWhere('email', 'ILIKE', "%{$search}%");
+            $query->where(function ($q) use ($term) {
+                $q->whereRaw('LOWER(name) LIKE ?', [$term])
+                    ->orWhereRaw('LOWER(email) LIKE ?', [$term]);
             });
         }
 
@@ -86,16 +87,17 @@ class AdminController extends Controller
         ]);
 
         if (!empty($validated['search'])) {
-            $search = $validated['search'];
+            $search = (string) $validated['search'];
+            $term = '%' . mb_strtolower($search, 'UTF-8') . '%';
 
-            $query->where(function ($q) use ($search) {
-                $q->where('invoice_number', 'ILIKE', "%{$search}%")
-                    ->orWhereHas('customer', function ($customerQuery) use ($search) {
-                        $customerQuery->where('name', 'ILIKE', "%{$search}%");
+            $query->where(function ($q) use ($term) {
+                $q->whereRaw('LOWER(invoice_number) LIKE ?', [$term])
+                    ->orWhereHas('customer', function ($customerQuery) use ($term) {
+                        $customerQuery->whereRaw('LOWER(name) LIKE ?', [$term]);
                     })
-                    ->orWhereHas('user', function ($userQuery) use ($search) {
-                        $userQuery->where('name', 'ILIKE', "%{$search}%")
-                            ->orWhere('email', 'ILIKE', "%{$search}%");
+                    ->orWhereHas('user', function ($userQuery) use ($term) {
+                        $userQuery->whereRaw('LOWER(name) LIKE ?', [$term])
+                    ->orWhereRaw('LOWER(email) LIKE ?', [$term]);
                     });
             });
         }
@@ -161,13 +163,14 @@ class AdminController extends Controller
         }
 
         if (!empty($validated['search'])) {
-            $search = $validated['search'];
+            $search = (string) $validated['search'];
+            $term = '%' . mb_strtolower($search, 'UTF-8') . '%';
 
-            $query->where(function ($q) use ($search) {
-                $q->where('transaction_id', 'ILIKE', "%{$search}%")
-                    ->orWhereHas('user', function ($userQuery) use ($search) {
-                        $userQuery->where('name', 'ILIKE', "%{$search}%")
-                            ->orWhere('email', 'ILIKE', "%{$search}%");
+            $query->where(function ($q) use ($term) {
+                $q->whereRaw('LOWER(transaction_id) LIKE ?', [$term])
+                    ->orWhereHas('user', function ($userQuery) use ($term) {
+                        $userQuery->whereRaw('LOWER(name) LIKE ?', [$term])
+                    ->orWhereRaw('LOWER(email) LIKE ?', [$term]);
                     });
             });
         }

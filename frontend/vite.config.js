@@ -9,6 +9,6 @@ export default defineConfig({
     tailwindcss(),
   ],
   preview: {
-    allowedHosts: ['invoice-pro.up.railway.app'],
+    allowedHosts: ['frontend-production-1960b0f0.up.railway.app'],
   },
 })

@@ -3,6 +3,7 @@ import {
   BrowserRouter,
   Routes,
   Route,
+  Navigate,
 } from "react-router-dom";
 
 // Public Pages
@@ -20,6 +21,7 @@ import CreateInvoice from "../pages/invoices/CreateInvoice";
 import InvoiceDetail from "../pages/invoices/InvoiceDetail";
 import Templates from "../pages/templates/Templates";
 import Company from "../pages/company/Company";
+import Taxes from "../pages/company/Taxes";
 import Subscription from "../pages/subscription/Subscription";
 import AppearanceSettings from "../components/AppearanceSettings";
 
@@ -36,6 +38,13 @@ import AdminInvoices from "../pages/AdminInvoices";
 import AdminPayments from "../pages/AdminPayments";
 import AdminPlans from "../pages/AdminPlans";
 import AdminSubscriptions from "../pages/AdminSubscriptions";
+
+//customer pages
+import PaymentFinish from "../pages/PaymentFinish";
+import PaymentHistory from "../pages/PaymentHistory";
+
+import RecurringPayments from "../pages/RecurringPayments";
+import FinancialReports from "../pages/FinancialReports";
 
 export default function AppRoutes() {
   return (
@@ -106,6 +115,11 @@ export default function AppRoutes() {
           />
         </Route>
 
+        <Route
+          path="/payment/finish"
+          element={<PaymentFinish />}
+      />
+
         {/* USER PROTECTED ROUTES */}
         <Route
           element={
@@ -113,10 +127,34 @@ export default function AppRoutes() {
               <MainLayout />
             </ProtectedRoute>
           }
+
         >
           <Route
             path="/dashboard"
             element={<Dashboard />}
+          />
+           {/* Expense Management */}
+
+
+
+<Route
+    path="/financial-reports"
+    element={<FinancialReports />}
+/>
+
+<Route
+    path="/profit-loss"
+    element={
+        <Navigate
+            to="/financial-reports"
+            replace
+        />
+    }
+/>
+
+          <Route
+            path="/payments"
+            element={<PaymentHistory />}
           />
 
           <Route
@@ -140,8 +178,18 @@ export default function AppRoutes() {
           />
 
           <Route
+            path="/invoices/:id/edit"
+            element={<CreateInvoice />}
+          />
+
+          <Route
             path="/invoices/:id"
             element={<InvoiceDetail />}
+          />
+
+          <Route
+            path="/recurring"
+            element={<RecurringPayments />}
           />
 
           <Route
@@ -150,14 +198,19 @@ export default function AppRoutes() {
           />
 
           <Route
-            path="/company"
-            element={<Company />}
-          />
+    path="/company"
+    element={<Company />}
+/>
 
-          <Route
-            path="/subscription"
-            element={<Subscription />}
-          />
+<Route
+    path="/taxes"
+    element={<Taxes />}
+/>
+
+<Route
+    path="/subscription"
+    element={<Subscription />}
+/>
 
           {/* APPEARANCE / CUSTOM THEME */}
           <Route

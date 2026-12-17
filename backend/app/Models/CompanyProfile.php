@@ -30,6 +30,7 @@ class CompanyProfile extends Model
         'default_tax_rate',
         'default_payment_terms',
         'invoice_footer',
+        'timezone',
     ];
 
     protected $hidden = [

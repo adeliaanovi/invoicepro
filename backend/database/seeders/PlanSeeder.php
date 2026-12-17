@@ -19,9 +19,9 @@ class PlanSeeder extends Seeder
                 'price' => 0,
                 'billing_cycle' => null,
                 'max_invoices' => 10,
-                'max_products' => 20,
+                'max_products' => 10,
                 'max_customers' => 10,
-                'template_limit' => 3,
+                'template_limit' => 2,
                 'features' => [
                     'basic_invoice' => true,
                     'custom_template' => true,
@@ -46,6 +46,8 @@ class PlanSeeder extends Seeder
                     'custom_template' => true,
                     'pdf_export' => true,
                     'all_templates' => true,
+                    'financial_report' => true,
+                    'online_payment' => true,
                 ],
                 'is_active' => true,
             ]

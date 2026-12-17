@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Plan;
+use App\Models\Subscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SubscriptionController extends Controller
 {
@@ -16,13 +19,11 @@ class SubscriptionController extends Controller
     {
         $user = $request->user();
 
-
         /*
         |--------------------------------------------------------------------------
         | Ambil subscription aktif
         |--------------------------------------------------------------------------
         */
-
         $subscription = $user
             ->subscriptions()
             ->where('status', 'active')
@@ -35,34 +36,55 @@ class SubscriptionController extends Controller
             ->latest()
             ->first();
 
-
         /*
         |--------------------------------------------------------------------------
-        | Subscription tidak ditemukan
+        | Jika belum ada, otomatis berikan paket Free secara atomic
         |--------------------------------------------------------------------------
         */
-
         if (!$subscription) {
-            return response()->json([
-                'message' => 'Subscription not found.',
-            ], 404);
-        }
+            $freePlan = Plan::where('slug', 'free')
+                ->where('is_active', true)
+                ->first();
 
+            if ($freePlan) {
+                $subscription = DB::transaction(function () use ($user, $freePlan) {
+                    $existing = Subscription::where('user_id', $user->id)
+                        ->where('status', 'active')
+                        ->where(function ($query) {
+                            $query->whereNull('ends_at')
+                                ->orWhere('ends_at', '>', now());
+                        })
+                        ->lockForUpdate()
+                        ->latest()
+                        ->first();
+
+                    if ($existing) {
+                        return $existing;
+                    }
+
+                    return Subscription::create([
+                        'user_id' => $user->id,
+                        'plan_id' => $freePlan->id,
+                        'status' => 'active',
+                        'starts_at' => now(),
+                        'ends_at' => null,
+                    ]);
+                });
+
+                $subscription->load('plan');
+            } else {
+                return response()->json([
+                    'message' => 'Subscription not found.',
+                ], 404);
+            }
+        }
 
         /*
         |--------------------------------------------------------------------------
         | Ambil plan
         |--------------------------------------------------------------------------
         */
-
         $plan = $subscription->plan;
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Pastikan subscription memiliki plan
-        |--------------------------------------------------------------------------
-        */
 
         if (!$plan) {
             return response()->json([
@@ -70,114 +92,39 @@ class SubscriptionController extends Controller
             ], 404);
         }
 
-
         /*
         |--------------------------------------------------------------------------
         | Response
         |--------------------------------------------------------------------------
         */
-
         return response()->json([
-
-            /*
-            |--------------------------------------------------------------------------
-            | Subscription
-            |--------------------------------------------------------------------------
-            */
-
             'subscription' => [
-
-                'id' =>
-                    $subscription->id,
-
-                'status' =>
-                    $subscription->status,
-
-                'starts_at' =>
-                    $subscription->starts_at,
-
-                'ends_at' =>
-                    $subscription->ends_at,
-
-
-                /*
-                |--------------------------------------------------------------------------
-                | Plan
-                |--------------------------------------------------------------------------
-                */
-
+                'id' => $subscription->id,
+                'plan_id' => $plan->id,
+                'status' => $subscription->status,
+                'starts_at' => $subscription->starts_at,
+                'ends_at' => $subscription->ends_at,
                 'plan' => [
-
-                    'id' =>
-                        $plan->id,
-
-                    'name' =>
-                        $plan->name,
-
-                    'slug' =>
-                        $plan->slug,
-
-                    'price' =>
-                        $plan->price,
-
-                    'billing_cycle' =>
-                        $plan->billing_cycle,
-
-                    'features' =>
-                        $plan->features,
-
+                    'id' => $plan->id,
+                    'name' => $plan->name,
+                    'slug' => $plan->slug,
+                    'price' => $plan->price,
+                    'billing_cycle' => $plan->billing_cycle,
+                    'features' => $plan->features,
                 ],
             ],
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Usage
-            |--------------------------------------------------------------------------
-            */
-
             'usage' => [
-
-                'invoices' =>
-                    $user->invoices()->count(),
-
-                'customers' =>
-                    $user->customers()->count(),
-
-                'products' =>
-                    $user->products()->count(),
-
-                'templates' =>
-                    $user->userTemplates()->count(),
-
+                'invoices' => $user->invoices()->count(),
+                'customers' => $user->customers()->count(),
+                'products' => $user->products()->count(),
+                'templates' => $user->userTemplates()->count(),
             ],
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Limits
-            |--------------------------------------------------------------------------
-            |
-            | null = unlimited
-            |
-            */
-
             'limits' => [
-
-                'invoices' =>
-                    $plan->max_invoices,
-
-                'customers' =>
-                    $plan->max_customers,
-
-                'products' =>
-                    $plan->max_products,
-
-                'templates' =>
-                    $plan->template_limit,
-
+                'invoices' => $plan->max_invoices,
+                'customers' => $plan->max_customers,
+                'products' => $plan->max_products,
+                'templates' => $plan->template_limit,
             ],
-
         ]);
     }
 }

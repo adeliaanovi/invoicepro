@@ -61,9 +61,16 @@ class UserGoogleAccount extends Model
 
         // Jangan menyertakan body response/token Google dalam exception atau log.
         if (! $response->successful()) {
-            throw new RuntimeException('Gagal memperbarui token Gmail. Hubungkan kembali akun bila diperlukan.');
-        }
+    \Illuminate\Support\Facades\Log::error('Google OAuth token refresh failed', [
+        'http_status' => $response->status(),
+        'error' => $response->json('error'),
+        'error_description' => $response->json('error_description'),
+    ]);
 
+    throw new RuntimeException(
+        'Gagal memperbarui token Gmail. Hubungkan kembali akun bila diperlukan.'
+    );
+}
         $data = $response->json();
         $accessToken = $data['access_token'] ?? null;
         if (! is_string($accessToken) || $accessToken === '') {

@@ -286,9 +286,9 @@ public function uploadLogo(Request $request): JsonResponse
 
 
     /**
-     * Menghapus profil jika belum pernah digunakan pada invoice.
+     * Menghapus logo perusahaan.
      */
-    public function destroy(Request $request): JsonResponse
+    public function deleteLogo(Request $request): JsonResponse
     {
         $companyProfile = $request->user()->companyProfile;
 
@@ -298,37 +298,135 @@ public function uploadLogo(Request $request): JsonResponse
             ], 404);
         }
 
-        if ($request->user()->invoices()->exists()) {
+        $oldUrl = $companyProfile->logo_url;
+
+        if (!$oldUrl) {
             return response()->json([
-                'message' =>
-                    'Profil tidak dapat dihapus karena sudah digunakan pada invoice.',
-            ], 409);
+                'message' => 'Logo perusahaan tidak ditemukan.',
+            ], 404);
         }
 
-        if ($companyProfile->logo_url) {
-            $oldPath = str_replace(
-                '/storage/',
-                '',
-                parse_url(
-                    $companyProfile->logo_url,
-                    PHP_URL_PATH
-                ) ?? ''
-            );
+        $bucket = config(
+            'services.supabase.logo_bucket',
+            'company-logos'
+        );
 
-            if (
-                $oldPath
-                && Storage::disk('public')->exists($oldPath)
-            ) {
-                Storage::disk('public')->delete($oldPath);
-            }
+        $oldPath = $this->extractSupabasePath(
+            $oldUrl,
+            $bucket
+        );
+
+        try {
+            $companyProfile->update([
+                'logo_url' => null,
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'message' => 'Gagal memperbarui profil perusahaan.',
+            ], 500);
         }
 
-        $companyProfile->delete();
+        if ($oldPath) {
+            $this->deleteFromSupabase($bucket, $oldPath);
+        }
 
         return response()->json([
-            'message' => 'Profil perusahaan berhasil dihapus.',
+            'message' => 'Logo berhasil dihapus.',
+            'company_profile' => $this->safeProfile(
+                $companyProfile->fresh()
+            ),
         ]);
     }
+
+
+/**
+ * Menghapus profil jika belum pernah digunakan pada invoice.
+ */
+public function destroy(Request $request): JsonResponse
+{
+    $companyProfile = $request->user()->companyProfile;
+
+    if (!$companyProfile) {
+        return response()->json([
+            'message' => 'Profil perusahaan tidak ditemukan.',
+        ], 404);
+    }
+
+    if ($request->user()->invoices()->exists()) {
+        return response()->json([
+            'message' =>
+                'Profil tidak dapat dihapus karena sudah digunakan pada invoice.',
+        ], 409);
+    }
+
+    // Simpan referensi file sebelum profil dihapus.
+    $logoBucket = config(
+        'services.supabase.logo_bucket',
+        'company-logos'
+    );
+
+    $signatureBucket = config(
+        'services.supabase.signature_bucket',
+        'company-signatures'
+    );
+
+    $logoPath = $companyProfile->logo_url
+        ? $this->extractSupabasePath(
+            $companyProfile->logo_url,
+            $logoBucket
+        )
+        : null;
+
+    $signaturePath = $companyProfile->signature_url;
+
+    // Pastikan referensi tanda tangan aman sebelum dihapus.
+    if (
+        !is_string($signaturePath) ||
+        !preg_match(
+            '/^[a-f0-9-]{36}\.(png|jpe?g)$/i',
+            $signaturePath
+        )
+    ) {
+        $signaturePath = null;
+    }
+
+    // Hapus profil dari database terlebih dahulu.
+    try {
+        if (!$companyProfile->delete()) {
+            throw new \RuntimeException(
+                'Profil perusahaan gagal dihapus.'
+            );
+        }
+    } catch (\Throwable $e) {
+        report($e);
+
+        return response()->json([
+            'message' => 'Gagal menghapus profil perusahaan.',
+        ], 500);
+    }
+
+    // Hapus file Storage setelah database berhasil dihapus.
+    if ($logoPath) {
+        $this->deleteFromSupabase(
+            $logoBucket,
+            $logoPath
+        );
+    }
+
+    if ($signaturePath) {
+        $this->deleteFromSupabase(
+            $signatureBucket,
+            $signaturePath
+        );
+    }
+
+    return response()->json([
+        'message' => 'Profil perusahaan berhasil dihapus.',
+    ]);
+}
+
 
     /**
      * Menghapus field sensitif dari respons API.
@@ -379,6 +477,12 @@ public function uploadLogo(Request $request): JsonResponse
                 'max:255',
             ],
             'invoice_footer' => ['nullable', 'string'],
+
+            'timezone' => [
+                'sometimes',
+                'required',
+                'timezone',
+            ],
         ];
     }
 
@@ -438,14 +542,15 @@ public function uploadSignature(Request $request): JsonResponse
         ], 500);
     }
 
-    // Hapus file lama jika referensinya berupa path Supabase.
-    if (
-        $oldPath &&
-        !str_contains($oldPath, '://') &&
-        $oldPath !== $newPath
-    ) {
-        $this->deleteFromSupabase($bucket, $oldPath);
-    }
+    // Normalisasi referensi tanda tangan lama.
+if (is_string($oldPath) && str_contains($oldPath, '://')) {
+    $oldPath = $this->extractSupabasePath($oldPath, $bucket);
+}
+
+// Hapus file lama setelah database berhasil diperbarui.
+if ($oldPath && $oldPath !== $newPath) {
+    $this->deleteFromSupabase($bucket, $oldPath);
+}
 
     return response()->json([
         'message' => 'Tanda tangan berhasil diunggah.',
@@ -509,53 +614,43 @@ $body = $response->body();
     'first_bytes' => bin2hex(substr($body, 0, 8)),
 ]);
 
-$contentType = strtolower(trim(
-    explode(
-        ';',
-        $response->header('Content-Type', '')
-    )[0]
-));
+$pngHeader = "\x89PNG\r\n\x1A\n";
+$jpegHeader = "\xFF\xD8\xFF";
 
-if ($contentType === 'image/jpeg') {
-    $imageOffset = strpos($body, "\xFF\xD8\xFF");
+$isPng = str_contains($body, $pngHeader);
+$isJpeg = str_contains($body, $jpegHeader);
 
-    if ($imageOffset === false) {
-        return response()->json([
-            'message' => 'Header gambar JPEG tidak valid.',
-        ], 502);
-    }
-
-    if ($imageOffset > 0) {
-        $body = substr($body, $imageOffset);
-    }
-} elseif ($contentType === 'image/png') {
-    $pngHeader = "\x89PNG\r\n\x1A\n";
+if ($isPng) {
     $imageOffset = strpos($body, $pngHeader);
-
-    if ($imageOffset === false) {
-        return response()->json([
-            'message' => 'Header gambar PNG tidak valid.',
-        ], 502);
-    }
-
     if ($imageOffset > 0) {
         $body = substr($body, $imageOffset);
     }
+    $contentType = 'image/png';
+} elseif ($isJpeg) {
+    $imageOffset = strpos($body, $jpegHeader);
+    if ($imageOffset > 0) {
+        $body = substr($body, $imageOffset);
+    }
+    $contentType = 'image/jpeg';
 } else {
-    return response()->json([
-        'message' => 'Format gambar tanda tangan tidak valid.',
-    ], 502);
+    $rawCt = strtolower(trim(explode(';', $response->header('Content-Type', ''))[0]));
+    if (in_array($rawCt, ['image/png', 'image/jpeg'], true)) {
+        $contentType = $rawCt;
+    } else {
+        return response()->json([
+            'message' => 'Format gambar tanda tangan tidak valid.',
+        ], 502);
+    }
 }
 
-if (!in_array($contentType, ['image/png', 'image/jpeg'], true)) {
-    return response()->json([
-        'message' => 'Format gambar tanda tangan tidak valid.',
-    ], 502);
+$targetLevel = app()->runningUnitTests() ? 1 : 0;
+while (ob_get_level() > $targetLevel) {
+    ob_end_clean();
 }
-
 
 return response($body, 200, [
     'Content-Type' => $contentType,
+    'Content-Length' => strlen($body),
     'X-Debug-Image-Header' => bin2hex(substr($body, 0, 8)),
     'X-Debug-Image-SHA256' => hash('sha256', $body),
     'Access-Control-Expose-Headers' =>
@@ -624,19 +719,35 @@ private function deleteFromSupabase(
     string $bucket,
     string $path
 ): void {
-    $baseUrl = rtrim(config('services.supabase.url'), '/');
+    $baseUrl = rtrim(config('services.supabase.url') ?? '', '/');
     $key = config('services.supabase.service_role_key');
 
     if (!$baseUrl || !$key || !$path) {
         return;
     }
 
-    Http::withHeaders([
-        'apikey' => $key,
-        'Authorization' => 'Bearer ' . $key,
-    ])->delete(
-        "{$baseUrl}/storage/v1/object/{$bucket}/{$path}"
-    );
+    try {
+        $response = Http::withHeaders([
+            'apikey' => $key,
+            'Authorization' => 'Bearer ' . $key,
+        ])->timeout(10)->delete(
+            "{$baseUrl}/storage/v1/object/{$bucket}/{$path}"
+        );
+
+        if (!$response->successful()) {
+            \Illuminate\Support\Facades\Log::warning('Supabase delete returned non-success', [
+                'bucket' => $bucket,
+                'path' => $path,
+                'status' => $response->status(),
+            ]);
+        }
+    } catch (\Throwable $e) {
+        \Illuminate\Support\Facades\Log::warning('Supabase delete exception', [
+            'bucket' => $bucket,
+            'path' => $path,
+            'error' => $e->getMessage(),
+        ]);
+    }
 }
 
 private function publicSupabaseUrl(
@@ -653,7 +764,11 @@ private function extractSupabasePath(
     string $url,
     string $bucket
 ): ?string {
-    $baseUrl = rtrim(config('services.supabase.url'), '/');
+    $baseUrl = rtrim(config('services.supabase.url') ?? '', '/');
+
+    if (empty($baseUrl)) {
+        return null;
+    }
 
     $prefix = "{$baseUrl}/storage/v1/object/public/{$bucket}/";
 
@@ -661,7 +776,16 @@ private function extractSupabasePath(
         return null;
     }
 
-    return rawurldecode(substr($url, strlen($prefix)));
+    $extracted = substr($url, strlen($prefix));
+    $cleanPath = explode('?', $extracted)[0];
+    $cleanPath = explode('#', $cleanPath)[0];
+    $decoded = rawurldecode($cleanPath);
+
+    if (empty($decoded) || str_contains($decoded, '..')) {
+        return null;
+    }
+
+    return $decoded;
 }
 
 }

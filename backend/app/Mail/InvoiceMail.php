@@ -3,12 +3,14 @@
 namespace App\Mail;
 
 use App\Models\Invoice;
+use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+
 
 class InvoiceMail extends Mailable
 {
@@ -39,9 +41,11 @@ class InvoiceMail extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'emails.invoice',
+            view: 'emails.invoice-notification',
             with: [
                 'invoice' => $this->invoice,
+                'templateConfig' => $this->invoice->template_config ?? [],
+                'companySnapshot' => $this->invoice->company_snapshot ?? [],
                 'companyName' => $this->resolveCompanyName(),
                 'companyEmail' => $this->resolveCompanyEmail(),
                 'companyPhone' => $this->resolveCompanyPhone(),
@@ -51,12 +55,16 @@ class InvoiceMail extends Mailable
                 'customerEmail' => $this->invoice->customer?->email,
                 'customerAddress' => $this->invoice->customer?->address,
                 'paymentUrl' => $this->resolvePaymentUrl(),
+                'receiptUrl' => $this->resolveReceiptUrl(),
                 'bankDetails' => $this->resolveBankDetails(),
                 'currency' => strtoupper($this->invoice->currency ?? 'IDR'),
                 'formattedTotal' => $this->formatAmount($this->invoice->total),
+                'formattedBalanceDue' => $this->formatAmount($this->invoice->balance_due),
                 'formattedSubtotal' => $this->formatAmount($this->invoice->subtotal),
                 'formattedDiscount' => $this->formatAmount($this->invoice->discount),
                 'formattedTax' => $this->formatAmount($this->invoice->tax),
+                'formattedDueDate' => $this->resolveFormattedDueDate(),
+                'isOneDayDeadline' => $this->isOneDayDeadline(),
             ],
         );
     }
@@ -64,6 +72,48 @@ class InvoiceMail extends Mailable
     public function attachments(): array
     {
         return [];
+    }
+
+    public function resolveCompanyTimezone(): string
+    {
+        $tz = $this->invoice->user?->companyProfile?->timezone;
+        if (!empty($tz) && in_array($tz, \DateTimeZone::listIdentifiers(), true)) {
+            return $tz;
+        }
+
+        return 'Asia/Jakarta';
+    }
+
+    public function resolveFormattedDueDate(): string
+    {
+        if (!$this->invoice->due_date) {
+            return '-';
+        }
+
+        $tz = $this->resolveCompanyTimezone();
+
+        return Carbon::parse($this->invoice->due_date, $tz)->translatedFormat('d F Y');
+    }
+
+    public function isOneDayDeadline(): bool
+    {
+        if (!$this->invoice->due_date) {
+            return false;
+        }
+
+        $tz = $this->resolveCompanyTimezone();
+        $dueStr = $this->invoice->due_date instanceof Carbon
+            ? $this->invoice->due_date->format('Y-m-d')
+            : substr((string) $this->invoice->due_date, 0, 10);
+        $due = Carbon::createFromFormat('Y-m-d', $dueStr, $tz)->startOfDay();
+
+        $baseDate = $this->invoice->issue_date ?? Carbon::now($tz);
+        $baseStr = $baseDate instanceof Carbon
+            ? $baseDate->format('Y-m-d')
+            : substr((string) $baseDate, 0, 10);
+        $base = Carbon::createFromFormat('Y-m-d', $baseStr, $tz)->startOfDay();
+
+        return (int) $base->diffInDays($due, false) === 1;
     }
 
     public function resolveCompanyName(): string
@@ -138,30 +188,85 @@ class InvoiceMail extends Mailable
     }
 
     public function resolvePaymentUrl(): ?string
-    {
-        if ($this->invoice->payment_status === 'paid' || $this->invoice->status === 'paid') {
-            return null;
-        }
-
-        $payments = $this->invoice->payments;
-        if (!$payments || $payments->isEmpty()) {
-            return null;
-        }
-
-        $pendingPayment = $payments
-            ->where('status', 'pending')
-            ->sortByDesc('id')
-            ->first();
-
-        if ($pendingPayment && !empty($pendingPayment->payment_url)) {
-            if (filter_var($pendingPayment->payment_url, FILTER_VALIDATE_URL)) {
-                return $pendingPayment->payment_url;
-            }
-        }
-
+{
+    if (
+        $this->invoice->payment_status === 'paid' ||
+        $this->invoice->status === 'paid'
+    ) {
         return null;
     }
 
+    $payments = $this->invoice->payments;
+
+    if (!$payments || $payments->isEmpty()) {
+        return null;
+    }
+
+    $pendingPayment = $payments
+        ->where('status', 'pending')
+        ->sortByDesc('id')
+        ->first();
+
+    if (!$pendingPayment || empty($pendingPayment->public_token)) {
+        return null;
+    }
+
+    // Midtrans: langsung menuju halaman checkout.
+    if (
+        $pendingPayment->gateway === 'midtrans' &&
+        !empty($pendingPayment->payment_url)
+    ) {
+        return $pendingPayment->payment_url;
+    }
+
+    // Manual: menuju halaman instruksi transfer dan upload bukti.
+    $frontendUrl = rtrim(
+        config('services.frontend_url', 'http://localhost:5173'),
+        '/'
+    );
+
+    return $frontendUrl . '/payment/finish?token='
+        . urlencode($pendingPayment->public_token);
+}
+public function resolveReceiptUrl(): ?string
+{
+    $payments = $this->invoice->payments;
+
+    if (!$payments || $payments->isEmpty()) {
+        return null;
+    }
+
+    // Utamakan transaksi yang benar-benar berhasil.
+    $successfulPayment = $payments
+        ->filter(function ($payment) {
+            return in_array(
+                $payment->status,
+                ['settlement', 'capture'],
+                true
+            ) && !empty($payment->public_token);
+        })
+        ->sortByDesc('id')
+        ->first();
+
+    // Jika tidak ditemukan, gunakan token pembayaran
+    // yang tersedia pada invoice.
+    $payment = $successfulPayment ?: $payments
+        ->filter(fn ($item) => !empty($item->public_token))
+        ->sortByDesc('id')
+        ->first();
+
+    if (!$payment) {
+        return null;
+    }
+
+    $frontendUrl = rtrim(
+        config('services.frontend_url', 'http://localhost:5173'),
+        '/'
+    );
+
+    return $frontendUrl . '/payment/finish?token='
+        . urlencode($payment->public_token);
+}
     public function resolveBankDetails(): ?array
     {
         $snapshot = $this->invoice->company_snapshot ?? [];

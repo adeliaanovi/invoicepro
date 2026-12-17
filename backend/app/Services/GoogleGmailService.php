@@ -74,10 +74,17 @@ class GoogleGmailService
                     'raw' => $encoded,
                 ]);
         } catch (\Throwable $e) {
-            // Do not bubble up underlying HTTP exceptions that might contain tokens.
-            throw new RuntimeException('Koneksi Gmail gagal. Silakan coba kembali.', 0, null);
-        }
+    \Illuminate\Support\Facades\Log::error('Gmail connection or token error', [
+        'exception_class' => get_class($e),
+        'error_message' => $e->getMessage(),
+    ]);
 
+    throw new RuntimeException(
+        'Koneksi Gmail gagal. Silakan coba kembali.',
+        0,
+        $e
+    );
+}
 
 if (! $response->successful()) {
     $reason = $response->json('error.errors.0.reason');

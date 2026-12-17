@@ -755,18 +755,6 @@ export default function AdminInvoices() {
                                                         </div>
                                                     </div>
 
-                                                    {payment.payment_url && payment.status === "pending" && (
-                                                        <div className="mt-4 border-t border-slate-200 pt-3">
-                                                            <a
-                                                                href={payment.payment_url}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                                className="text-sm font-semibold text-blue-700 hover:text-blue-800"
-                                                            >
-                                                                Buka halaman pembayaran
-                                                            </a>
-                                                        </div>
-                                                    )}
                                                 </div>
                                             ))}
                                         </div>

@@ -85,6 +85,12 @@ class AdminPlanController extends Controller
             'features' => ['nullable', 'array'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
+        if (array_key_exists('features', $validated)) {
+            $validated['features'] = array_merge(
+                $plan->features ?? [],
+                $validated['features'] ?? []
+            );
+        }
 
         $plan->update($validated);
 

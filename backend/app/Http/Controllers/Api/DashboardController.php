@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Payment;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -11,17 +12,52 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
-        // Statistik invoice
-        $invoiceStats = $user->invoices()
-            ->selectRaw(
-                'COUNT(*) as total_invoices,
-                COALESCE(
-                    SUM(CASE WHEN payment_status = ? THEN total ELSE 0 END),
-                    0
-                ) as revenue',
-                ['paid']
-            )
-            ->first();
+        // Statistik invoice dan pembayaran invoice customer.
+        // Revenue dihitung dari pembayaran yang benar-benar terkonfirmasi,
+        // termasuk pembayaran sebagian, bukan total invoice yang berstatus paid.
+        $totalInvoices = $user->invoices()->count();
+
+        $invoicePayments = Payment::query()
+            ->where('user_id', $user->id)
+            ->whereNotNull('invoice_id')
+            ->whereNull('subscription_id')
+            ->whereHas('invoice', function ($query) use ($user) {
+                $query->where('user_id', $user->id);
+            });
+
+        $confirmedPayments = (clone $invoicePayments)
+            ->whereIn('status', ['settlement', 'capture']);
+
+        $revenue = (float) (clone $confirmedPayments)->sum('amount');
+        $manualRevenue = (float) (clone $confirmedPayments)
+            ->where('gateway', 'manual')
+            ->sum('amount');
+        $onlineRevenue = (float) (clone $confirmedPayments)
+            ->where('gateway', 'midtrans')
+            ->sum('amount');
+        $pendingPayments = (clone $invoicePayments)
+            ->where('status', 'pending');
+
+        // Hitung piutang / sisa tagihan belum lunas (Outstanding)
+        $activeInvoices = $user->invoices()
+            ->where('status', '!=', 'cancelled')
+            ->get(['id', 'total', 'amount_paid', 'payment_status']);
+
+        $outstandingAmount = 0.0;
+        $outstandingCount = 0;
+
+        foreach ($activeInvoices as $inv) {
+            $invTotal = (float) $inv->total;
+            $invPaid = (float) ($inv->amount_paid ?? 0);
+            if ($inv->payment_status === 'paid') {
+                $invPaid = max($invPaid, $invTotal);
+            }
+            $balance = max(0.0, round($invTotal - $invPaid, 2));
+            if ($balance > 0.0) {
+                $outstandingAmount += $balance;
+                $outstandingCount++;
+            }
+        }
 
         // Total customer dan product
         $totalCustomers = $user->customers()->count();
@@ -38,19 +74,33 @@ class DashboardController extends Controller
             ->latest()
             ->first();
 
-        // Lima invoice terbaru
+                // Lima invoice terbaru dengan data minimal untuk Dashboard
         $recentInvoices = $user->invoices()
-            ->with('customer')
+            ->select([
+                'id',
+                'customer_id',
+                'invoice_number',
+                'total',
+                'status',
+            ])
+            ->with('customer:id,name')
             ->latest()
             ->limit(5)
             ->get();
 
         return response()->json([
             'stats' => [
-                'total_invoices' => (int) ($invoiceStats->total_invoices ?? 0),
+                'total_invoices' => $totalInvoices,
                 'total_customers' => $totalCustomers,
                 'total_products' => $totalProducts,
-                'revenue' => (float) ($invoiceStats->revenue ?? 0),
+                'revenue' => $revenue,
+                'total_confirmed_payments' => $revenue,
+                'manual_revenue' => $manualRevenue,
+                'online_revenue' => $onlineRevenue,
+                'pending_payment_count' => (int) (clone $pendingPayments)->count(),
+                'pending_payment_amount' => (float) (clone $pendingPayments)->sum('amount'),
+                'outstanding_amount' => round($outstandingAmount, 2),
+                'outstanding_count' => $outstandingCount,
             ],
 
             'subscription' => $subscription ? [

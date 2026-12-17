@@ -65,6 +65,18 @@ export async function uploadCompanyLogo(file) {
 }
 
 // =========================================================
+// DELETE COMPANY LOGO
+// =========================================================
+
+export async function deleteCompanyLogo() {
+    const response = await api.delete(
+        "/company-profile/logo"
+    );
+
+    return response.data;
+}
+
+// =========================================================
 // UPLOAD COMPANY SIGNATURE
 // Backend field: signature
 // =========================================================
@@ -112,27 +124,55 @@ export async function getCompanySignatureImage() {
         { responseType: "blob" }
     );
 
-    const blob = response.data;
+    let blob = response.data;
     const buffer = await blob.arrayBuffer();
     const bytes = new Uint8Array(buffer);
 
-    // Perbaiki respons jika ada satu LF sebelum header JPEG.
-    if (
-        bytes.length >= 4 &&
-        bytes[0] === 0x0A &&
-        bytes[1] === 0xFF &&
-        bytes[2] === 0xD8 &&
-        bytes[3] === 0xFF
-    ) {
-        const cleanedBlob = new Blob(
-            [buffer.slice(1)],
-            { type: "image/jpeg" }
-        );
+    // Scan for PNG magic bytes (0x89 0x50 0x4E 0x47) or JPEG magic bytes (0xFF 0xD8 0xFF)
+    let offset = -1;
+    let mimeType = blob.type || "image/png";
 
-        return URL.createObjectURL(cleanedBlob);
+    for (let i = 0; i < Math.min(bytes.length - 4, 256); i++) {
+        if (
+            bytes[i] === 0x89 &&
+            bytes[i + 1] === 0x50 &&
+            bytes[i + 2] === 0x4E &&
+            bytes[i + 3] === 0x47
+        ) {
+            offset = i;
+            mimeType = "image/png";
+            break;
+        }
+        if (
+            bytes[i] === 0xFF &&
+            bytes[i + 1] === 0xD8 &&
+            bytes[i + 2] === 0xFF
+        ) {
+            offset = i;
+            mimeType = "image/jpeg";
+            break;
+        }
     }
 
-    return URL.createObjectURL(blob);
+    if (offset > 0) {
+        blob = new Blob([buffer.slice(offset)], { type: mimeType });
+    } else if (blob.type !== mimeType) {
+        blob = new Blob([blob], { type: mimeType });
+    }
+
+    // Convert to a persistent Data URL so it survives tab reloads and can be permanently embedded
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            if (typeof reader.result === "string") {
+                resolve(reader.result);
+            } else {
+                resolve(URL.createObjectURL(blob));
+            }
+        };
+        reader.onerror = () => resolve(URL.createObjectURL(blob));
+        reader.readAsDataURL(blob);
+    });
 }
 
 

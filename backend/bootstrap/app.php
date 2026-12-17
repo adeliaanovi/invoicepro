@@ -17,15 +17,14 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
 
         $middleware->redirectGuestsTo(function () {
-            return null;
-        });
+        return null;
+    });
 
-        $middleware->alias([
-            'admin' => AdminMiddleware::class,
-        ]);
+    $middleware->alias([
+        'admin' => AdminMiddleware::class,
+    ]);
 
-    })
-
+})
     ->withExceptions(function (Exceptions $exceptions): void {
 
         $exceptions->render(function (

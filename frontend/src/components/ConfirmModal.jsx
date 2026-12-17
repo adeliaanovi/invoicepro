@@ -1,7 +1,10 @@
+
 import { createPortal } from "react-dom";
+
 export default function ConfirmModal({
     open,
     type = "save",
+    variant = "default",
     title,
     message,
     confirmText = "Ya",
@@ -14,9 +17,9 @@ export default function ConfirmModal({
 }) {
     if (!open) return null;
 
-    const isDelete = type === "delete";
     const isError = type === "error";
     const isSuccess = type === "success";
+    const isPayment = variant === "payment";
 
     return createPortal(
         <div
@@ -55,72 +58,70 @@ export default function ConfirmModal({
                     event.stopPropagation();
                 }}
             >
-
                 {/* STATUS ICON */}
 
-<div
-    className={`
-        mx-auto
-        flex
-        h-[82px]
-        w-[82px]
-        items-center
-        justify-center
-        rounded-full
-        border-[4px]
-        ${
-            isSuccess
-                ? "border-emerald-200 text-emerald-500"
-                : isError
-                ? "border-red-200 text-red-400"
-                : "border-orange-200 text-orange-300"
-        }
-    `}
->
-    {isSuccess ? (
-        <svg
-            width="38"
-            height="38"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        >
-            <path d="M5 12.5l4 4L19 7" />
-        </svg>
-    ) : isError ? (
-        <svg
-            width="34"
-            height="34"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        >
-            <path d="M18 6L6 18" />
-            <path d="M6 6l12 12" />
-        </svg>
-    ) : (
-        <svg
-            width="38"
-            height="38"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        >
-            <path d="M12 6v7" />
-            <path d="M12 17.5h.01" />
-        </svg>
-    )}
-</div>
-
+                <div
+                    className={`
+                        mx-auto
+                        flex
+                        h-[82px]
+                        w-[82px]
+                        items-center
+                        justify-center
+                        rounded-full
+                        border-[4px]
+                        ${
+                            isSuccess
+                                ? "border-emerald-200 text-emerald-500"
+                                : isError
+                                ? "border-red-200 text-red-400"
+                                : "border-orange-200 text-orange-300"
+                        }
+                    `}
+                >
+                    {isSuccess ? (
+                        <svg
+                            width="38"
+                            height="38"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <path d="M5 12.5l4 4L19 7" />
+                        </svg>
+                    ) : isError ? (
+                        <svg
+                            width="34"
+                            height="34"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <path d="M18 6L6 18" />
+                            <path d="M6 6l12 12" />
+                        </svg>
+                    ) : (
+                        <svg
+                            width="38"
+                            height="38"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <path d="M12 6v7" />
+                            <path d="M12 17.5h.01" />
+                        </svg>
+                    )}
+                </div>
 
                 {/* TITLE */}
 
@@ -138,7 +139,6 @@ export default function ConfirmModal({
                     {title}
                 </h2>
 
-
                 {/* MESSAGE */}
 
                 <p
@@ -155,32 +155,37 @@ export default function ConfirmModal({
                     {message}
                 </p>
 
-
                 {/* BUTTONS */}
 
                 <div
                     className="
                         mt-7
                         flex
+                        flex-wrap
                         items-center
                         justify-center
                         gap-3
                     "
                 >
+                    {/* CANCEL BUTTON */}
 
                     {!hideCancel && (
                         <button
                             type="button"
                             onClick={onCancel}
                             disabled={loading}
-                            className="
+                            style={
+                                isPayment
+                                    ? { backgroundColor: "#DC2626" }
+                                    : undefined
+                            }
+                            className={`
                                 inline-flex
                                 h-[48px]
                                 min-w-[160px]
                                 items-center
                                 justify-center
                                 rounded-lg
-                                bg-[#94A3B8]
                                 px-6
                                 text-[15px]
                                 font-semibold
@@ -188,25 +193,32 @@ export default function ConfirmModal({
                                 transition-all
                                 duration-200
                                 ease-in-out
-                                hover:bg-[#7F8EA3]
                                 hover:shadow-md
                                 active:scale-95
                                 disabled:cursor-not-allowed
                                 disabled:opacity-50
-                                dark:!bg-[#334155]
-                                dark:!text-white
-                                dark:hover:!bg-[#475569]
-                            "
+                                ${
+                                    isPayment
+                                        ? "hover:!bg-red-700"
+                                        : "bg-[#94A3B8] hover:bg-[#7F8EA3] dark:!bg-[#334155] dark:!text-white dark:hover:!bg-[#475569]"
+                                }
+                            `}
                         >
                             {cancelText}
                         </button>
                     )}
 
+                    {/* CONFIRM BUTTON */}
 
                     <button
                         type="button"
                         onClick={onConfirm}
                         disabled={loading}
+                        style={
+                            isPayment
+                                ? { backgroundColor: "#059669" }
+                                : undefined
+                        }
                         className={`
                             inline-flex
                             h-[48px]
@@ -221,16 +233,19 @@ export default function ConfirmModal({
                             text-white
                             transition-all
                             duration-200
+                            hover:shadow-md
                             active:scale-[0.98]
                             disabled:cursor-not-allowed
                             disabled:opacity-60
                             ${
-    isSuccess
-        ? "bg-emerald-600 hover:bg-emerald-700"
-        : isError
-        ? "bg-[#17335E] hover:bg-[#102746]"
-        : "bg-red-600 hover:bg-red-700"
-}
+                                isPayment
+                                    ? "hover:!bg-emerald-700"
+                                    : isSuccess
+                                    ? "bg-emerald-600 hover:bg-emerald-700"
+                                    : isError
+                                    ? "bg-[#17335E] hover:bg-[#102746]"
+                                    : "bg-red-600 hover:bg-red-700"
+                            }
                         `}
                     >
                         {loading ? (
@@ -247,17 +262,13 @@ export default function ConfirmModal({
                                     "
                                 />
 
-                                <span>
-                                    {loadingText}
-                                </span>
+                                <span>{loadingText}</span>
                             </>
                         ) : (
                             confirmText
                         )}
                     </button>
-
                 </div>
-
             </div>
         </div>,
         document.body

@@ -1,86 +1,328 @@
+import {
+  NavLink,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
 
-import { NavLink, useNavigate } from "react-router-dom";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+import {
+  LayoutDashboard,
+  Users,
+  Package,
+  FileText,
+  Repeat,
+  CreditCard,
+  BarChart3,
+  Files,
+  Building2,
+  ReceiptText,
+  Crown,
+  Palette,
+  Sun,
+  Moon,
+  LogOut,
+} from "lucide-react";
+
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext.jsx";
 import { useTranslation } from "react-i18next";
 
+// ==========================================
+// MENU DATA
+// ==========================================
+
 const mainMenu = [
-  { label: "dashboard", path: "/dashboard" },
-  { label: "customers", path: "/customers" },
-  { label: "products", path: "/products" },
-  { label: "invoices", path: "/invoices" },
+  { label: "dashboard", path: "/dashboard", icon: LayoutDashboard },
+  { label: "customers", path: "/customers", icon: Users },
+  { label: "products", path: "/products", icon: Package },
+  { label: "invoices", path: "/invoices", icon: FileText },
+  { label: "recurringInvoices", path: "/recurring", icon: Repeat },
+  { label: "paymentHistory", path: "/payments", icon: CreditCard },
+  { label: "reports", path: "/financial-reports", icon: BarChart3 },
 ];
 
 const managementMenu = [
-  { label: "templates", path: "/templates" },
-  { label: "company", path: "/company" },
-  { label: "subscription", path: "/subscription" },
-  { label: "appearance", path: "/appearance" },
+  { label: "templates", path: "/templates", icon: Files },
+  { label: "company", path: "/company", icon: Building2 },
+  { label: "taxes", path: "/taxes", icon: ReceiptText },
+  { label: "subscription", path: "/subscription", icon: Crown },
+  { label: "appearance", path: "/appearance", icon: Palette },
 ];
+
+// ==========================================
+// MENU ITEM
+// ==========================================
 
 function MenuItem({ item }) {
   const { t } = useTranslation();
-  const { mode } = useTheme();
-  const isDark = mode === "dark";
+  const Icon = item.icon;
+  const text = t(item.label);
+
+  const handleMouseMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const tiltY = ((x / rect.width) - 0.5) * 6;
+    const tiltX = ((y / rect.height) - 0.5) * -6;
+
+    e.currentTarget.style.setProperty("--hx", `${x}px`);
+    e.currentTarget.style.setProperty("--hy", `${y}px`);
+    e.currentTarget.style.setProperty("--rx", `${tiltX.toFixed(2)}deg`);
+    e.currentTarget.style.setProperty("--ry", `${tiltY.toFixed(2)}deg`);
+  };
+
+  const handleMouseLeave = (e) => {
+    e.currentTarget.style.setProperty("--rx", "0deg");
+    e.currentTarget.style.setProperty("--ry", "0deg");
+  };
 
   return (
     <NavLink
       to={item.path}
       end={item.path === "/dashboard"}
+      title={text}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
       className={({ isActive }) =>
         `sidebar-menu-link ${isActive ? "is-active" : ""}`
       }
-      style={({ isActive }) => ({
-        display: "flex",
-        alignItems: "center",
-        width: "100%",
-        minHeight: "40px",
-        padding: "10px 12px",
-        borderRadius: "10px",
-        textDecoration: "none",
-        fontFamily: "inherit",
-        fontSize: "13px",
-        lineHeight: "20px",
-        fontWeight: isActive ? 600 : 500,
-        transition: "background-color 160ms ease, color 160ms ease",
-        background: isActive
-          ? isDark
-            ? "var(--app-accent-soft)"
-            : "var(--app-accent)"
-          : "transparent",
-        color: isActive
-          ? isDark
-            ? "var(--app-accent-text)"
-            : "var(--app-accent-contrast)"
-          : "var(--app-text-secondary)",
-      })}
     >
-      {t(item.label)}
+      {({ isActive }) => (
+        <>
+          <span className="sidebar-icon-stage">
+            <span className="sidebar-icon-ring" aria-hidden="true" />
+            <span className="sidebar-spark s1" aria-hidden="true" />
+            <span className="sidebar-spark s2" aria-hidden="true" />
+            <span className="sidebar-spark s3" aria-hidden="true" />
+            <Icon
+              size={16}
+              strokeWidth={isActive ? 2.25 : 1.75}
+              className="sidebar-menu-icon"
+            />
+          </span>
+
+          <span className="sidebar-menu-label">{text}</span>
+        </>
+      )}
     </NavLink>
   );
 }
 
+// ==========================================
+// MENU SECTION
+// ==========================================
+
 function MenuSection({ title, items, className = "" }) {
   return (
-    <div className={className}>
-      <p className="mb-2 px-3 text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-        {title}
-      </p>
+    <section className={`sidebar-menu-section ${className}`}>
+      <p className="sidebar-section-title">{title}</p>
 
-      <div className="space-y-1">
+      <div className="sidebar-menu-list">
         {items.map((item) => (
           <MenuItem key={item.path} item={item} />
         ))}
       </div>
-    </div>
+    </section>
   );
 }
+
+// ==========================================
+// MAIN SIDEBAR
+// ==========================================
 
 export default function Sidebar({ user }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+
   const { logout } = useAuth();
   const { mode, toggleMode } = useTheme();
+
+  const navRef = useRef(null);
+  const frameRef = useRef(null);
+  const trailRef = useRef(null);
+
+  const target = useRef(null);
+  const cur = useRef({ x: 0, y: 0, w: 0, h: 0 });
+  const vel = useRef({ x: 0, y: 0, w: 0, h: 0 });
+
+  const raf = useRef(0);
+  const lastT = useRef(0);
+  const initialized = useRef(false);
+
+  const [visible, setVisible] = useState(false);
+
+  // ========================================
+  // PAINT FRAME (Circuit Frame + Comet Wake Trail)
+  // ========================================
+
+  const paint = useCallback(() => {
+    const frameEl = frameRef.current;
+    const trailEl = trailRef.current;
+    if (!frameEl) return;
+
+    const { x, y, w, h } = cur.current;
+    const vy = vel.current.y;
+
+    const stretchY = 1 + Math.min(Math.abs(vy) * 0.00032, 0.16);
+    const squeezeX = 1 - Math.min(Math.abs(vy) * 0.00008, 0.03);
+
+    frameEl.style.width = `${w}px`;
+    frameEl.style.height = `${h}px`;
+    frameEl.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${squeezeX}, ${stretchY})`;
+
+    if (trailEl) {
+      const speed = Math.abs(vy);
+      const trailOpacity = Math.min(speed / 650, 0.65);
+      const trailOffset = -vy * 0.025;
+      const trailScale = 1 + Math.min(speed * 0.00055, 0.35);
+
+      trailEl.style.width = `${w}px`;
+      trailEl.style.height = `${h}px`;
+      trailEl.style.opacity = trailOpacity.toFixed(2);
+      trailEl.style.transform = `translate3d(${x}px, ${
+        y + trailOffset
+      }px, 0) scaleY(${trailScale})`;
+    }
+  }, []);
+
+  // ========================================
+  // SPRING PHYSICS ENGINE
+  // ========================================
+
+  const kick = useCallback(() => {
+    cancelAnimationFrame(raf.current);
+    lastT.current = performance.now();
+
+    const reduce = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    if (reduce) {
+      cur.current = { ...target.current };
+      vel.current = { x: 0, y: 0, w: 0, h: 0 };
+      paint();
+      return;
+    }
+
+    const step = (now) => {
+      const tg = target.current;
+      if (!tg) return;
+
+      const dt = Math.min(0.032, (now - lastT.current) / 1000);
+      lastT.current = now;
+
+      const STIFF = 310;
+      const DAMP = 23;
+
+      let settled = true;
+
+      ["x", "y", "w", "h"].forEach((key) => {
+        const diff = tg[key] - cur.current[key];
+        const acc = STIFF * diff - DAMP * vel.current[key];
+
+        vel.current[key] += acc * dt;
+        cur.current[key] += vel.current[key] * dt;
+
+        if (
+          Math.abs(diff) > 0.06 ||
+          Math.abs(vel.current[key]) > 0.06
+        ) {
+          settled = false;
+        } else {
+          cur.current[key] = tg[key];
+          vel.current[key] = 0;
+        }
+      });
+
+      paint();
+
+      if (!settled) {
+        raf.current = requestAnimationFrame(step);
+      } else if (trailRef.current) {
+        trailRef.current.style.opacity = "0";
+      }
+    };
+
+    raf.current = requestAnimationFrame(step);
+  }, [paint]);
+
+  // ========================================
+  // MEASURE ACTIVE POSITION
+  // ========================================
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+
+    let frame;
+
+    const updatePosition = () => {
+      cancelAnimationFrame(frame);
+
+      frame = requestAnimationFrame(() => {
+        const active = nav.querySelector(".sidebar-menu-link.is-active");
+
+        if (!active) {
+          setVisible(false);
+          return;
+        }
+
+        const navRect = nav.getBoundingClientRect();
+        const activeRect = active.getBoundingClientRect();
+
+        target.current = {
+          x: activeRect.left - navRect.left + nav.scrollLeft,
+          y: activeRect.top - navRect.top + nav.scrollTop,
+          w: activeRect.width,
+          h: activeRect.height,
+        };
+
+        setVisible(true);
+
+        if (!initialized.current) {
+          cur.current = { ...target.current };
+          vel.current = { x: 0, y: 0, w: 0, h: 0 };
+          initialized.current = true;
+          paint();
+        } else {
+          kick();
+        }
+      });
+    };
+
+    updatePosition();
+
+    const observer = new ResizeObserver(updatePosition);
+    observer.observe(nav);
+
+    nav.querySelectorAll(".sidebar-menu-link").forEach((link) => {
+      observer.observe(link);
+    });
+
+    nav.addEventListener("scroll", updatePosition);
+    window.addEventListener("resize", updatePosition);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      nav.removeEventListener("scroll", updatePosition);
+      window.removeEventListener("resize", updatePosition);
+    };
+  }, [location.pathname, kick, paint]);
+
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+
+  // ========================================
+  // LOGOUT
+  // ========================================
 
   const handleLogout = async () => {
     try {
@@ -91,132 +333,95 @@ export default function Sidebar({ user }) {
     }
   };
 
+  // ========================================
+  // RENDER
+  // ========================================
+
   return (
-    <aside
-      className="sidebar-shell fixed bottom-4 left-4 top-4 z-30 flex w-60 flex-col overflow-hidden rounded-2xl border shadow-[0_10px_30px_rgba(20,24,31,0.05)]"
-      style={{
-        background: "var(--app-surface)",
-        borderColor: "var(--app-border)",
-        color: "var(--app-text)",
-      }}
-    >
+    <aside className="sidebar-shell">
       {/* BRAND */}
-      <div className="shrink-0 p-4">
-        <div className="flex items-center gap-3">
-          <div
-            className="sidebar-logo-box flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border"
-            style={{
-              borderColor: "#E4E0D6",
-              background: "#FFFFFF",
-            }}
-          >
-            <img
-              src="/images/invoicepro-logo.png"
-              alt="InvoicePro logo"
-              className="h-full w-full object-contain p-1.5"
-            />
-          </div>
+      <div className="sidebar-brand">
+        <div className="sidebar-logo">
+          <img
+            src="/images/invoicepro-logo.png"
+            alt="InvoicePro"
+          />
+        </div>
 
-          <div>
-            <h1
-              className="text-base font-semibold tracking-tight"
-              style={{
-                color: mode === "dark" ? "var(--app-text)" : "#17335E",
-              }}
-            >
-              InvoicePro.
-            </h1>
-
-            <p className="text-[9px] font-medium uppercase tracking-[0.15em] text-slate-400">
-              Workspace
-            </p>
-          </div>
+        <div className="sidebar-brand-info">
+          <h1>
+            InvoicePro<span>.</span>
+          </h1>
+          <p>Workspace</p>
         </div>
       </div>
 
-      <div
-        className="mx-4 h-px"
-        style={{ background: "var(--app-border)" }}
-      />
+      <div className="sidebar-divider" />
 
-      {/* MENU */}
-      <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+      {/* NAVIGATION */}
+      <nav ref={navRef} className="sidebar-navigation">
+        {/* COMET WAKE TRAIL SAAT MELUNCUR */}
+        <div
+          ref={trailRef}
+          className="sidebar-comet-trail"
+          style={{ opacity: 0 }}
+          aria-hidden="true"
+        />
+
+        {/* ANIMATED CIRCUIT BORDER FRAME */}
+        <div
+          ref={frameRef}
+          className="sidebar-circuit-frame"
+          style={{ opacity: visible ? 1 : 0 }}
+          aria-hidden="true"
+        >
+          <span className="sidebar-circuit-spinner" />
+          <span className="sidebar-circuit-core" />
+        </div>
+
         <MenuSection title={t("mainMenu")} items={mainMenu} />
 
         <MenuSection
           title={t("management")}
           items={managementMenu}
-          className="mt-6"
+          className="sidebar-management"
         />
       </nav>
 
-      {/* MODE, USER & LOGOUT */}
-      <div
-        className="shrink-0 border-t p-3"
-        style={{ borderColor: "var(--app-border)" }}
-      >
+      {/* FOOTER */}
+      <div className="sidebar-footer">
         <button
           type="button"
+          className="sidebar-theme-button"
           onClick={toggleMode}
           aria-label={t("switchMode", {
             mode: mode === "dark" ? "Light" : "Dark",
           })}
-          className="sidebar-action-button mb-3 flex w-full items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition-colors"
-          style={{
-            borderColor: "var(--app-border)",
-            background: "var(--app-surface-secondary)",
-            color: "var(--app-text)",
-            fontSize: "14px",
-            lineHeight: "20px",
-          }}
         >
-          <span aria-hidden="true">{mode === "dark" ? "☾" : "☀"}</span>
-          <span>{mode === "dark" ? t("darkMode") : t("lightMode")}</span>
+          {mode === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          <span>{mode === "dark" ? t("lightMode") : t("darkMode")}</span>
         </button>
 
-        <div
-          className="rounded-xl p-2.5"
-          style={{ background: "var(--app-bg)" }}
-        >
-          <div className="flex items-center gap-2.5">
-            <div
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-              style={{
-                background: "var(--app-accent)",
-                color: "var(--app-accent-contrast)",
-              }}
-            >
-              {user?.name?.charAt(0)?.toUpperCase() || "U"}
-            </div>
+        <div className="sidebar-profile">
+          <div className="sidebar-avatar">
+            {user?.name?.charAt(0)?.toUpperCase() || "U"}
+          </div>
 
-            <div className="min-w-0 flex-1">
-              <p
-                className="truncate text-xs font-semibold"
-                style={{ color: "var(--app-text)" }}
-              >
-                {user?.name || "User"}
-              </p>
-
-              <p
-                className="truncate text-[10px]"
-                style={{ color: "var(--app-text-secondary)" }}
-              >
-                {user?.email || "user@email.com"}
-              </p>
-            </div>
+          <div className="sidebar-profile-info">
+            <p title={user?.name || "User"}>{user?.name || "User"}</p>
+            <span title={user?.email || "user@email.com"}>
+              {user?.email || "user@email.com"}
+            </span>
           </div>
 
           <button
             type="button"
+            className="sidebar-logout"
             onClick={handleLogout}
-            className="sidebar-action-button mt-2.5 w-full rounded-lg border border-transparent px-2.5 py-1.5 text-left font-medium transition-colors"
-            style={{
-              color: "var(--app-text-secondary)",
-              fontSize: "14px",
-              lineHeight: "20px",
-            }}
+            title={t("logout")}
+            aria-label={t("logout")}
           >
-            {t("logout")}
+            <LogOut size={16} />
           </button>
         </div>
       </div>
