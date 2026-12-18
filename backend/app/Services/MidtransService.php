@@ -52,6 +52,11 @@ class MidtransService
 
         $isInvoice = str_starts_with($orderId, 'INV-');
 
+        // Invoice payments have a separate webhook for VA details and confirmation.
+        Config::$overrideNotifUrl = $isInvoice
+            ? (config('midtrans.invoice_notification_url') ?: config('midtrans.notification_url'))
+            : config('midtrans.notification_url');
+
         if (empty($finishUrl)) {
             if ($isInvoice) {
                 $finishUrl = $frontendUrl
