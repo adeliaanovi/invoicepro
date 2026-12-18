@@ -9,6 +9,7 @@ return [
     'server_key' => env('MIDTRANS_SERVER_KEY'),
 
     'notification_url' => env('MIDTRANS_NOTIFICATION_URL'),
+    'invoice_notification_url' => env('MIDTRANS_INVOICE_NOTIFICATION_URL'),
 
     'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
 
