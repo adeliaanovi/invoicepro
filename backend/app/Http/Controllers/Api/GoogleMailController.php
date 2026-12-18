@@ -208,16 +208,29 @@ class GoogleMailController extends Controller
             return response()->json(['message' => 'Akun Gmail belum terhubung.'], 404);
         }
 
-        $token = $account->refresh_token ?: $account->access_token;
-        if ($token) {
-            try {
-                Http::asForm()->timeout(5)->post('https://oauth2.googleapis.com/revoke', ['token' => $token]);
-            } catch (Throwable $e) {
-                // Best effort: tetap hapus kredensial lokal bila revoke jaringan gagal.
+        $revocationConfirmed = false;
+        try {
+            // Token dari deployment lama mungkin tidak dapat didekripsi dengan APP_KEY saat ini.
+            $token = $account->refresh_token ?: $account->access_token;
+            if ($token) {
+                $revocationConfirmed = Http::asForm()->timeout(5)
+                    ->post('https://oauth2.googleapis.com/revoke', ['token' => $token])
+                    ->successful();
             }
+        } catch (\Illuminate\Contracts\Encryption\DecryptException $e) {
+            // Pengguna tetap dapat memutus koneksi miliknya dan melakukan otorisasi ulang.
+            // Jangan mencatat token, ciphertext, atau exception mentah.
+            \Illuminate\Support\Facades\Log::warning('Gmail disconnect: stored credentials cannot be decrypted.');
+        } catch (\Illuminate\Http\Client\ConnectionException $e) {
+            \Illuminate\Support\Facades\Log::warning('Gmail disconnect: Google revocation unavailable.');
         }
+
         $account->delete();
 
-        return response()->json(['message' => 'Koneksi Gmail telah diputus.']);
+        return response()->json([
+            'message' => $revocationConfirmed
+                ? 'Koneksi Gmail telah diputus.'
+                : 'Koneksi Gmail di InvoicePro telah diputus. Izin di Google belum terkonfirmasi dicabut; periksa akses aplikasi di akun Google bila diperlukan.',
+        ]);
     }
 }
